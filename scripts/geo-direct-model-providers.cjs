@@ -65,7 +65,7 @@ function errorName(status){
  if(status===404||status===410)return 'model_unavailable';
  return status>=500?'provider_unavailable':'http_'+status;
 }
-async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs=60000,strictQuota=false}={}){
+async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs=60000,strictQuota=false,onRequest=()=>{}}={}){
  const provider=PROVIDERS.find(p=>p.id+':'+p.model===selected);
  if(!provider)return {error:'model_not_allowlisted',model:selected};
  const key=env[provider.key];
@@ -74,11 +74,12 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
   return {error:'invalid_prompt_size',model:selected};
  const request=requestSpec(provider,prompt,key.trim());
  const quotaCheck=await quota.preflight(provider.id,{env,...(strictQuota?{strict:true,fetchFn}:{})});
- if(quotaCheck.blocked)return {error:'provider_quota_cooldown',model:selected};
+ if(quotaCheck.blocked)return {error:'provider_quota_cooldown',model:selected,...(strictQuota?{quota_reason:quotaCheck.reason}:{})};
  // No retry or dynamic URL; fixed HTTPS allowlist only. No secrets in logs.
  try{
+  onRequest(provider.id);
   const response=await fetchFn(request.url,{
-   method:'POST',headers:request.headers,body:JSON.stringify(request.body),
+   method:'POST',headers:request.headers,body:JSON.stringify(request.body),redirect:'error',cache:'no-store',
    signal:AbortSignal.timeout(Math.min(90000,Math.max(1000,timeoutMs)))
   });
   if(!response.ok){
