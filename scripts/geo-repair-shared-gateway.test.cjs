@@ -63,4 +63,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
  assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
  console.log('PASS: shared skills, bounded prompt, provider failover, free-account gates, strict budget, actual calls, archive recovery, zero-cost proposal and independent review separation');
+ // Render-only diagnostic, provider identifiers and readiness only. No model
+ // request or secret value is produced during the build.
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[GEO_REPAIR_CONFIG] '+JSON.stringify(g.configuration()));
 })().catch(e=>{console.error(e);process.exitCode=1});
