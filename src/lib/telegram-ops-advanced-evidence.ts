@@ -261,7 +261,8 @@ export async function runReviewEvidenceBatch(){
   repairRequests=trial.requests;repairStatus=trial.status+':'+trial.reason;repairAttempts=trial.attempts;
   // Authentication, quota, timeout and malformed responses are not exhausted
   // repairs. Only a verified proposal response spends this version's attempt.
-  if(trial.reviewed)for(const input of inputs){
+  if(trial.reviewed)for(const [slot,input] of inputs.entries()){
+   if(proposals.length&&!proposals.some(p=>p.slot===slot))continue;
    const meta=checked[input.i].item.review_preflight!;
    meta.repair_version=REPAIR_VERSION;meta.repair_attempted_at=new Date().toISOString();
    if(meta.attempts>=3&&['exact_claim_coverage_incomplete','copy_quality_failed'].includes(meta.reason||''))meta.archived=true;
@@ -292,7 +293,7 @@ export async function runReviewEvidenceBatch(){
   // Do not consume a candidate's one review attempt if no inference occurred.
   if(r.requests>0)meta.semantic_shadow={version_digest:meta.digest,packet_digest:packet.packetDigest,checked_at:new Date().toISOString(),status:r.status,reason:r.reason,reviewed_claims:r.reviewedClaims||0,requests:r.requests,reviewers:r.reviewers,publication_authorized:false,independent_gateway_verified:false};
   shadowStatus=r.status+':'+r.reason;
- }else if(index>=0)shadowStatus='credential_unavailable';
+ }else if(index>=0)shadowStatus=inputs.length?'repair_owns_model_budget':'credential_unavailable';
  const faq=new Map<ContentDraft,ContentDraft>(),editorial=new Map<EditorialItem,EditorialItem>();
  for(let i=0;i<selected.length;i++){
   const before=selected[i],after=checked[i];
