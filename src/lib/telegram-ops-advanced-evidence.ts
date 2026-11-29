@@ -261,7 +261,8 @@ export async function runReviewEvidenceBatch(){
   repairRequests=trial.requests;repairStatus=trial.status+':'+trial.reason;repairAttempts=trial.attempts;
   // Authentication, quota, timeout and malformed responses are not exhausted
   // repairs. Only a verified proposal response spends this version's attempt.
-  if(trial.reviewed)for(const [slot,input] of inputs.entries()){
+  if(trial.reviewed)for(let slot=0;slot<inputs.length;slot++){
+   const input=inputs[slot];
    if(proposals.length&&!proposals.some(p=>p.slot===slot))continue;
    const meta=checked[input.i].item.review_preflight!;
    meta.repair_version=REPAIR_VERSION;meta.repair_attempted_at=new Date().toISOString();
