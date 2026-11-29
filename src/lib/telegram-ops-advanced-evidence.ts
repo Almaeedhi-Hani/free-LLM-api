@@ -266,7 +266,7 @@ export async function runReviewEvidenceBatch(){
    if(proposals.length&&!proposals.some(p=>p.slot===slot))continue;
    const meta=checked[input.i].item.review_preflight!;
    meta.repair_version=REPAIR_VERSION;meta.repair_attempted_at=new Date().toISOString();
-   if(meta.attempts>=3&&['exact_claim_coverage_incomplete','copy_quality_failed'].includes(meta.reason||''))meta.archived=true;
+   if((meta.attempts??0)>=3&&['exact_claim_coverage_incomplete','copy_quality_failed'].includes(meta.reason||''))meta.archived=true;
   }
   const used=new Set<number>();
   for(const proposal of proposals){
