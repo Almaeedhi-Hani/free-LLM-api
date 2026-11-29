@@ -16,7 +16,7 @@ function account(data,needed=1){
  const result={free_tier:true,limit:q.limit,remaining:q.remaining,used:q.used};
  return {...result,status:q.remaining-needed>=Math.ceil(q.limit*.2)?'verified':'reserve_protected'};
 }
-async function runReviews({env=process.env,fetchFn=fetch,prompt,assessResults,deadlineMs=180000,maxModels=3}={}){
+async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResults,deadlineMs=180000,maxModels=3}={},requiredResults=2){
  const out={status:'blocked',publicationAuthorized:false,independentGatewayVerified:false,requests:0,reviewers:[],attempts:[]};
  if(typeof prompt!=='string'||!prompt||prompt.length>75000||typeof assessResults!=='function')return {...out,reason:'invalid_review_input'};
  const key=env.OPENROUTER_API_KEY;
@@ -25,17 +25,17 @@ async function runReviews({env=process.env,fetchFn=fetch,prompt,assessResults,de
  const raw=async(path,body)=>fetchFn(ROOT+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.any([deadline,AbortSignal.timeout(body?45000:15000)]),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
  const req=async(path,body,max=150000)=>readJson(await raw(path,body),max);
  try{
-  out.account=account((await req('/key'))?.data,2);
+  out.account=account((await req('/key'))?.data,requiredResults);
   if(out.account.status!=='verified')return {...out,reason:out.account.status};
   const cat=await req('/models',null,8000000);
   // Require explicitly zero priced, text-only request candidates, not a paid
   // fallback alias; select different model authors to diversify the review.
   const ids=freeOpenRouterModels(cat?.data,100).filter(s=>safeId(s)&&s.endsWith(':free'));
   const distinct=ids.filter((id,i)=>ids.findIndex(s=>s.split('/')[0]===id.split('/')[0])===i).slice(0,maxModels);
-  if(distinct.length<2)return {...out,reason:'two_free_model_families_unavailable'};
+  if(distinct.length<requiredResults)return {...out,reason:requiredResults===2?'two_free_model_families_unavailable':'free_model_unavailable'};
   const results=[];
   for(const model of distinct){
-   if(results.length===2)break;
+   if(results.length===requiredResults)break;
    const fresh=account((await req('/key'))?.data,1);
    if(fresh.status!=='verified')return {...out,reason:fresh.status};
    out.requests++;
@@ -63,11 +63,17 @@ async function runReviews({env=process.env,fetchFn=fetch,prompt,assessResults,de
    attempt.status='verified';
    results.push({provider,actual_model:p.model,data});
   }
-  if(results.length!==2)return {...out,reason:'two_distinct_reviewers_unavailable'};
+  if(results.length!==requiredResults)return {...out,reason:requiredResults===2?'two_distinct_reviewers_unavailable':'free_proposal_unavailable'};
   const result=assessResults(results);
   return {...out,...result,publicationAuthorized:false,independentGatewayVerified:false};
  }catch{return {...out,reason:'account_catalog_or_request_unavailable'};}
 }
+
+// Keep the independent shadow review contract unchanged. A repair proposal
+// is not a verification result; one verified zero-cost call is sufficient
+// to suggest copy which will be checked independently by the server.
+function runReviews(options){return executeReviews(options,2)}
+function runProposalReview(options){return executeReviews({...options,maxModels:1},1)}
 
 // Production candidate shadow only. No risk changes, publication approval,
 // translations, or rewriting. Never send a packet with missing official sources.
@@ -85,4 +91,4 @@ async function reviewCandidate(packet,{env=process.env,fetchFn=fetch}={}){
   return {status:r.status==='shadow_consensus'?'openrouter_shadow_pass':'blocked',reason:r.reason||r.status,reviewedClaims:r.reviewedClaims||0};
  }});
 }
-module.exports={account,runReviews,reviewCandidate};
+module.exports={account,runReviews,runProposalReview,reviewCandidate};
