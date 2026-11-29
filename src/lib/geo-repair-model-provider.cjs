@@ -33,6 +33,12 @@ function buildPrompt(entries,loadSkill=name=>planner.directSkillGuidance(name,pr
  }
  return out;
 }
+function usableProposals(results,entries){
+ const safe=(v,max)=>typeof v==='string'&&!!v.trim()&&v.length<=max&&!/<[^>]+>|https?:\/\//i.test(v);
+ return repair.proposals(results,entries.length).filter(p=>entries[p.slot].kind==='faq'
+  ?safe(p.q,1000)&&safe(p.a,5000)
+  :safe(p.title,170)&&safe(p.summary,360)&&safe(p.body,10000));
+}
 async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill}={}){
  const cfg=configuration(env),out={status:'blocked',reason:'repair_credential_missing',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false};
  if(!cfg.configured.length)return out;
@@ -46,7 +52,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
   try{
    if(p.id==='openrouter'){
     trial=await proposalReview({env,prompt,deadlineMs:Math.max(1000,stop-Date.now()),assessResults:results=>{
-     const proposals=repair.proposals(results,entries.length);
+     const proposals=usableProposals(results,entries);
      return {status:'repair_proposals',reason:proposals.length?'proposed':'no_usable_proposals',proposals};
     }});
     out.requests+=Math.min(1,Math.max(0,Number(trial.requests)||0));
@@ -62,7 +68,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     if(remaining<5000)continue;
     trial=await generate(prompt,p.id+':'+p.model,{env,strictQuota:true,timeoutMs:Math.min(17000,Math.max(1000,remaining-8000)),onRequest:()=>{out.requests++}});
     if(trial.data){
-     out.reviewed=true;out.proposals=repair.proposals([trial],entries.length);
+     out.reviewed=true;out.proposals=usableProposals([trial],entries);
      out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals'});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
     }else out.attempts.push({provider:p.id,result:trial.quota_reason||trial.error||'provider_unavailable'});
