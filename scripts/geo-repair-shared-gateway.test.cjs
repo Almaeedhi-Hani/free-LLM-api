@@ -1,0 +1,66 @@
+'use strict';
+const assert=require('node:assert/strict');
+const g=require('../src/lib/geo-repair-model-provider.cjs');
+const direct=require('./geo-direct-model-providers.cjs');
+const router=require('../src/lib/geo-openrouter-review.cjs');
+const repair=require('../src/lib/geo-backlog-repair.cjs');
+const planner=require('./geo-opencode-planner.cjs');
+const rows=Array.from({length:4},(_,slot)=>({slot,kind:slot%2?'editorial':'faq',locale:['ar','en','zh','en'][slot],original:'Original public topic '.repeat(80),excerpts:Array.from({length:18},(_,i)=>({url:'https://misa.gov.sa/',text:('Official fixture sentence '+i+' ').repeat(15)}))}));
+const keyEnv={GROQ_API_KEY:'synthetic',GEMINI_API_KEY:'synthetic',OPENROUTER_API_KEY:'synthetic',GEO_REPAIR_GROQ_FREE_ONLY:'true',GEO_REPAIR_GEMINI_FREE_ONLY:'true'};
+const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:'Test question',a:'Test answer from fixture only'}]};
+(async()=>{
+ assert.deepEqual(g.configuration({}),{configured:[],eligible:[],unconfirmed:[]});
+ assert.deepEqual(g.configuration({GROQ_API_KEY:'test',NVIDIA_API_KEY:'test'}).eligible,[]);
+ assert.deepEqual(g.configuration(keyEnv).eligible,['groq','gemini','openrouter']);
+ const prompt=g.buildPrompt(rows);
+ const parsed=JSON.parse(prompt);
+ assert(prompt.length<=15500);
+ assert.equal(parsed.entries.length,4);
+ assert(parsed.entries.every(x=>x.excerpts.length>=1&&x.excerpts.every(s=>rows[x.slot].excerpts.some(original=>original.text===s.text))));
+ for(const skill of g.SKILLS)assert.equal(parsed.skill_guidance[skill],planner.directSkillGuidance(skill));
+ assert(parsed.precedence.includes('Proposals only'));
+ const blocked=await g.runRepairs({entries:rows,env:{GROQ_API_KEY:'synthetic'},generate:assert.fail,proposalReview:assert.fail});
+ assert.equal(blocked.reason,'free_account_confirmation_missing');assert.equal(blocked.requests,0);
+ const missing=await g.runRepairs({entries:rows,env:{},generate:assert.fail,proposalReview:assert.fail});
+ assert.equal(missing.reason,'repair_credential_missing');
+ const calls=[];
+ const result=await g.runRepairs({entries:rows,env:keyEnv,generate:async(prompt,model,opts)=>{
+  calls.push(model);assert(opts.strictQuota);opts.onRequest();
+  return model.startsWith('groq:')?{error:'rate_limited'}:{data:fixture};
+ },proposalReview:assert.fail});
+ assert.equal(result.requests,2);assert.equal(result.proposals.length,1);
+ assert.deepEqual(calls,['groq:openai/gpt-oss-20b','gemini:gemini-3.1-flash-lite-preview']);
+ assert.equal(result.attempts[0].result,'rate_limited');
+ const fallback=await g.runRepairs({entries:rows,env:keyEnv,generate:async(prompt,model,opts)=>{
+  if(model.startsWith('groq:'))return {error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'};
+  opts.onRequest();return {data:{...fixture,goals:[{slot:0,q:'incomplete'}]}};
+ },proposalReview:async opts=>({...opts.assessResults([{data:fixture}]),requests:1})});
+ assert.equal(fallback.requests,2);assert.equal(fallback.proposals.length,1);assert.equal(fallback.attempts[2].provider,'openrouter');
+ const unavailable=await g.runRepairs({entries:rows,env:keyEnv,generate:async()=>({error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'}),proposalReview:async()=>({requests:0,status:'blocked',reason:'reserve_protected'})});
+ assert.equal(unavailable.requests,0);assert(!unavailable.reviewed);
+ let callsStarted=0;
+ const invalidSkill=await g.runRepairs({entries:rows,env:keyEnv,loadSkill:()=>{throw Error('missing')},generate:assert.fail,proposalReview:assert.fail});
+ assert.equal(invalidSkill.reason,'repair_skill_or_prompt_unavailable');
+ const strict=await direct.generate('public fixture','groq:openai/gpt-oss-20b',{env:keyEnv,strictQuota:true,fetchFn:assert.fail,onRequest:()=>callsStarted++});
+ assert.equal(strict.error,'provider_quota_cooldown');assert.equal(callsStarted,0);
+ const checkedAt=new Date(Date.now()-4*3600000).toISOString();
+ assert(repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'exact_claim_coverage_incomplete',checked_at:checkedAt}));
+ assert(!repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'exact_claim_coverage_incomplete',checked_at:checkedAt,repair_version:repair.VERSION}));
+ assert(!repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'policy_unavailable_or_excluded',checked_at:checkedAt}));
+ // Single zero-cost proposal must not change dual-review or authorize publication.
+ assert.equal(typeof router.runReviews,'function');assert.equal(typeof router.runProposalReview,'function');
+ const requests=[];
+ const fakeFetch=async(url,opts)=>{
+  requests.push(url);
+  const body=url.endsWith('/key')?{data:{is_free_tier:true,free_model_daily_requests:{used:1,limit:50,remaining:49}}}
+   :url.endsWith('/models')?{data:[{id:'test/model:free',pricing:{prompt:'0',completion:'0'},architecture:{input_modalities:['text'],output_modalities:['text']},context_length:20000}]}
+   :{model:'test/model:free',provider:'Fixture',usage:{cost:0},choices:[{message:{content:JSON.stringify(fixture)}}]};
+  const raw=JSON.stringify(body);let sent=false;
+  return {status:200,ok:true,headers:{get:()=>null},body:{getReader:()=>({read:async()=>sent?{done:true}:(sent=true,{done:false,value:new TextEncoder().encode(raw)}),releaseLock(){},cancel:async()=>{}})}};
+ };
+ const proposal=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
+ assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
+ const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
+ assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
+ console.log('PASS: shared skills, bounded prompt, provider failover, free-account gates, strict budget, actual calls, archive recovery, zero-cost proposal and independent review separation');
+})().catch(e=>{console.error(e);process.exitCode=1});
