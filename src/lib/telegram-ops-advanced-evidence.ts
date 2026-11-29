@@ -21,7 +21,8 @@ type Result={total:number;matched:number;proofs:EditorialClaimEvidence[];complet
 type RepairProposal={slot:number;q?:unknown;a?:unknown;title?:unknown;summary?:unknown;body?:unknown};
 const repair=require('./geo-backlog-repair.cjs') as {VERSION:string;snippets:(text:string,pages:SourcePage[])=>{url:string;text:string}[];prompt:(entries:unknown[])=>string;proposals:(results:unknown[],n:number)=>RepairProposal[];selectBacklogBatch:(items:Candidate[],select:(items:Candidate[],limit?:number)=>Candidate[],canRepair:(x:Candidate)=>boolean,priority:(x:Candidate)=>boolean)=>Candidate[];repairDue:(meta:ReviewPreflight|undefined)=>boolean;sourceReadySlots:<T extends {entry:{kind:Kind;excerpts:unknown[]}}>(inputs:(T|null)[],limit?:number)=>T[];repairInputStatus:(inputs:unknown[],configured:boolean)=>string};
 const REPAIR_VERSION=repair.VERSION;
-const repairProvider=require('./geo-openrouter-review.cjs') as {runReviews:(x:{prompt:string;deadlineMs:number;maxModels:number;assessResults:(results:unknown[])=>{status:string;reason:string}})=>Promise<{requests:number;status:string;reason:string}>};
+type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[]};
+const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>};
 const safeRepairText=(s:unknown,max:number):s is string=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/<[^>]+>|https?:\/\//i.test(s);
 function localeFor(x:Candidate){return x.kind==='faq'?(x.item.lang||detectGeoDraftLocale(x.item.q)):x.item.lang}
 function replaceCopy(x:Candidate,p:RepairProposal):Candidate|null{
@@ -138,7 +139,8 @@ async function check(x:Candidate,collectPacket?:(packet:SemanticPacket)=>void,co
  const prior=x.item.review_preflight;
  const same=prior?.digest===evidence.digest(x.kind,identityFields(x));
  const attempts=(same?(prior?.attempts||0):0)+1;
- const exhausted=allowed&&pages.some(p=>p.sentences.length)&&(!result.complete||!reviewCopyQuality(candidate))&&attempts>=3;
+ // Do not exhaust a draft merely because the repair provider was offline.
+ const exhausted=allowed&&pages.some(p=>p.sentences.length)&&(!result.complete||!reviewCopyQuality(candidate))&&attempts>=3&&same&&prior?.repair_version===REPAIR_VERSION;
  const meta:ReviewPreflight={evidence_lane:lane,evidence_lane_version:lanes.VERSION,status:ready?'ready':'blocked',source_discovery_version:evidence.SOURCE_DISCOVERY_VERSION,attempts,archived:!ready&&exhausted,digest:evidence.digest(x.kind,identityFields(original)),checked_at:new Date().toISOString(),matched:result.matched,total:result.total,reason:!allowed?'policy_unavailable_or_excluded':!result.complete?(lane==='commercial'?'first_party_scope_not_fully_verified':!urls.length?'no_official_candidates':!pages.some(p=>p.sentences.length)?'official_sources_unavailable':'exact_claim_coverage_incomplete'):!reviewCopyQuality(candidate)?'copy_quality_failed':'ready'};
  // Preserve only version-bound shadow diagnostics; they are never exact proof.
  if(prior?.semantic_shadow?.version_digest===meta.digest)meta.semantic_shadow=prior.semantic_shadow;
@@ -248,18 +250,22 @@ export async function runReviewEvidenceBatch(){
   repairInputs.push(...await Promise.all(repairDue.slice(offset,offset+4).map(prepareRepairInput)));
  }
  const inputs=repair.sourceReadySlots(repairInputs,4);
- const repairConfigured=Boolean(process.env.OPENROUTER_API_KEY);
+ const repairConfig=repairProvider.configuration();
+ const repairConfigured=repairConfig.configured.length>0;
+ let repairAttempts:{provider:string;result:string}[]=[];
  let repairRequests=0,repaired=checked.filter((x,i)=>x.kind==='faq'&&selected[i].kind==='faq'&&x.item.a!==(selected[i].item as ContentDraft).a&&readyForHuman(x)).length,repairStatus=repaired&&!inputs.length?'catalog_exact_repair':repair.repairInputStatus(inputs,repairConfigured);
  if(inputs.length&&repairConfigured){
-  let proposals:RepairProposal[]=[];
-  const trial=await repairProvider.runReviews({prompt:repair.prompt(inputs.map((x,slot)=>({...x.entry,slot}))),deadlineMs:45000,maxModels:2,assessResults:results=>{
-   proposals=repair.proposals(results,inputs.length);
-   return {status:'repair_proposals',reason:'not_publication_authority'};
-  }}).catch(()=>({requests:0,status:'blocked',reason:'provider_unavailable'}));
-  repairRequests=trial.requests;repairStatus=trial.status+':'+trial.reason;
-  if(repairRequests>0)for(const input of inputs){
+  const trial=await repairProvider.runRepairs({entries:inputs.map((x,slot)=>({...x.entry,slot})),deadlineMs:45000})
+   .catch(()=>({requests:0,status:'blocked',reason:'provider_unavailable',proposals:[],reviewed:false,configured:repairConfig.configured,eligible:repairConfig.eligible,attempts:[]} as RepairGatewayResult));
+  const proposals=trial.proposals;
+  repairRequests=trial.requests;repairStatus=trial.status+':'+trial.reason;repairAttempts=trial.attempts;
+  // Authentication, quota, timeout and malformed responses are not exhausted
+  // repairs. Only a verified proposal response spends this version's attempt.
+  if(trial.reviewed)for(const [slot,input] of inputs.entries()){
+   if(proposals.length&&!proposals.some(p=>p.slot===slot))continue;
    const meta=checked[input.i].item.review_preflight!;
    meta.repair_version=REPAIR_VERSION;meta.repair_attempted_at=new Date().toISOString();
+   if(meta.attempts>=3&&['exact_claim_coverage_incomplete','copy_quality_failed'].includes(meta.reason||''))meta.archived=true;
   }
   const used=new Set<number>();
   for(const proposal of proposals){
@@ -287,7 +293,7 @@ export async function runReviewEvidenceBatch(){
   // Do not consume a candidate's one review attempt if no inference occurred.
   if(r.requests>0)meta.semantic_shadow={version_digest:meta.digest,packet_digest:packet.packetDigest,checked_at:new Date().toISOString(),status:r.status,reason:r.reason,reviewed_claims:r.reviewedClaims||0,requests:r.requests,reviewers:r.reviewers,publication_authorized:false,independent_gateway_verified:false};
   shadowStatus=r.status+':'+r.reason;
- }else if(index>=0)shadowStatus='credential_unavailable';
+ }else if(index>=0)shadowStatus=inputs.length?'repair_owns_model_budget':'credential_unavailable';
  const faq=new Map<ContentDraft,ContentDraft>(),editorial=new Map<EditorialItem,EditorialItem>();
  for(let i=0;i<selected.length;i++){
   const before=selected[i],after=checked[i];
@@ -302,5 +308,5 @@ export async function runReviewEvidenceBatch(){
   return records.some(i=>i.review_preflight?.digest===x.item.review_preflight?.digest&&i.review_preflight?.checked_at===x.item.review_preflight?.checked_at&&i.review_preflight?.source_discovery_version===evidence.SOURCE_DISCOVERY_VERSION&&i.review_preflight?.evidence_lane===x.item.review_preflight?.evidence_lane&&i.review_preflight?.evidence_lane_version===lanes.VERSION&&i.review_preflight?.repair_version===x.item.review_preflight?.repair_version&&shadowIdentity(i.review_preflight?.semantic_shadow)===shadowIdentity(x.item.review_preflight?.semantic_shadow)&&i.status==='pending');
  });
  if(!verified)throw Error('review_evidence_readback_unverified');
- return {status:'saved_verified',processed:checked.length,repaired,repair_status:repairStatus,repair_requests:repairRequests,repair_candidates:repairDue.length,repair_source_ready:repairInputs.filter(Boolean).length,repair_selected:inputs.length,ready:checked.filter(readyForHuman).length,technical_tasks:technical.length,semantic_shadow:shadowStatus,evidence_lanes:laneCounts};
+ return {status:'saved_verified',processed:checked.length,repaired,repair_status:repairStatus,repair_requests:repairRequests,repair_candidates:repairDue.length,repair_source_ready:repairInputs.filter(Boolean).length,repair_selected:inputs.length,repair_providers_configured:repairConfig.configured,repair_providers_eligible:repairConfig.eligible,repair_provider_attempts:repairAttempts,ready:checked.filter(readyForHuman).length,technical_tasks:technical.length,semantic_shadow:shadowStatus,evidence_lanes:laneCounts};
 }
