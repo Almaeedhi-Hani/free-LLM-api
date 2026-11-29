@@ -10,9 +10,9 @@ const manifest=require("../src/data/content-tree.json");
 const fs=require('node:fs');
 const path=require('node:path');
 const DIRECT_SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert','content-architecture','geo-ai-visibility','competitor-intelligence','keyword-research','technical-seo','conversion-optimization','performance-analytics','growth-decision','statistical-analysis','human-behavior-communication','growth-learning','ai-knowledge-optimization']);
-function directSkillGuidance(name){
+function directSkillGuidance(name,projectRoot=path.join(__dirname,'..')){
  if(!DIRECT_SKILLS.includes(name))throw Error('Unapproved GEO skill');
- const file=path.join(__dirname,'..','.opencode','skills',name,'SKILL.md');
+ const file=path.join(projectRoot,'.opencode','skills',name,'SKILL.md');
  if(!fs.lstatSync(file).isFile()||fs.statSync(file).size>16000)throw Error('Invalid GEO skill: '+name);
  const raw=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
  const body=raw.replace(/^---\n[\s\S]*?\n---\n/,'').split(/^## Output(?: specification)?\s*$/im)[0].trim();
