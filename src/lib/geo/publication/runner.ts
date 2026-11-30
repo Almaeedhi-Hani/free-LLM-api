@@ -30,7 +30,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // A legacy RPC cannot receive an unversioned fallback. This read-only
  // handshake keeps deployment safe while the prepared DB migration is pending.
  try{
-  const contract=await restCall('rpc/geo_publication_contract_version');
+  const contract=await restCall('rpc/geo_skill_publication_contract_version');
   if(contract!=='skill-first-v1')throw Error('unexpected_publication_contract');
  }catch{return {...report,status:'storage_unavailable',message:'Version-bound publication contract not installed; nothing published'}}
  // One append-only audit trail for both schedulers. RPCs fail closed if
@@ -73,7 +73,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   catch{return storageAuditFailure()}
   let value:{status?:string;target_path?:string;event_id?:string};
   try{
-   value=await restCall('rpc/geo_commit_auto_publication',{
+   value=await restCall('rpc/geo_commit_skill_publication',{
     method:'POST',body:{p_item_id:candidate.id,p_verified_urls:cited,p_claim_proofs:[],p_expected_item:candidate}
    }) as typeof value;
   }catch{
@@ -111,7 +111,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   catch{return storageAuditFailure()}
   let value:{status?:string;target_path?:string;event_id?:string};
   try{
-   value=await restCall('rpc/geo_commit_auto_faq',{
+   value=await restCall('rpc/geo_commit_skill_faq',{
     method:'POST',body:{p_question:draft.q,p_expected_draft:draft,p_claim_proofs:[]}
    }) as typeof value;
   }catch{
