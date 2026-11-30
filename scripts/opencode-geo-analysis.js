@@ -427,7 +427,7 @@ async function stageGeoAnalysis() {
   const repairable=[];
   const outputFields=['drafts','editorial_actions'];
   const backlogPriority=!!direct&&Number.isSafeInteger(stageResults.evidence?.backlog_pending)&&stageResults.evidence.backlog_pending>=12;
-  if(backlogPriority)logStage('GEO_ANALYSIS','Verified backlog >= one review batch; defer new visitor copy, keep research and technical tasks');
+  if(backlogPriority)logStage('GEO_ANALYSIS','Backlog priority: continue producing useful visitor copy and process existing topics first');
   const checkOutputs=(data,lang,limits)=>{
     const checks={};
     for(const field of outputFields){
@@ -467,21 +467,21 @@ async function stageGeoAnalysis() {
     // fresh request: provider availability may recover or differ by locale.
     const freshModels=candidateModels.filter(model=>!unavailableModels.has(model)&&!quotaLimitedModels.has(model));
     const recovery=candidateModels.find(model=>!quotaLimitedModels.has(model));
-    const fallbackOrder=(freshModels.length?freshModels:recovery?[recovery]:[]).slice(0,3);
+    const fallbackOrder=(direct?[...freshModels,...candidateModels.filter(model=>!quotaLimitedModels.has(model)&&unavailableModels.has(model))]:freshModels.length?freshModels:recovery?[recovery]:[]).slice(0,3);
     for(const [index,model] of fallbackOrder.entries()){
       calls++;
       modelCalls.set(model,(modelCalls.get(model)||0)+1);
-      const recovered=freshModels.length===0;
+      const recovered=direct?unavailableModels.has(model):freshModels.length===0;
       const evidence=selectLocaleEvidence(all,lang,recovered?2:index===0?8:index===1?4:2);
       const timeoutMs=recovered?45000:index===0?90000:index===1?60000:45000;
       const prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence);
       if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
       const trial=direct
-        ?await direct.generate(prompt,model,{timeoutMs})
+        ?await direct.generate(prompt,model,{timeoutMs}).catch(()=>({error:'provider_unavailable',model}))
         :runOpenCode(prompt,model,timeoutMs);
       const data=trial.data;
       const valid=data&&['opportunities','goals','drafts','editorial_actions'].every(field=>Array.isArray(data[field]));
-      if(valid){response=trial;responseEvidence=evidence;break}
+      if(valid){unavailableModels.delete(model);response=trial;responseEvidence=evidence;break}
       const reason=String(trial.error||(data?'invalid_model_response':'unparseable JSON')).slice(0,70);
       attempts.push({model,reason});
       if(reason==='rate_limited'||reason==='quota_exhausted'||reason==='provider_quota_cooldown')quotaLimitedModels.add(model);
@@ -501,7 +501,7 @@ async function stageGeoAnalysis() {
   // Give every locale its normal analysis before spending one unused direct-model
   // attempt for format repair. A repair never gets its own fallback chain.
   const eligibleRepairModels=candidateModels.filter(m=>!unavailableModels.has(m)&&!quotaLimitedModels.has(m));
-  const repair=direct&&!backlogPriority&&eligibleRepairModels.length&&repairable.find(item=>item.hasBudget&&
+  const repair=direct&&eligibleRepairModels.length&&repairable.find(item=>item.hasBudget&&
     outputFields.some(field=>item.checks[field].rejected.length));
   if(repair){
     const errors=Object.fromEntries(outputFields.map(field=>[field,repair.checks[field].rejected]));
@@ -555,12 +555,7 @@ async function stageGeoAnalysis() {
       result[field].push(...accepted);
     }
   }
-  if(backlogPriority){
-    const technical=result.editorial_actions.filter(e=>['technical_seo','internal_link'].includes(e.kind));
-    result.deferred_backlog={pending:stageResults.evidence.backlog_pending,faq:result.drafts.length,editorial:result.editorial_actions.length-technical.length};
-    logStage('GEO_ANALYSIS','Deferred additional visitor proposals: '+JSON.stringify(result.deferred_backlog));
-    result.drafts=[];result.editorial_actions=technical;
-  }
+  if(backlogPriority)logStage('GEO_ANALYSIS','Backlog present; retain validated visitor output from successful locales for independent W03 publication.');
   // Generated claims must never be confused with independently verified outcomes.
   stageResults.geo_analysis=result;
   logStage('GEO_ANALYSIS',(direct?'Direct HTTP':'OpenCode')+' calls='+calls+', languages='+JSON.stringify(result.languages)+', editorial proposals='+result.editorial_actions.length);
