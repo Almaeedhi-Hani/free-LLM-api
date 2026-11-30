@@ -47,6 +47,22 @@ function decode(provider,payload){
  return [];
 }
 function configured(env=process.env){return ORDER.filter(p=>String(env[KEYS[p]]||'').trim().length>0)}
+// Read the real credit balance; preserve 20% of the verified plan allocation.
+// No synthetic daily cap, scrape add-ons or speculative paid fallback.
+async function firecrawlCredits({env=process.env,fetchFn=fetch}={}){
+ const key=String(env.FIRECRAWL_API_KEY||'').trim();
+ if(!key)return {status:'not_configured',blocked:true};
+ try{
+  const response=await fetchFn('https://api.firecrawl.dev/v2/team/credit-usage',{method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return {status:'credit_check_http_'+response.status,blocked:true};
+  const j=await response.json(),d=j?.data;
+  if(j?.success!==true||!Number.isSafeInteger(d?.remainingCredits)||d.remainingCredits<0||!Number.isSafeInteger(d?.planCredits)||d.planCredits<=0)return {status:'credit_balance_unverified',blocked:true};
+  const reserve=Math.ceil(d.planCredits*.2);
+  // Conservative headroom for a bounded search without scrape options.
+  const blocked=d.remainingCredits-reserve<10;
+  return {status:blocked?'reserve_protected':'verified',blocked,remaining:d.remainingCredits,plan:d.planCredits,reserve,renewal:typeof d.billingPeriodEnd==='string'&&Number.isFinite(Date.parse(d.billingPeriodEnd))?new Date(d.billingPeriodEnd).toISOString():null};
+ }catch{return {status:'credit_check_unavailable',blocked:true}}
+}
 async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.maxCalls,maxResults=LIMITS.maxResults,timeoutMs=LIMITS.timeoutMs,providers=ORDER,officialUrl}={}){
  const terms=(Array.isArray(queries)?queries:[]).slice(0,LIMITS.maxQueries).filter(q=>q&&typeof q.query==='string'&&q.query.trim()&&['ar','en','zh'].includes(q.language));
  const configuredProviders=providers.filter(p=>ORDER.includes(p)&&String(env[KEYS[p]]||'').trim());
@@ -68,6 +84,10 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
     diagnostics.push({provider,language:q.language,http_status:0,results:0,added:0,
       duration_ms:0,status:'provider_quota_cooldown'});
     continue;
+   }
+   if(provider==='firecrawl'){
+    const credit=await firecrawlCredits({env,fetchFn});
+    if(credit.blocked){diagnostics.push({provider,language:q.language,http_status:0,results:0,added:0,duration_ms:0,status:credit.status});continue;}
    }
    const key=String(env[KEYS[provider]]||'').trim();
    const req=providerRequest(provider,key,q.query,Math.min(target,5),typeof officialUrl==='function');const start=Date.now();
@@ -92,4 +112,4 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
  return {results:found,diagnostics,status:found.length?'success':'no_results',
    configured_providers:configuredProviders,request_count:requestsSent,request_limit:callLimit};
 }
-module.exports={search,configured,safeResults,providerRequest,ORDER,KEYS};
+module.exports={search,configured,safeResults,providerRequest,firecrawlCredits,ORDER,KEYS};
