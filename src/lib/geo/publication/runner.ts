@@ -31,7 +31,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // handshake keeps deployment safe while the prepared DB migration is pending.
  try{
   const contract=await restCall('rpc/geo_publication_contract_version');
-  if(contract!=='routed-proof-v2')throw Error('unexpected_publication_contract');
+  if(contract!=='skill-first-v1')throw Error('unexpected_publication_contract');
  }catch{return {...report,status:'storage_unavailable',message:'Version-bound publication contract not installed; nothing published'}}
  // One append-only audit trail for both schedulers. RPCs fail closed if
  // their pre-attempt audit cannot be durably saved.
@@ -112,7 +112,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   let value:{status?:string;target_path?:string;event_id?:string};
   try{
    value=await restCall('rpc/geo_commit_auto_faq',{
-    method:'POST',body:{p_question:draft.q,p_expected_draft:draft,p_claim_proofs:receipt.proofs}
+    method:'POST',body:{p_question:draft.q,p_expected_draft:draft,p_claim_proofs:[]}
    }) as typeof value;
   }catch{
    try{await audit('faq',draft.q,'rpc_result','ambiguous',startedAuditId)}catch{}
@@ -131,5 +131,5 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  }
  return {...report,status:'completed',message:report.published?
   'Published visitor-facing items with source status clearly labeled':
-  'No item published; see result codes or daily limit for details'};
+  'No item published; see result codes for details'};
 }
