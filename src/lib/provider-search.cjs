@@ -63,6 +63,23 @@ async function firecrawlCredits({env=process.env,fetchFn=fetch}={}){
   return {status:blocked?'reserve_protected':'verified',blocked,remaining:d.remainingCredits,plan:d.planCredits,reserve,renewal:typeof d.billingPeriodEnd==='string'&&Number.isFinite(Date.parse(d.billingPeriodEnd))?new Date(d.billingPeriodEnd).toISOString():null};
  }catch{return {status:'credit_check_unavailable',blocked:true}}
 }
+// Tavily's documented usage endpoint returns plan and per-key usage.
+async function tavilyCredits({env=process.env,fetchFn=fetch}={}){
+ const key=String(env.TAVILY_API_KEY||'').trim();
+ if(!key)return {status:'not_configured',blocked:true};
+ try{
+  const response=await fetchFn('https://api.tavily.com/usage',{method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return {status:'credit_check_http_'+response.status,blocked:true};
+  const j=await response.json(),a=j?.account,k=j?.key;
+  const valid=v=>Number.isSafeInteger(v)&&v>=0;
+  if(!valid(a?.plan_limit)||!a.plan_limit||!valid(a?.plan_usage)||typeof a?.current_plan!=='string')return {status:'credit_balance_unverified',blocked:true};
+  const plan=a.plan_limit,remaining=Math.max(0,plan-a.plan_usage),reserve=Math.ceil(plan*.2);
+  const free=/^(researcher|free)(?:\s*\(free\))?$/i.test(a.current_plan.trim());
+  const keyRemaining=valid(k?.limit)&&valid(k?.usage)?Math.max(0,k.limit-k.usage):null;
+  const blocked=!free||remaining-reserve<1||(keyRemaining!==null&&keyRemaining<1);
+  return {status:!free?'free_plan_unconfirmed':blocked?'reserve_or_key_limit_protected':'verified',blocked,remaining,plan,reserve,keyRemaining,paygoUsage:valid(a.paygo_usage)?a.paygo_usage:null};
+ }catch{return {status:'credit_check_unavailable',blocked:true}}
+}
 async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.maxCalls,maxResults=LIMITS.maxResults,timeoutMs=LIMITS.timeoutMs,providers=ORDER,officialUrl}={}){
  const terms=(Array.isArray(queries)?queries:[]).slice(0,LIMITS.maxQueries).filter(q=>q&&typeof q.query==='string'&&q.query.trim()&&['ar','en','zh'].includes(q.language));
  const configuredProviders=providers.filter(p=>ORDER.includes(p)&&String(env[KEYS[p]]||'').trim());
@@ -85,8 +102,8 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
       duration_ms:0,status:'provider_quota_cooldown'});
     continue;
    }
-   if(provider==='firecrawl'){
-    const credit=await firecrawlCredits({env,fetchFn});
+   if(provider==='firecrawl'||provider==='tavily'){
+    const credit=await (provider==='firecrawl'?firecrawlCredits:tavilyCredits)({env,fetchFn});
     if(credit.blocked){diagnostics.push({provider,language:q.language,http_status:0,results:0,added:0,duration_ms:0,status:credit.status});continue;}
    }
    const key=String(env[KEYS[provider]]||'').trim();
@@ -112,4 +129,4 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
  return {results:found,diagnostics,status:found.length?'success':'no_results',
    configured_providers:configuredProviders,request_count:requestsSent,request_limit:callLimit};
 }
-module.exports={search,configured,safeResults,providerRequest,firecrawlCredits,ORDER,KEYS};
+module.exports={search,configured,safeResults,providerRequest,firecrawlCredits,tavilyCredits,ORDER,KEYS};
