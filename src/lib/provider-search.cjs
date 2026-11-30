@@ -17,24 +17,27 @@ function host(raw){
   u.hash='';return {url:u.toString(),domain:name};
  }catch{return null}
 }
-function safeResults(raw,provider,query,language){
+function safeResults(raw,provider,query,language,officialUrl){
  const list=Array.isArray(raw)?raw:[];const used=new Set(),out=[];
  for(const item of list){
-  const entry=host(item?.url);if(!entry||used.has(entry.domain))continue;
+  let entry;
+  if(typeof officialUrl==='function'){try{const url=officialUrl(item?.url);if(url)entry={url,domain:new URL(url).hostname};}catch{}}
+  else entry=host(item?.url);
+  const identity=entry&&(officialUrl?entry.url:entry.domain);if(!entry||used.has(identity))continue;
   const title=String(item?.title||'').replace(/<[^>]+>/g,' ').trim().slice(0,250);
   if(!title)continue;
-  used.add(entry.domain);
+  used.add(identity);
   out.push({...entry,title,snippet:String(item?.description||item?.content||item?.excerpt||item?.text||'').slice(0,500),
    query,language,source:provider,collected_at:new Date().toISOString(),verification:'candidate',
    rank:null,rank_status:'unverified_provider_order'});
  }
  return out;
 }
-function providerRequest(provider,key,query,count){
+function providerRequest(provider,key,query,count,official=false){
  const headers={'content-type':'application/json'};
  if(provider==='exa'){headers['x-api-key']=key;return{url:ENDPOINTS.exa,headers,body:{query,type:'auto',numResults:count}}}
  if(provider==='tavily'){headers.Authorization='Bearer '+key;return{url:ENDPOINTS.tavily,headers,body:{query,search_depth:'basic',max_results:count,include_answer:false,include_raw_content:false}}}
- if(provider==='parallel'){headers['x-api-key']=key;return{url:ENDPOINTS.parallel,headers,body:{objective:'Find official company websites for providers of the following services: '+query,search_queries:[query],mode:'turbo',advanced_settings:{max_results:count,excerpt_settings:{max_chars_per_result:400}}}}}
+ if(provider==='parallel'){headers['x-api-key']=key;return{url:ENDPOINTS.parallel,headers,body:{objective:(official?'Find Saudi government authority primary-source pages relevant to: ':'Find official company websites for providers of the following services: ')+query,search_queries:[query],mode:'turbo',advanced_settings:{max_results:count,excerpt_settings:{max_chars_per_result:400}}}}}
  if(provider==='firecrawl'){headers.Authorization='Bearer '+key;return{url:ENDPOINTS.firecrawl,headers,body:{query,limit:count,sources:[{type:'web'}]}}}
  throw Error('unsupported_provider');
 }
@@ -44,7 +47,7 @@ function decode(provider,payload){
  return [];
 }
 function configured(env=process.env){return ORDER.filter(p=>String(env[KEYS[p]]||'').trim().length>0)}
-async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.maxCalls,maxResults=LIMITS.maxResults,timeoutMs=LIMITS.timeoutMs,providers=ORDER}={}){
+async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.maxCalls,maxResults=LIMITS.maxResults,timeoutMs=LIMITS.timeoutMs,providers=ORDER,officialUrl}={}){
  const terms=(Array.isArray(queries)?queries:[]).slice(0,LIMITS.maxQueries).filter(q=>q&&typeof q.query==='string'&&q.query.trim()&&['ar','en','zh'].includes(q.language));
  const configuredProviders=providers.filter(p=>ORDER.includes(p)&&String(env[KEYS[p]]||'').trim());
  const callLimit=Math.min(LIMITS.maxCalls,Math.max(0,Number(maxCalls)||0)), target=Math.min(LIMITS.maxResults,Math.max(1,Number(maxResults)||1));
@@ -60,23 +63,23 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
    if(diagnostics.length>=callLimit||found.length>=target||languageHasResults)break;
    if((attempts[provider]||0)>=LIMITS.maxPerProvider)continue;
    attempts[provider]=(attempts[provider]||0)+1;
-   const quotaCheck=await quota.preflight(provider,{env});
-   if(quotaCheck.blocked){
+   const quotaCheck=await quota.preflight(provider,officialUrl?{env,fetchFn}:{env});
+   if(quotaCheck.blocked||(officialUrl&&['monitor_unconfigured','monitor_unavailable','monitor_unverified'].includes(quotaCheck.reason))){
     diagnostics.push({provider,language:q.language,http_status:0,results:0,added:0,
       duration_ms:0,status:'provider_quota_cooldown'});
     continue;
    }
    const key=String(env[KEYS[provider]]||'').trim();
-   const req=providerRequest(provider,key,q.query,Math.min(target,5));const start=Date.now();
+   const req=providerRequest(provider,key,q.query,Math.min(target,5),typeof officialUrl==='function');const start=Date.now();
    try{
     requestsSent++;
-    const response=await fetchFn(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),signal:AbortSignal.timeout(Math.min(12000,Math.max(1000,timeoutMs)))});
+    const response=await fetchFn(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),redirect:'error',signal:AbortSignal.timeout(Math.min(12000,Math.max(1000,timeoutMs)))});
     let payload;try{payload=await response.json()}catch{payload=null}
     // Metadata-only audit; a failed internal report never retries the paid/free provider.
     await quota.saveObservation(quota.makeObservation(provider,response,payload),{env});
-    const candidates=response.ok?safeResults(decode(provider,payload),provider,q.query,q.language):[];
+    const candidates=response.ok?safeResults(decode(provider,payload),provider,q.query,q.language,officialUrl):[];
     let added=0;
-    for(const candidate of candidates){const evidenceKey=q.language+'|'+candidate.domain; if(seen.has(evidenceKey))continue;seen.add(evidenceKey);found.push(candidate);added++;if(found.length>=target)break}
+    for(const candidate of candidates){const evidenceKey=q.language+'|'+(officialUrl?candidate.url:candidate.domain); if(seen.has(evidenceKey))continue;seen.add(evidenceKey);found.push(candidate);added++;if(found.length>=target)break}
     diagnostics.push({provider,language:q.language,http_status:response.status,results:candidates.length,added,
       duration_ms:Date.now()-start,status:response.ok?(added?'ok':'empty'):(response.status===429?'rate_limited':response.status===401||response.status===403?'auth_error':'http_error')});
     languageHasResults=added>0;
