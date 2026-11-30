@@ -37,9 +37,9 @@ BEGIN
   WHERE item_id=p_question AND content_fingerprint=v_fingerprint) THEN
   RETURN jsonb_build_object('status','already_processed'); END IF;
  v_after:=v_before||jsonb_build_object('status','approved','approval_method','automated',
-  'auto_published_at',v_now::text,'source_verification','unverified','publication_claim_proofs',p_claim_proofs);
+  'auto_published_at',v_now::text,'source_verification','not_independently_checked','publication_claim_proofs',p_claim_proofs);
  v_faq:=jsonb_build_object('q',v_before->>'q','a',v_before->>'a',
-  'approval_method','automated','source_verification','unverified');
+  'approval_method','automated','source_verification','not_independently_checked');
  UPDATE public.content_store SET content=pg_catalog.jsonb_set(
   pg_catalog.jsonb_set(v_content,'{drafts}',pg_catalog.jsonb_set(v_drafts,ARRAY[v_index::text],v_after)),
   '{faqs}',v_faqs||pg_catalog.jsonb_build_array(v_faq)),updated_at=v_now WHERE id=1;
@@ -48,7 +48,7 @@ BEGIN
  VALUES(p_question,v_fingerprint,p_question,v_risk,v_before,v_after,v_faq)
  RETURNING id INTO v_event;
  RETURN jsonb_build_object('status','published','event_id',v_event,'target_path','/',
-  'source_status','unverified');
+  'source_status','not_independently_checked');
 END $function$;
 
 CREATE OR REPLACE FUNCTION public.geo_commit_auto_publication(p_item_id text, p_verified_urls jsonb, p_claim_proofs jsonb, p_expected_item jsonb)
@@ -139,7 +139,7 @@ BEGIN
  v_new:=v_item||jsonb_build_object(
   'status','approved','reviewedAt',v_now::text,'updatedAt',v_now::text,
   'verified_sources',p_verified_urls,'cited_sources',p_verified_urls,
-  'source_verification','unverified','approval_method','automated',
+  'source_verification','not_independently_checked','approval_method','automated',
   'auto_published',true,'auto_published_at',v_now::text);
  UPDATE public.content_store SET content=pg_catalog.jsonb_set(
   v_content,ARRAY['editorialItems',v_index::text],v_new),updated_at=v_now WHERE id=1;
@@ -148,5 +148,5 @@ BEGIN
  VALUES(p_item_id,v_fingerprint,v_target,v_lang,v_risk,v_item,v_new,p_verified_urls,p_claim_proofs)
  RETURNING id INTO v_id;
  RETURN jsonb_build_object('status','published','event_id',v_id,'target_path',v_target,
-  'source_status','unverified');
+  'source_status','not_independently_checked');
 END $function$;
