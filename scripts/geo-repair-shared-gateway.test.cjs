@@ -45,7 +45,8 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(strict.error,'provider_quota_cooldown');assert.equal(callsStarted,0);
  const checkedAt=new Date(Date.now()-4*3600000).toISOString();
  assert(repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'exact_claim_coverage_incomplete',checked_at:checkedAt}));
- assert(!repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'exact_claim_coverage_incomplete',checked_at:checkedAt,repair_version:repair.VERSION}));
+ assert(repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'exact_claim_coverage_incomplete',checked_at:checkedAt,repair_version:repair.VERSION}));
+ assert(!repair.repairDue({status:'blocked',archived:true,reason:'exact_claim_coverage_incomplete',checked_at:checkedAt,repair_attempted_at:new Date().toISOString(),repair_version:repair.VERSION}));
  assert(!repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'policy_unavailable_or_excluded',checked_at:checkedAt}));
  // Single zero-cost proposal must not change dual-review or authorize publication.
  assert.equal(typeof router.runReviews,'function');assert.equal(typeof router.runProposalReview,'function');
