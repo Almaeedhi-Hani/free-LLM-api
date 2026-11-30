@@ -2,6 +2,7 @@ import {getSupabaseCredentials} from '@/lib/storage-mode';
 import {getContent} from '@/lib/content-store';
 import {reviewNotificationCandidates,type ReviewButton} from '@/lib/telegram-ops-advanced';
 import {buildPublishedLinks} from '@/lib/published-links';
+import {runPostPublicationAudit} from '@/lib/telegram-ops-advanced-evidence';
 const core=require('./telegram-ops-core.cjs') as {config:(env:NodeJS.ProcessEnv)=>{token:string;secret:string;chat:string;owner:string}|null;render:(cmd:string,d:Record<string,unknown>)=>string;chunks:(text:string)=>string[];reconcileReviewWebhook:(cfg:{token:string;secret:string;chat:string;owner:string},username:string,api:(method:string,body:object)=>Promise<unknown>)=>Promise<string>};
 const phase=require('./telegram-ops-phase2.cjs') as {dailyKey:(now:string)=>string|null;alerts:(d:Record<string,unknown>)=>{key:string;text:string}[];healthText:(d:Record<string,unknown>)=>string};
 type Row=Record<string,unknown>;
@@ -85,13 +86,17 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
    const counts={ar:0,en:0,zh:0,unknown:0};let flags=0,empty=0;const seen=new Map<string,number>();
    for(const e of entries){const lang=e.lang==='ar'||e.lang==='en'||e.lang==='zh'?e.lang:'unknown';counts[lang]++;const body=typeof e.body==='string'?e.body.trim():'';if(!body){empty++;continue;}if(lang==='ar'&&!/[ء-ي]/.test(body)||lang==='zh'&&!/[一-龥]/.test(body)||lang==='en'&&!/[A-Za-z]/.test(body))flags++;const key=lang+':'+body.toLowerCase();seen.set(key,(seen.get(key)||0)+1);}
    const duplicates=Array.from(seen.values()).filter(v=>v>1).reduce((a,b)=>a+b,0);
-   candidates.push({key:'geo-post-publication-audit:'+now.slice(0,13),kind:'alert',text:'📊 فحص أولي بعد النشر (آخر 3 ساعات)\\nالسجلات: '+entries.length+' | عربي: '+counts.ar+' | إنجليزي: '+counts.en+' | صيني: '+counts.zh+'\\nلغة غير مسجلة: '+counts.unknown+' | اشتباه لغة: '+flags+' | نص فارغ: '+empty+' | تكرار مطابق: '+duplicates+'\\nهذا فحص آلي أولي للسجلات، وليس تحققاً من الحقائق أو ظهور الصفحات. الإصلاح الدلالي غير مؤكد.'});
+   candidates.push({key:'geo-post-publication-audit:'+now.slice(0,13),kind:'alert',text:'📊 فحص أولي بعد النشر (آخر 3 ساعات)\nالسجلات: '+entries.length+' | عربي: '+counts.ar+' | إنجليزي: '+counts.en+' | صيني: '+counts.zh+'\nلغة غير مسجلة: '+counts.unknown+' | اشتباه لغة: '+flags+' | نص فارغ: '+empty+' | تكرار مطابق: '+duplicates+'\nهذا فحص آلي أولي للسجلات، وليس تحققاً من الحقائق أو ظهور الصفحات. الإصلاح الدلالي غير مؤكد.'});
   }
   const n=(v:unknown)=>typeof v==='number'?String(v):'غير مؤكد';
   const providerNames=(v:unknown)=>Array.isArray(v)?v.filter(x=>['groq','gemini','openrouter'].includes(x)).join('، ')||'لا يوجد':'غير مؤكد';
   const repairReason=typeof reviewEvidence.repair_status==='string'?reviewEvidence.repair_status:'unknown';
   const reasonLabels:Record<string,string>={no_source_backed_repair:'لا توجد مقتطفات مصدر متاحة',repair_credential_missing:'لا توجد مفاتيح مزودين في بيئة التشغيل',catalog_exact_repair:'إصلاح من الكتالوج المعتمد','blocked:free_account_confirmation_missing':'لم يؤكد إعداد الحساب المجاني', 'blocked:verified_daily_budget_missing':'تعذر إثبات الحصة اليومية المتاحة', 'blocked:repair_skill_or_prompt_unavailable':'تعذر تحميل المهارات أو تجهيز الطلب', 'repair_proposals:proposed':'وصلت مقترحات إعادة صياغة وفق المهارات', 'repair_proposals:no_usable_proposals':'لم يُرجع المزود مقترحات صالحة'};
   candidates.push({key:'geo-review-progress:'+now.slice(0,13),kind:'alert',text:'📊 معالجة مسودات GEO\n'+(reviewEvidence.status==='saved_verified'?'تم حفظ الفحص والتحقق منه':'تعذر تأكيد حفظ الفحص')+'\nفُحصت: '+n(reviewEvidence.processed)+' | أُصلحت: '+n(reviewEvidence.repaired)+' | مستوفية للفحص السابق: '+n(reviewEvidence.ready)+'\nمتاحة للإصلاح بأدلة: '+n(reviewEvidence.repair_source_ready)+' | مختارة: '+n(reviewEvidence.repair_selected)+' | طلبات النموذج: '+n(reviewEvidence.repair_requests)+'\nمختارة من الأرشيف: '+(typeof reviewEvidence.archived_selected==='number'?n(reviewEvidence.archived_selected):'غير متاح')+'\nحالة الإصلاح: '+(reasonLabels[repairReason]||repairReason.slice(0,100))+'\nالمزودون المهيأون: '+providerNames(reviewEvidence.repair_providers_configured)+' | المؤهلون: '+providerNames(reviewEvidence.repair_providers_eligible)+'\nالمعلقة وقت الفحص: '+n(d.pending)+'\nالنشر المؤكد خلال آخر 3 ساعات: '+known+'\nآلية النشر تعتمد على المهارات؛ عدد المنشور أعلاه من السجل الفعلي.'});
+ }
+ const audit=await runPostPublicationAudit(now).catch(()=>({status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0}));
+ if(audit.status!=='already_checked'&&audit.status!=='nothing_due'){
+  candidates.unshift({key:'geo-post-skill-audit:'+Math.floor(Date.parse(now)/(3*3600000)),kind:'alert',text:'🧠 فحص جودة المحتوى المنشور بالمهارات\nالحالة: '+audit.status+'\nمختارة: '+audit.selected+' | نتائج النموذج: '+audit.reviewed+' | إصلاح محفوظ: '+audit.repaired+'\nغير محسومة: '+audit.uncertain+' | متبقية للفحص: '+audit.remaining+' | طلبات: '+audit.requests+'\nتقييم بالمهارات والمقتطفات؛ ليس تحققاً مستقلاً من الحقائق أو ظهور الصفحة.'});
  }
  // Reuse the existing signed tick and delivery ledger, no new schedule.
  if(process.env.TELEGRAM_OPS_ADVANCED_ENABLED==='true'){
