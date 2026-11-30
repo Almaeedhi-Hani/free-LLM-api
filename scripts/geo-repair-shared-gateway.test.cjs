@@ -82,30 +82,25 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(held.request_count,0);assert.equal(held.results.length,0);
  assert(search.providerRequest('parallel','fixture','query',3,true).body.objective.includes('government authority'));
  assert.equal(search.safeResults([{url:'https://misa.gov.sa/registration',title:'Official'}],'exa','query','en').length,0);
+ const firecrawlEnv={FIRECRAWL_API_KEY:'fixture'};
+ const creditFixture=remaining=>async(url,opts)=>{
+  assert.equal(url,'https://api.firecrawl.dev/v2/team/credit-usage');assert.equal(opts.method,'GET');
+  return {ok:true,json:async()=>({success:true,data:{remainingCredits:remaining,planCredits:1000,billingPeriodEnd:'2026-12-14T00:00:00Z'}})};
+ };
+ const credit=await search.firecrawlCredits({env:firecrawlEnv,fetchFn:creditFixture(1003)});
+ assert.equal(credit.reserve,200);assert.equal(credit.blocked,false);
+ assert.equal((await search.firecrawlCredits({env:firecrawlEnv,fetchFn:creditFixture(209)})).blocked,true);
+ assert.equal((await search.firecrawlCredits({env:firecrawlEnv,fetchFn:async()=>({ok:false,status:503})})).blocked,true);
+ const noPaidCalls=[];
+ const reserveHeld=await search.search({queries:[{query:'fixture',language:'en'}],providers:['firecrawl'],officialUrl,maxCalls:1,env:{...firecrawlEnv,GEO_API_KEY:'fixture'},fetchFn:async(url,opts)=>{
+  if(url.includes('/api/geo/provider-usage'))return {ok:true,json:async()=>({provider:'firecrawl',blocked:false,reason:'none'})};
+  noPaidCalls.push(opts.method);
+  return creditFixture(200)(url,opts);
+ }});
+ assert.equal(reserveHeld.request_count,0);assert.equal(reserveHeld.diagnostics[0].status,'reserve_protected');assert.deepEqual(noPaidCalls,['GET']);
+ console.log('PASS: Firecrawl real balance guard, 20 percent reserve, failed balance checks and zero search calls when held');
  console.log('PASS: official search allowlist, failover, same-host sources, bounded requests and quota backoff');
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[GEO_RESEARCH_CONFIG] '+JSON.stringify({configured:search.configured()}));
- // Read-only credit check against the existing deployed key. No search or
- // scraping operation, no credential, raw response or account ID in logs.
- if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT){
-  const key=process.env.FIRECRAWL_API_KEY;
-  const report={provider:'firecrawl',status:'not_configured'};
-  if(key)try{
-   const response=await fetch('https://api.firecrawl.dev/v2/team/credit-usage',{method:'GET',headers:{Authorization:'Bearer '+key.trim(),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(7000)});
-   report.http_status=response.status;
-   report.status=response.ok?'invalid_response':'http_error';
-   if(response.ok){
-    const j=await response.json(),d=j?.data;
-    if(j?.success===true&&Number.isFinite(d?.remainingCredits)&&Number.isFinite(d?.planCredits)){
-     report.status='verified';report.remainingCredits=d.remainingCredits;report.planCredits=d.planCredits;
-     if(typeof d.billingPeriodEnd==='string'&&Number.isFinite(Date.parse(d.billingPeriodEnd)))report.billingPeriodEnd=new Date(d.billingPeriodEnd).toISOString();
-    }
-   }
-  }catch{report.status='connection_unavailable';}
-  console.log('[FIRECRAWL_CREDIT_CHECK] '+JSON.stringify(report));
- }
-
- console.log('PASS: shared skills, bounded prompt, provider failover, free-account gates, strict budget, actual calls, archive recovery, zero-cost proposal and independent review separation');
- // Render-only diagnostic, provider identifiers and readiness only. No model
- // request or secret value is produced during the build.
- if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[GEO_REPAIR_CONFIG] '+JSON.stringify(g.configuration()));
+ // Read-only balance check reuses production logic, without search requests.
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[FIRECRAWL_CREDIT_CHECK] '+JSON.stringify(await search.firecrawlCredits()));
 })().catch(e=>{console.error(e);process.exitCode=1});
