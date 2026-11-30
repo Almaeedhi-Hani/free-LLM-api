@@ -480,13 +480,59 @@ export async function runPostPublicationAudit(now:string){
  out.notFound=rendered.filter(v=>v==='not_found').length;
  out.visibilityUnavailable=rendered.filter(v=>v==='unavailable').length;
  const nextState:PostAuditState={tick,records:[...records,...audits]};
- const patch={faqs,drafts,editorialItems,geoPostPublicationAudit:nextState};
- // Compare-and-swap against the exact snapshot. Do not overwrite concurrent admin edits.
+ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+ // Only replace the specific repaired records when their original versions
+ // are unchanged. Unrelated GEO ingestion, admin edits and publication
+ // commits must not cause an audit to overwrite newer inventory.
+ const buildPatch=(latest:PostAuditContent)=>{
+  if(!same(latest.geoPostPublicationAudit,prior))return null;
+  const nextFaqs=[...latest.faqs],nextDrafts=[...latest.drafts],nextEditorial=[...latest.editorialItems];
+  for(const entry of selected){
+   if(entry.candidate.kind==='editorial'){
+    const id=entry.candidate.item.id;
+    const index=nextEditorial.findIndex(i=>i.id===id),original=c.editorialItems.find(i=>i.id===id),replacement=editorialItems.find(i=>i.id===id);
+    if(index<0||!original||!replacement||!same(nextEditorial[index],original))return null;
+    nextEditorial[index]=replacement;
+    const latestVariants=latest.editorialItems.filter(i=>routeImprovementTarget(i,latest.editorialItems)?.id===id);
+    if(!same(latestVariants,improvements.get(entry.key)||[]))return null;
+   }else{
+    const q=entry.candidate.item.q;
+    const i=nextFaqs.findIndex(f=>f.q===q),j=nextDrafts.findIndex(d=>d.q===q&&d.status==='approved');
+    const oi=c.faqs.findIndex(f=>f.q===q),oj=c.drafts.findIndex(d=>d.q===q&&d.status==='approved');
+    if(i<0||j<0||oi<0||oj<0||!same(nextFaqs[i],c.faqs[oi])||!same(nextDrafts[j],c.drafts[oj]))return null;
+    const f=faqs[oi],d=drafts[oj];
+    if(!f||!d||nextFaqs.some((z,k)=>k!==i&&z.q===f.q)||nextDrafts.some((z,k)=>k!==j&&z.q===d.q))return null;
+    nextFaqs[i]=f;nextDrafts[j]=d;
+   }
+  }
+  return {faqs:nextFaqs,drafts:nextDrafts,editorialItems:nextEditorial,geoPostPublicationAudit:nextState};
+ };
+ const confirmed=(latest:PostAuditContent)=>{
+  if(!same(latest.geoPostPublicationAudit,nextState))return false;
+  return audits.filter(a=>a.status==='repaired').every(a=>{
+   if(a.key.startsWith('editorial:'))return latest.editorialItems.some(i=>i.id===a.key.slice(10)&&same(i,a.after));
+   const after=a.after as {faq?:unknown;draft?:unknown}|undefined;
+   return !!after&&latest.faqs.some(i=>same(i,after.faq))&&latest.drafts.some(i=>same(i,after.draft));
+  });
+ };
  try{
-  const saved=await setContent(patch,{replaceArrays:true,expectedUpdatedAt:c.updatedAt}) as PostAuditContent;
-  if(saved.geoPostPublicationAudit?.tick!==tick)return {...out,status:'save_unconfirmed'};
+  let latest=await getContent() as PostAuditContent;
+  if(latest.geoPostPublicationAudit?.tick===tick)return {...out,status:'already_checked'};
+  let patch=buildPatch(latest);
+  if(!patch)return {...out,status:'save_conflict_or_unavailable'};
+  try{await setContent(patch,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});}
+  catch{
+   // Read back before retrying an ambiguous response. One safe rebase only.
+   latest=await getContent() as PostAuditContent;
+   if(!confirmed(latest)){
+    if(latest.geoPostPublicationAudit?.tick===tick)return {...out,status:'already_checked'};
+    patch=buildPatch(latest);
+    if(!patch)return {...out,status:'save_conflict_or_unavailable'};
+    await setContent(patch,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
+   }
+  }
   const readback=await getContent() as PostAuditContent;
-  if(readback.geoPostPublicationAudit?.tick!==tick)return {...out,status:'save_unconfirmed'};
+  if(!confirmed(readback))return {...out,status:'save_unconfirmed'};
  }catch{return {...out,status:'save_conflict_or_unavailable'};}
  out.repaired=audits.filter(a=>a.status==='repaired').length;
  out.uncertain=audits.filter(a=>a.status==='uncertain'||a.status==='source_unavailable').length;
