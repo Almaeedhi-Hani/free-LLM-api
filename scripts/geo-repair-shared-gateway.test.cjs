@@ -84,6 +84,26 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(search.safeResults([{url:'https://misa.gov.sa/registration',title:'Official'}],'exa','query','en').length,0);
  console.log('PASS: official search allowlist, failover, same-host sources, bounded requests and quota backoff');
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[GEO_RESEARCH_CONFIG] '+JSON.stringify({configured:search.configured()}));
+ // Read-only credit check against the existing deployed key. No search or
+ // scraping operation, no credential, raw response or account ID in logs.
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT){
+  const key=process.env.FIRECRAWL_API_KEY;
+  const report={provider:'firecrawl',status:'not_configured'};
+  if(key)try{
+   const response=await fetch('https://api.firecrawl.dev/v2/team/credit-usage',{method:'GET',headers:{Authorization:'Bearer '+key.trim(),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(7000)});
+   report.http_status=response.status;
+   report.status=response.ok?'invalid_response':'http_error';
+   if(response.ok){
+    const j=await response.json(),d=j?.data;
+    if(j?.success===true&&Number.isFinite(d?.remainingCredits)&&Number.isFinite(d?.planCredits)){
+     report.status='verified';report.remainingCredits=d.remainingCredits;report.planCredits=d.planCredits;
+     if(typeof d.billingPeriodEnd==='string'&&Number.isFinite(Date.parse(d.billingPeriodEnd)))report.billingPeriodEnd=new Date(d.billingPeriodEnd).toISOString();
+    }
+   }
+  }catch{report.status='connection_unavailable';}
+  console.log('[FIRECRAWL_CREDIT_CHECK] '+JSON.stringify(report));
+ }
+
  console.log('PASS: shared skills, bounded prompt, provider failover, free-account gates, strict budget, actual calls, archive recovery, zero-cost proposal and independent review separation');
  // Render-only diagnostic, provider identifiers and readiness only. No model
  // request or secret value is produced during the build.
