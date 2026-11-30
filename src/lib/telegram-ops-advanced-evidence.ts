@@ -480,7 +480,10 @@ export async function runPostPublicationAudit(now:string){
  out.notFound=rendered.filter(v=>v==='not_found').length;
  out.visibilityUnavailable=rendered.filter(v=>v==='unavailable').length;
  const nextState:PostAuditState={tick,records:[...records,...audits]};
- const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+ // JSONB does not preserve object key order. Compare normalized JSON rather
+ // than insertion order, while retaining array order and null/absence semantics.
+ const canonical=(value:unknown)=>JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+ const same=(a:unknown,b:unknown)=>canonical(a)===canonical(b);
  // Only replace the specific repaired records when their original versions
  // are unchanged. Unrelated GEO ingestion, admin edits and publication
  // commits must not cause an audit to overwrite newer inventory.
