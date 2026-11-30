@@ -277,7 +277,8 @@ export async function runReviewEvidenceBatch(){
    if(next.kind==='faq'&&(c.faqs.some(f=>f.q===next.item.q)||c.drafts.some(f=>f!==input.original.item&&f.q===next.item.q)||checked.some((f,j)=>j!==input.i&&f.kind==='faq'&&f.item.q===next.item.q)))continue;
    if(evidenceLane(next)==='implementation')continue;
    const verified=await check(next,undefined,undefined,input.pages);
-   if(!readyForHuman(verified)||autoPublicationBlockReason(verified,true)!==null)continue;
+   if(!reviewCopyQuality(verified)||!await reviewContentPolicy(verified).catch(()=>false))continue;
+   verified.item.review_preflight!.archived=false;
    verified.item.review_preflight!.repair_version=REPAIR_VERSION;
    verified.item.review_preflight!.repair_attempted_at=new Date().toISOString();
    checked[input.i]=verified;used.add(proposal.slot);repaired++;
