@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='backlog-repair-v3';
+const VERSION='backlog-repair-v4';
 const tokens=s=>new Set(String(s).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]);
 function snippets(text,pages){
  const words=tokens(text);
@@ -33,11 +33,10 @@ function selectBacklogBatch(items,select,canRepair,priority){
  return [...reserved,...select(remaining,12-reserved.length)].slice(0,12);
 }
 function repairDue(meta,now=Date.now()){
- if(meta?.status!=='blocked'||meta.repair_version===VERSION||meta.reason==='policy_unavailable_or_excluded')return false;
+ if(meta?.status!=='blocked'||meta.reason==='policy_unavailable_or_excluded')return false;
  // Recover only automatic exact-proof exhaustion from the old gateway, not
  // policy exclusions or unexplained archives. Re-run all checks first.
- if(meta.archived&&!(Number.isInteger(meta.attempts)&&meta.attempts>=3&&['exact_claim_coverage_incomplete','copy_quality_failed'].includes(meta.reason)))return false;
- const checked=Date.parse(meta.checked_at||'');
+ const checked=Date.parse(meta.repair_attempted_at||meta.checked_at||'');
  return !Number.isFinite(checked)||now-checked>=3*3600000;
 }
 // Only allocate model slots after source gathering. Empty source packets
