@@ -150,3 +150,5 @@ BEGIN
  RETURN jsonb_build_object('status','published','event_id',v_id,'target_path',v_target,
   'source_status','not_independently_checked');
 END $function$;
+
+CREATE OR REPLACE FUNCTION public.geo_publication_contract_version() RETURNS text LANGUAGE sql STABLE SET search_path TO '' AS $$ SELECT 'skill-first-v1'::text $$;
