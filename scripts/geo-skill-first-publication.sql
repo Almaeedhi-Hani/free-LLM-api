@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION public.geo_commit_auto_faq(p_question text, p_expected_draft jsonb, p_claim_proofs jsonb)
+CREATE OR REPLACE FUNCTION public.geo_commit_skill_faq(p_question text, p_expected_draft jsonb, p_claim_proofs jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -51,7 +51,7 @@ BEGIN
   'source_status','not_independently_checked');
 END $function$;
 
-CREATE OR REPLACE FUNCTION public.geo_commit_auto_publication(p_item_id text, p_verified_urls jsonb, p_claim_proofs jsonb, p_expected_item jsonb)
+CREATE OR REPLACE FUNCTION public.geo_commit_skill_publication(p_item_id text, p_verified_urls jsonb, p_claim_proofs jsonb, p_expected_item jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -151,4 +151,7 @@ BEGIN
   'source_status','not_independently_checked');
 END $function$;
 
-CREATE OR REPLACE FUNCTION public.geo_publication_contract_version() RETURNS text LANGUAGE sql STABLE SET search_path TO '' AS $$ SELECT 'skill-first-v1'::text $$;
+CREATE OR REPLACE FUNCTION public.geo_skill_publication_contract_version() RETURNS text LANGUAGE sql STABLE SET search_path TO '' AS $$ SELECT 'skill-first-v1'::text $$;
+
+REVOKE ALL ON FUNCTION public.geo_commit_skill_publication(text,jsonb,jsonb,jsonb), public.geo_commit_skill_faq(text,jsonb,jsonb), public.geo_skill_publication_contract_version() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.geo_commit_skill_publication(text,jsonb,jsonb,jsonb), public.geo_commit_skill_faq(text,jsonb,jsonb), public.geo_skill_publication_contract_version() TO service_role;
