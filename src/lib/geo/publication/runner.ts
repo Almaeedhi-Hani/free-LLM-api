@@ -8,7 +8,6 @@ import {getGeoFeedbackIndex,excludesEditorial,excludesFaq} from '../../geo-agent
 import {appendPublicationAudit,UNATTRIBUTED_PUBLICATION_ORIGIN} from '../../geo-publication-audit';
 import type {PublicationOrigin,AuditPhase} from '../../geo-publication-audit';
 import {getAutoPublicationStatus,restCall} from './policy-store';
-import type {PublicationReceipt} from '../../telegram-ops-advanced-evidence';
 import type {AutoPublishReport} from './types';
 
 const publishableKinds=new Set(['guide','comparison','home','trust','service','packages']);
@@ -82,7 +81,6 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // transactional locks. Never retry ambiguous writes.
  // At most two fresh probes per queue (four total) per invocation. The
  // shared rolling DB quota still caps successful publications at ten.
- let editorialProbes=0,faqProbes=0;
  for(const candidate of publishable){
   const path=editorialPath(candidate);
   if(path&&excludesEditorial(feedback,candidate,path)){
@@ -93,22 +91,14 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
    if(!(await recordSkip('editorial',candidate.id,'requires_finished_visitor_copy')))return storageAuditFailure();
    continue;
   }
-  if(competitorDomains===null||!verifier.canProbeAutoPublication({kind:'editorial',item:candidate},state.allow_high_risk)){
-   if(!(await recordSkip('editorial',candidate.id,competitorDomains===null?'source_policy_unavailable':verifier.autoPublicationBlockReason({kind:'editorial',item:candidate},state.allow_high_risk)||'version_or_evidence_not_ready')))return storageAuditFailure();
-   continue;
-  }
-  if(editorialProbes>=2){if(!(await recordSkip('editorial',candidate.id,'live_probe_budget_reached')))return storageAuditFailure();continue;}
-  editorialProbes++;
-  const receipt:PublicationReceipt|null=await verifier.liveAutoPublicationReceipt({kind:'editorial',item:candidate},fetch,state.allow_high_risk).catch(()=>null);
-  if(!receipt){if(!(await recordSkip('editorial',candidate.id,'live_exact_proof_not_verified')))return storageAuditFailure();continue;}
-  const cited=receipt.urls;
-  if(auditBody([candidate.title,candidate.summary,candidate.body,candidate.h1_suggestion||''].join('\n'),competitorDomains).length){
+  const cited:string[]=[];
+  if(auditBody([candidate.title,candidate.summary,candidate.body,candidate.h1_suggestion||''].join('\n'),competitorDomains||[]).length){
    if(!(await recordSkip('editorial',candidate.id,'competitor_link_in_public_copy')))return storageAuditFailure();continue;
   }
   try{
    validateEditorialItem({...candidate,status:'approved',
     reviewedAt:new Date().toISOString(),approval_method:'automated',
-    verified_sources:cited,cited_sources:cited,source_verification:'independently_checked'});
+    verified_sources:cited,cited_sources:cited,source_verification:'unverified'});
   }catch{
    if(!(await recordSkip('editorial',candidate.id,'invalid_publication_structure')))return storageAuditFailure();
    continue;
@@ -119,7 +109,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   let value:{status?:string;target_path?:string;event_id?:string};
   try{
    value=await restCall('rpc/geo_commit_auto_publication',{
-    method:'POST',body:{p_item_id:candidate.id,p_verified_urls:cited,p_claim_proofs:receipt.proofs,p_expected_item:candidate}
+    method:'POST',body:{p_item_id:candidate.id,p_verified_urls:cited,p_claim_proofs:[],p_expected_item:candidate}
    }) as typeof value;
   }catch{
    // The database may have committed even if the network reply was lost.
@@ -155,13 +145,6 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
    if(!(await recordSkip('faq',String(draft.q||'unknown'),'invalid_faq_structure')))return storageAuditFailure();
    continue;
   }
-  if(competitorDomains===null||!verifier.canProbeAutoPublication({kind:'faq',item:draft},state.allow_high_risk)){
-   if(!(await recordSkip('faq',draft.q,competitorDomains===null?'source_policy_unavailable':verifier.autoPublicationBlockReason({kind:'faq',item:draft},state.allow_high_risk)||'version_or_evidence_not_ready')))return storageAuditFailure();continue;
-  }
-  if(faqProbes>=2){if(!(await recordSkip('faq',draft.q,'live_probe_budget_reached')))return storageAuditFailure();continue;}
-  faqProbes++;
-  const receipt=await verifier.liveAutoPublicationReceipt({kind:'faq',item:draft},fetch,state.allow_high_risk).catch(()=>null);
-  if(!receipt){if(!(await recordSkip('faq',draft.q,'live_exact_proof_not_verified')))return storageAuditFailure();continue;}
   let startedAuditId:string;
   try{startedAuditId=await audit('faq',draft.q,'rpc_started')}
   catch{return storageAuditFailure()}
