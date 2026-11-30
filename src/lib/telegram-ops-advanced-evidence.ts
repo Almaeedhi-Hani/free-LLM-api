@@ -319,11 +319,25 @@ export async function runReviewEvidenceBatch(){
  * stale publication snapshots. No approval gate and no new schedule/table.
  * Keep the before/after copies in the existing optimistic-lock content store.
  */
-type PostAuditRecord={key:string;digest:string;checked_at:string;status:'no_issue_found'|'repaired'|'uncertain'|'source_unavailable';reason:string;provider?:string;urls:string[];before?:unknown;after?:unknown};
+type PostAuditRecord={key:string;digest:string;checked_at:string;status:'no_issue_found'|'repaired'|'uncertain'|'source_unavailable';reason:string;provider?:string;urls:string[];visibility_before?:'found'|'not_found'|'unavailable';before?:unknown;after?:unknown};
 type PostAuditState={tick:string;records:PostAuditRecord[]};
 type PostAuditContent=SiteContent&{geoPostPublicationAudit?:PostAuditState};
+async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavailable'>{
+ const raw=x.kind==='editorial'?editorialPath(x.item):localeFor(x)==='ar'?'/':'/'+localeFor(x);
+ if(!raw||!/^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*\/?$/.test(raw))return 'unavailable';
+ const route=raw==='/'?raw:raw.replace(/\/$/,'');
+ const normalize=(s:string)=>s.normalize('NFKC').replace(/\s+/g,' ').trim();
+ try{
+  const res=await fetch('https://free-llm-api-1-didl.onrender.com'+route,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000),headers:{Accept:'text/html'}});
+  const html=await evidence.readBounded(res,2000000,/^text\/html(?:;|$)/i);
+  if(!html)return 'unavailable';
+  const clean=normalize(html.replace(/<!--[\s\S]*?-->/g,' ').replace(/<(script|style|head|template|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&apos;|&#39;/gi,"'"));
+  const sample=normalize(x.kind==='faq'?x.item.q:x.item.body).slice(0,90);
+  return sample.length>=8&&clean.includes(sample)?'found':'not_found';
+ }catch{return 'unavailable'}
+}
 export async function runPostPublicationAudit(now:string){
- const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0};
+ const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0};
  const c=await getContent() as PostAuditContent;
  const tick=String(Math.floor(Date.parse(now)/(3*3600000)));
  const prior=c.geoPostPublicationAudit;
@@ -337,7 +351,7 @@ export async function runPostPublicationAudit(now:string){
  }
  const digestOf=(x:typeof all[number])=>createHash('sha256').update(JSON.stringify([localeFor(x.candidate),identityFields(x.candidate)])).digest('hex');
  const last=new Map(records.map(x=>[x.key,x]));
- const due=all.filter(x=>{const p=last.get(x.key);return !p||p.digest!==digestOf(x)||(['uncertain','source_unavailable'].includes(p.status)&&Date.parse(now)-Date.parse(p.checked_at)>=24*3600000);});
+ const due=all.filter(x=>{const p=last.get(x.key);return !p||p.digest!==digestOf(x)||(['uncertain','source_unavailable'].includes(p.status)&&Date.parse(now)-Date.parse(p.checked_at)>=24*3600000)||Date.parse(now)-Date.parse(p.checked_at)>=30*24*3600000;});
  due.sort((a,b)=>(last.get(a.key)?.checked_at||'').localeCompare(last.get(b.key)?.checked_at||''));
  const selected=due.slice(0,4);
  if(!selected.length)return {...empty,status:'nothing_due'};
@@ -347,6 +361,7 @@ export async function runPostPublicationAudit(now:string){
  const eligible=repairProvider.configuration().eligible;
  const providers=direct.PROVIDERS.filter((p:{id:string})=>eligible.includes(p.id));
  if(!providers.length)return {...out,status:'provider_unavailable'};
+ const visibility=Promise.all(selected.map(entry=>auditPublicCopy(entry.candidate)));
  const packets=await Promise.all(selected.map(async (entry,slot)=>{
   const x=entry.candidate;
   if(!await reviewContentPolicy(x).catch(()=>false))return null;
@@ -409,6 +424,11 @@ export async function runPostPublicationAudit(now:string){
    audits.push(audit);
   }
  }
+ const rendered=await visibility;
+ for(const a of audits){const i=selected.findIndex(x=>x.key===a.key||(a.before&&x.candidate.kind==='faq'&&(a.before as {faq?:{q?:string}}).faq?.q===x.candidate.item.q));if(i>=0)a.visibility_before=rendered[i];}
+ out.visible=rendered.filter(v=>v==='found').length;
+ out.notFound=rendered.filter(v=>v==='not_found').length;
+ out.visibilityUnavailable=rendered.filter(v=>v==='unavailable').length;
  const nextState:PostAuditState={tick,records:[...records,...audits]};
  const patch={faqs,drafts,editorialItems,geoPostPublicationAudit:nextState};
  // Compare-and-swap against the exact snapshot. Do not overwrite concurrent admin edits.
