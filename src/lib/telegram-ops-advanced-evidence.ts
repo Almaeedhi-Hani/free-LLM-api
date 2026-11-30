@@ -267,12 +267,13 @@ export async function runReviewEvidenceBatch(){
  // Gather from all already checked records (at most twelve), then allocate
  // at most four model slots to source-backed candidates. No extra source reads
  // for ordinary checked records; implementation plans use their existing cap.
+ const repairSearch=officialSearchContext(new Date().toISOString());
  const prepareRepairInput=async ({i}:{i:number})=>{
   const original=selected[i];
   if(!await reviewContentPolicy(original).catch(()=>false))return null;
   let pages=sourcePages.get(i)||[];
-  if(!pages.length&&evidenceLane(original)==='implementation'){
-   pages=await Promise.all((await discover(original)).map(async url=>({url,sentences:await evidence.page(url)})));
+  if(!pages.some(p=>p.sentences.length)){
+   pages=await Promise.all((await discover(original,repairSearch)).map(async url=>({url,sentences:await evidence.page(url).catch(()=>[])})));
   }
   const text=original.kind==='faq'?original.item.q+' '+original.item.a:[original.item.title,original.item.summary,original.item.body].join(' ');
   const own=original.kind==='editorial'&&original.item.kind==='packages'||['commercial','mixed'].includes(evidenceLane(original));
@@ -345,7 +346,7 @@ export async function runReviewEvidenceBatch(){
   return records.some(i=>i.review_preflight?.digest===x.item.review_preflight?.digest&&i.review_preflight?.checked_at===x.item.review_preflight?.checked_at&&i.review_preflight?.source_discovery_version===evidence.SOURCE_DISCOVERY_VERSION&&i.review_preflight?.evidence_lane===x.item.review_preflight?.evidence_lane&&i.review_preflight?.evidence_lane_version===lanes.VERSION&&i.review_preflight?.repair_version===x.item.review_preflight?.repair_version&&shadowIdentity(i.review_preflight?.semantic_shadow)===shadowIdentity(x.item.review_preflight?.semantic_shadow)&&i.status==='pending');
  });
  if(!verified)throw Error('review_evidence_readback_unverified');
- return {status:'saved_verified',processed:checked.length,archived_selected:selected.filter(x=>x.item.review_preflight?.archived).length,repaired,repair_status:repairStatus,repair_requests:repairRequests,repair_candidates:repairDue.length,repair_source_ready:repairInputs.filter(Boolean).length,repair_selected:inputs.length,repair_providers_configured:repairConfig.configured,repair_providers_eligible:repairConfig.eligible,repair_provider_attempts:repairAttempts,ready:checked.filter(readyForHuman).length,technical_tasks:technical.length,semantic_shadow:shadowStatus,evidence_lanes:laneCounts};
+ return {status:'saved_verified',processed:checked.length,archived_selected:selected.filter(x=>x.item.review_preflight?.archived).length,repaired,repair_status:repairStatus,repair_requests:repairRequests,repair_candidates:repairDue.length,repair_source_ready:repairInputs.filter(Boolean).length,repair_selected:inputs.length,repair_providers_configured:repairConfig.configured,repair_providers_eligible:repairConfig.eligible,repair_provider_attempts:repairAttempts,repair_search_requests:repairSearch.requests,repair_search_providers:Array.from(repairSearch.providers),ready:checked.filter(readyForHuman).length,technical_tasks:technical.length,semantic_shadow:shadowStatus,evidence_lanes:laneCounts};
 }
 
 
