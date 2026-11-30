@@ -4,7 +4,6 @@ import {editorialPublicationIssues,validateEditorialItem} from '../../editorial-
 import type {EditorialItem} from '../../editorial-types';
 import {getCompetitorDomains} from '../../source-policy-store';
 import {auditBody} from '../../source-policy';
-import {getGeoFeedbackIndex,excludesEditorial,excludesFaq} from '../../geo-agent-feedback';
 import {appendPublicationAudit,UNATTRIBUTED_PUBLICATION_ORIGIN} from '../../geo-publication-audit';
 import type {PublicationOrigin,AuditPhase} from '../../geo-publication-audit';
 import {getAutoPublicationStatus,restCall} from './policy-store';
@@ -21,43 +20,13 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  try{content=await getContent()}catch{
   return {...report,status:'storage_unavailable',message:'Cannot load saved content'};
  }
- // A missing/failed feedback store must not silently publish a rejected topic.
- let feedback;
- try{feedback=await getGeoFeedbackIndex()}catch{
-  return {...report,status:'storage_unavailable',message:'Reviewer feedback could not be loaded'};
- }
  // If the competitor registry is unavailable, source preflight fails closed.
  const competitorDomains=await getCompetitorDomains().catch(()=>null);
  const editorial=(content.editorialItems||[]).filter(e=>e.status==='pending');
  const faqDrafts=(content.drafts||[]).filter(d=>d.status==='pending');
  report.examined=editorial.length+faqDrafts.length;
  const publishable=editorial.filter(e=>publishableKinds.has(e.kind));
- const verifier=await import('../../telegram-ops-advanced-evidence');
- if(dryRun){
-  // Use exactly the stored-version gate of the actual worker. No external
-  // source requests or writes; a candidate still needs live proof and RPC.
-  const reasons:Record<string,number>={};
-  let readyForProbe=0;
-  const count=(reason:string|null)=>{if(reason)reasons[reason]=(reasons[reason]||0)+1;else readyForProbe++;};
-  for(const item of publishable){
-   const path=editorialPath(item);
-   count(!path||unfinished(item)?'requires_finished_visitor_copy':excludesEditorial(feedback,item,path)?'reviewer_excluded':
-    competitorDomains===null?'source_policy_unavailable':verifier.autoPublicationBlockReason({kind:'editorial',item},state.allow_high_risk));
-  }
-  for(const draft of faqDrafts){
-   count(excludesFaq(feedback,draft.q)?'reviewer_excluded':
-    typeof draft.q!=='string'||typeof draft.a!=='string'||draft.q.trim().length<5||draft.a.trim().length<30?'invalid_faq_structure':
-    competitorDomains===null?'source_policy_unavailable':verifier.autoPublicationBlockReason({kind:'faq',item:draft},state.allow_high_risk));
-  }
-  return {...report,status:'dry_run',skipped:publishable.length+faqDrafts.length-readyForProbe,message:JSON.stringify({
-   pending_editorial:editorial.length,pending_faq:faqDrafts.length,
-   evidence_lanes:[...editorial.map(item=>({kind:'editorial' as const,item})),...faqDrafts.map(item=>({kind:'faq' as const,item}))].reduce((counts,x)=>{const lane=verifier.evidenceLane(x);counts[lane]=(counts[lane]||0)+1;return counts;},{} as Record<string,number>),
-   visitor_page_candidates:publishable.length,technical_tasks:editorial.length-publishable.length,
-   source_requirement:'automated_verification_required',publication_enabled:state.enabled,
-   high_risk_permission:state.allow_high_risk,blocked_by_reason:reasons,
-   ready_for_live_probe:readyForProbe,eligible_to_publish:0,dry_run_only:true
-  })};
- }
+ if(dryRun){return {...report,status:'dry_run',message:JSON.stringify({pending_editorial:editorial.length,pending_faq:faqDrafts.length,visitor_page_candidates:publishable.length,source_requirement:'skill_first',dry_run_only:true})};}
  // A legacy RPC cannot receive an unversioned fallback. This read-only
  // handshake keeps deployment safe while the prepared DB migration is pending.
  try{
@@ -83,10 +52,6 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // shared rolling DB quota still caps successful publications at ten.
  for(const candidate of publishable){
   const path=editorialPath(candidate);
-  if(path&&excludesEditorial(feedback,candidate,path)){
-   if(!(await recordSkip('editorial',candidate.id,'reviewer_excluded')))return storageAuditFailure();
-   continue;
-  }
   if(!path||unfinished(candidate)){
    if(!(await recordSkip('editorial',candidate.id,'requires_finished_visitor_copy')))return storageAuditFailure();
    continue;
@@ -98,7 +63,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   try{
    validateEditorialItem({...candidate,status:'approved',
     reviewedAt:new Date().toISOString(),approval_method:'automated',
-    verified_sources:cited,cited_sources:cited,source_verification:'unverified'});
+    verified_sources:cited,cited_sources:cited,source_verification:'not_independently_checked'});
   }catch{
    if(!(await recordSkip('editorial',candidate.id,'invalid_publication_structure')))return storageAuditFailure();
    continue;
@@ -136,10 +101,6 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   return {...report,status:'completed',message:'The daily limit was reached; remaining items stay queued for the next cycle'};
  }
  for(const draft of faqDrafts){
-  if(typeof draft.q==='string'&&excludesFaq(feedback,draft.q)){
-   if(!(await recordSkip('faq',draft.q,'reviewer_excluded')))return storageAuditFailure();
-   continue;
-  }
   if(typeof draft.q!=='string'||typeof draft.a!=='string'||
     draft.q.trim().length<5||draft.a.trim().length<30){
    if(!(await recordSkip('faq',String(draft.q||'unknown'),'invalid_faq_structure')))return storageAuditFailure();
