@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.geo_commit_skill_faq(p_question text, p_expect
 AS $function$
 DECLARE v_now timestamptz := now();v_enabled boolean;v_sensitive boolean;v_limit integer;
  v_content jsonb;v_drafts jsonb;v_faqs jsonb;v_before jsonb;v_after jsonb;v_faq jsonb;
- v_index integer;v_fingerprint text;v_event uuid;v_count int;v_risk text;
+ v_index integer;v_fingerprint text;v_event uuid;v_count int;v_risk text;v_lang text;
 BEGIN
  IF current_setting('role',true) IS DISTINCT FROM 'service_role' THEN
   RAISE EXCEPTION 'Forbidden'; END IF;
@@ -36,9 +36,13 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.geo_faq_publication_events
   WHERE item_id=p_question AND content_fingerprint=v_fingerprint) THEN
   RETURN jsonb_build_object('status','already_processed'); END IF;
- v_after:=v_before||jsonb_build_object('status','approved','approval_method','automated',
+ v_lang:=CASE WHEN v_before->>'lang' IN ('ar','en','zh') THEN v_before->>'lang'
+  WHEN length(regexp_replace(p_question,'[^㐀-鿿]','','g'))>=2 THEN 'zh'
+  WHEN length(regexp_replace(p_question,'[^؀-ۿݐ-ݿࢠ-ࣿ]','','g'))>=2 THEN 'ar'
+  ELSE 'en' END;
+ v_after:=v_before||jsonb_build_object('status','approved','approval_method','automated','lang',v_lang,
   'auto_published_at',v_now::text,'source_verification','not_independently_checked','publication_claim_proofs',p_claim_proofs);
- v_faq:=jsonb_build_object('q',v_before->>'q','a',v_before->>'a',
+ v_faq:=jsonb_build_object('q',v_before->>'q','a',v_before->>'a','lang',v_lang,
   'approval_method','automated','source_verification','not_independently_checked');
  UPDATE public.content_store SET content=pg_catalog.jsonb_set(
   pg_catalog.jsonb_set(v_content,'{drafts}',pg_catalog.jsonb_set(v_drafts,ARRAY[v_index::text],v_after)),
@@ -47,7 +51,7 @@ BEGIN
   before_draft,after_draft,published_faq)
  VALUES(p_question,v_fingerprint,p_question,v_risk,v_before,v_after,v_faq)
  RETURNING id INTO v_event;
- RETURN jsonb_build_object('status','published','event_id',v_event,'target_path','/',
+ RETURN jsonb_build_object('status','published','event_id',v_event,'target_path',CASE WHEN v_lang='ar' THEN '/' ELSE '/'||v_lang END,
   'source_status','not_independently_checked');
 END $function$;
 
