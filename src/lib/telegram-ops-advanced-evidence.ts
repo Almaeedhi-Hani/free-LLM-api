@@ -86,19 +86,53 @@ export async function reviewContentPolicy(x:Candidate){
  return domains!==null&&!auditBody([...(x.kind==='faq'?[x.item.q]:[]),...fields(x)].join('\n'),domains).length&&
   (x.kind==='faq'?!excludesFaq(feedback,x.item.q):!excludesEditorial(feedback,x.item,editorialPath(x.item)||undefined));
 }
-async function discover(x:Candidate){
+type OfficialSearchContext={remaining:number;requests:number;providers:Set<string>;configured:string[];attempted:Set<string>;queue:Promise<void>};
+const providerSearch=require('./provider-search.cjs') as {
+ configured:()=>string[];ORDER:string[];
+ search:(input:{queries:{query:string;language:string}[];maxCalls:number;maxResults:number;timeoutMs:number;providers:string[];officialUrl:(url:unknown)=>string|null})=>Promise<{results:{url:string;source:string}[];request_count:number;diagnostics:{provider:string;status:string}[]}>;
+};
+function officialSearchContext(now:string):OfficialSearchContext{
+ const configured=providerSearch.configured();
+ return {remaining:3,requests:0,providers:new Set(),configured,attempted:new Set(),queue:Promise.resolve()};
+}
+async function discover(x:Candidate,context?:OfficialSearchContext){
  const title=x.kind==='faq'?x.item.q:x.item.title;
  const lang=localeFor(x);
  const targets=x.kind==='editorial'?Array.from(new Set([x.item.related_service||x.item.target,...evidence.faqTopicTargets([title,x.item.primary_keyword||''].join(' '))])):evidence.faqTopicTargets(title);
  const query=officialSourceQueries({title,lang,target:targets[0],...(x.kind==='editorial'?{primary_keyword:x.item.primary_keyword}:{})})[0];
  const saved=(x.item.evidence_refs||[]).map(r=>evidence.safeUrl(r.url)).filter((u):u is string=>!!u);
  let discovered:string[]=[];
- if(query)try{
+ if(query&&context){
+  // Serialize requests from the four parallel candidates: one bounded shared
+  // search budget per audit, no duplicate provider attempts in this cycle.
+  const task=context.queue.then(async()=>{
+   const pool=context.configured.filter(p=>!context.attempted.has(p));
+   if(!pool.length||context.remaining<=0)return;
+   const rotation=Math.floor(Date.now()/(3*3600000))%pool.length;
+   const providers=pool.slice(rotation).concat(pool.slice(0,rotation));
+   const limit=Math.min(2,context.remaining);
+   try{
+    const result=await providerSearch.search({queries:[{query,language:lang}],maxCalls:limit,maxResults:5,timeoutMs:5000,providers,officialUrl:evidence.safeUrl});
+    context.requests+=result.request_count;
+    for(const d of result.diagnostics){context.attempted.add(d.provider);context.providers.add(d.provider+':'+d.status);}
+    context.remaining=Math.max(0,context.remaining-Math.max(result.request_count,result.diagnostics.length));
+    discovered=result.results.map(r=>evidence.safeUrl(r.url)).filter((u):u is string=>!!u);
+   }catch{context.remaining=Math.max(0,context.remaining-limit);}
+  });
+  context.queue=task.catch(()=>{});
+  await task;
+ }
+ if(query&&!discovered.length)try{
   const r=await fetch('https://www.bing.com/search?format=rss&q='+encodeURIComponent(query),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(7000),headers:{Accept:'application/rss+xml'}});
   const xml=await evidence.readBounded(r,250000,/(?:rss|xml)/i);
   if(xml)discovered=officialResultsFromRss(xml,5).map(r=>evidence.safeUrl(r.url)).filter((u):u is string=>!!u);
- }catch{}
- return evidence.selectOfficialCandidates(targets,saved,discovered);
+  context?.providers.add('bing:'+(discovered.length?'ok':'empty'));
+ }catch{context?.providers.add('bing:unavailable');}
+ // Search snippets never become evidence: every candidate is fetched from
+ // its allowlisted official origin and only live excerpts go to the skills.
+ const base=evidence.selectOfficialCandidates(targets,saved,discovered);
+ if(!context||!discovered.length)return base;
+ return Array.from(new Set([discovered[0],...base,...discovered])).slice(0,3);
 }
 type SourcePage={url:string;sentences:string[]};
 async function check(x:Candidate,collectPacket?:(packet:SemanticPacket)=>void,collectPages?:(pages:SourcePage[])=>void,providedPages?:SourcePage[],allowCatalogRepair=true):Promise<Candidate>{
@@ -337,7 +371,7 @@ async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavail
  }catch{return 'unavailable'}
 }
 export async function runPostPublicationAudit(now:string){
- const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0};
+ const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[]};
  const c=await getContent() as PostAuditContent;
  const tick=String(Math.floor(Date.parse(now)/(3*3600000)));
  const prior=c.geoPostPublicationAudit;
@@ -361,13 +395,14 @@ export async function runPostPublicationAudit(now:string){
  const eligible=repairProvider.configuration().eligible;
  const providers=direct.PROVIDERS.filter((p:{id:string})=>eligible.includes(p.id));
  if(!providers.length)return {...out,status:'provider_unavailable'};
+ const searchContext=officialSearchContext(now);
  const visibility=Promise.all(selected.map(entry=>auditPublicCopy(entry.candidate)));
  const packets=await Promise.all(selected.map(async (entry,slot)=>{
   const x=entry.candidate;
   if(!await reviewContentPolicy(x).catch(()=>false))return null;
   const lane=evidenceLane(x);
   if(lane==='implementation')return null;
-  const urls=(await discover(x)).slice(0,3);
+  const urls=(await discover(x,searchContext)).slice(0,3);
   const pages=await Promise.all(urls.map(async url=>({url,sentences:await evidence.page(url).catch(()=>[])})));
   if(lane==='commercial'||lane==='mixed')pages.push(catalogFor(x));
   const text=x.kind==='faq'?x.item.q+' '+x.item.a:fields(x).join('\n');
@@ -375,6 +410,7 @@ export async function runPostPublicationAudit(now:string){
   if(!excerpts.length||text.length>12000)return null;
   return {slot,kind:x.kind,locale:localeFor(x),lane,copy_quality:reviewCopyQuality(x),text,excerpts};
  }));
+ out.searchRequests=searchContext.requests;out.searchProviders=Array.from(searchContext.providers);out.searchConfigured=searchContext.configured;
  const ready=packets.filter((p):p is NonNullable<typeof p>=>p!==null);
  const audits:PostAuditRecord[]=[];
  for(let i=0;i<selected.length;i++)if(!packets[i])audits.push({key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]});
