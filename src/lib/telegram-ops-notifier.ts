@@ -77,8 +77,16 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  const day=phase.dailyKey(now);
  const candidates:{key:string;kind:'daily'|'alert';text:string;inline_keyboard?:ReviewButton[][]}[]=[...(day?[{key:day,kind:'daily' as const,text:'الإحاطة اليومية\n'+core.render('/brief',{...d,healthSummary:phase.healthText(d)})}]:[]),...phase.alerts(d).map(x=>({...x,kind:'alert' as const}))];
  if(reviewEvidence.status==='saved_verified'||reviewEvidence.status==='unverified'){
-  const [editorial,faq]=await Promise.all(['geo_publication_events','geo_faq_publication_events'].map(table=>rows(table+'?select=id&status=eq.published&published_at=gte.'+encodeURIComponent(since)+'&limit=20')));
-  const known=editorial!==null&&faq!==null?String(editorial.length+faq.length):'غير مؤكد';
+  const [editorial,faq]=await Promise.all(['geo_publication_events','geo_faq_publication_events'].map((table,i)=>rows(table+'?select='+ (i?'id,after_draft,published_faq':'id,language,after_item')+'&status=eq.published&rolled_back_at=is.null&published_at=gte.'+encodeURIComponent(since)+'&order=id.asc&limit=1000')));
+  const complete=editorial!==null&&faq!==null&&editorial.length<1000&&faq.length<1000;
+  const known=complete?String(editorial!.length+faq!.length):'غير مؤكد';
+  if(complete){
+   const entries=[...editorial!.map(x=>({lang:x.language,body:(x.after_item as Row|null)?.body})),...faq!.map(x=>({lang:(x.after_draft as Row|null)?.lang,body:(x.published_faq as Row|null)?.a}))];
+   const counts={ar:0,en:0,zh:0,unknown:0};let flags=0,empty=0;const seen=new Map<string,number>();
+   for(const e of entries){const lang=e.lang==='ar'||e.lang==='en'||e.lang==='zh'?e.lang:'unknown';counts[lang]++;const body=typeof e.body==='string'?e.body.trim():'';if(!body){empty++;continue;}if(lang==='ar'&&!/[ء-ي]/.test(body)||lang==='zh'&&!/[一-龥]/.test(body)||lang==='en'&&!/[A-Za-z]/.test(body))flags++;const key=lang+':'+body.toLowerCase();seen.set(key,(seen.get(key)||0)+1);}
+   const duplicates=Array.from(seen.values()).filter(v=>v>1).reduce((a,b)=>a+b,0);
+   candidates.push({key:'geo-post-publication-audit:'+now.slice(0,13),kind:'alert',text:'📊 فحص أولي بعد النشر (آخر 3 ساعات)\\nالسجلات: '+entries.length+' | عربي: '+counts.ar+' | إنجليزي: '+counts.en+' | صيني: '+counts.zh+'\\nلغة غير مسجلة: '+counts.unknown+' | اشتباه لغة: '+flags+' | نص فارغ: '+empty+' | تكرار مطابق: '+duplicates+'\\nهذا فحص آلي أولي للسجلات، وليس تحققاً من الحقائق أو ظهور الصفحات. الإصلاح الدلالي غير مؤكد.'});
+  }
   const n=(v:unknown)=>typeof v==='number'?String(v):'غير مؤكد';
   const providerNames=(v:unknown)=>Array.isArray(v)?v.filter(x=>['groq','gemini','openrouter'].includes(x)).join('، ')||'لا يوجد':'غير مؤكد';
   const repairReason=typeof reviewEvidence.repair_status==='string'?reviewEvidence.repair_status:'unknown';
