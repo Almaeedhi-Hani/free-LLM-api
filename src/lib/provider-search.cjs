@@ -76,7 +76,7 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
     const response=await fetchFn(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),redirect:'error',signal:AbortSignal.timeout(Math.min(12000,Math.max(1000,timeoutMs)))});
     let payload;try{payload=await response.json()}catch{payload=null}
     // Metadata-only audit; a failed internal report never retries the paid/free provider.
-    await quota.saveObservation(quota.makeObservation(provider,response,payload),{env});
+    await quota.saveObservation(quota.makeObservation(provider,response,payload),officialUrl?{env,fetchFn}:{env});
     const candidates=response.ok?safeResults(decode(provider,payload),provider,q.query,q.language,officialUrl):[];
     let added=0;
     for(const candidate of candidates){const evidenceKey=q.language+'|'+(officialUrl?candidate.url:candidate.domain); if(seen.has(evidenceKey))continue;seen.add(evidenceKey);found.push(candidate);added++;if(found.length>=target)break}
@@ -84,7 +84,7 @@ async function search({queries,env=process.env,fetchFn=fetch,maxCalls=LIMITS.max
       duration_ms:Date.now()-start,status:response.ok?(added?'ok':'empty'):(response.status===429?'rate_limited':response.status===401||response.status===403?'auth_error':'http_error')});
     languageHasResults=added>0;
    }catch(e){
-    await quota.saveObservation(quota.makeObservation(provider,{status:0}),{env});
+    await quota.saveObservation(quota.makeObservation(provider,{status:0}),officialUrl?{env,fetchFn}:{env});
     diagnostics.push({provider,language:q.language,http_status:0,results:0,added:0,
      duration_ms:Date.now()-start,status:e?.name==='TimeoutError'?'timeout':'network_error'});}
   }
