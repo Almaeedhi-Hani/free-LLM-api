@@ -63,6 +63,27 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
  assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
+ const search=require('../src/lib/provider-search.cjs');
+ const officialUrl=url=>typeof url==='string'&&url.startsWith('https://misa.gov.sa/')?url:null;
+ const fixtureSearchEnv={GEO_API_KEY:'fixture',EXA_API_KEY:'fixture',TAVILY_API_KEY:'fixture',PARALLEL_API_KEY:'fixture',FIRECRAWL_API_KEY:'fixture'};
+ const searchCalls=[];
+ const fakeSearchFetch=async(url,opts)=>{
+  if(url.includes('/api/geo/provider-usage')){
+   if(opts.method==='POST')return {status:200,ok:true};
+   return {ok:true,json:async()=>({provider:new URL(url).searchParams.get('provider'),blocked:false,reason:'none'})};
+  }
+  searchCalls.push(url);
+  const data=url.includes('exa.ai')?{results:[{url:'https://example.com/',title:'Competitor excluded'}]}:{results:[{url:'https://misa.gov.sa/registration',title:'Official candidate'},{url:'https://misa.gov.sa/requirements',title:'Second official candidate'}]};
+  return {ok:true,status:200,headers:{get:()=>null},json:async()=>data};
+ };
+ const found=await search.search({queries:[{query:'investment registration site:gov.sa',language:'en'}],env:fixtureSearchEnv,fetchFn:fakeSearchFetch,officialUrl,maxCalls:2});
+ assert.equal(found.request_count,2);assert.equal(found.results.length,2);assert(found.results.every(x=>x.source==='tavily'&&x.verification==='candidate'));assert.equal(searchCalls.length,2);
+ const held=await search.search({queries:[{query:'fixture',language:'en'}],env:fixtureSearchEnv,fetchFn:async url=>({ok:true,json:async()=>({provider:new URL(url).searchParams.get('provider'),blocked:true,reason:'rate_limit_backoff'})}),officialUrl,maxCalls:2});
+ assert.equal(held.request_count,0);assert.equal(held.results.length,0);
+ assert(search.providerRequest('parallel','fixture','query',3,true).body.objective.includes('government authority'));
+ assert.equal(search.safeResults([{url:'https://misa.gov.sa/registration',title:'Official'}],'exa','query','en').length,0);
+ console.log('PASS: official search allowlist, failover, same-host sources, bounded requests and quota backoff');
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[GEO_RESEARCH_CONFIG] '+JSON.stringify({configured:search.configured()}));
  console.log('PASS: shared skills, bounded prompt, provider failover, free-account gates, strict budget, actual calls, archive recovery, zero-cost proposal and independent review separation');
  // Render-only diagnostic, provider identifiers and readiness only. No model
  // request or secret value is produced during the build.
