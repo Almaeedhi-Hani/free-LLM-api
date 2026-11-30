@@ -72,6 +72,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
    if(opts.method==='POST')return {status:200,ok:true};
    return {ok:true,json:async()=>({provider:new URL(url).searchParams.get('provider'),blocked:false,reason:'none'})};
   }
+  if(url==='https://api.tavily.com/usage')return {ok:true,json:async()=>({account:{current_plan:'Researcher',plan_limit:1000,plan_usage:100,paygo_usage:0},key:{usage:100,limit:1000}})};
   searchCalls.push(url);
   const data=url.includes('exa.ai')?{results:[{url:'https://example.com/',title:'Competitor excluded'}]}:{results:[{url:'https://misa.gov.sa/registration',title:'Official candidate'},{url:'https://misa.gov.sa/requirements',title:'Second official candidate'}]};
   return {ok:true,status:200,headers:{get:()=>null},json:async()=>data};
@@ -98,9 +99,20 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   return creditFixture(200)(url,opts);
  }});
  assert.equal(reserveHeld.request_count,0);assert.equal(reserveHeld.diagnostics[0].status,'reserve_protected');assert.deepEqual(noPaidCalls,['GET']);
+ const tvEnv={TAVILY_API_KEY:'fixture'};
+ const tv=(usage,plan='Researcher')=>async(url,opts)=>{
+  assert.equal(url,'https://api.tavily.com/usage');assert.equal(opts.method,'GET');
+  return {ok:true,json:async()=>({account:{current_plan:plan,plan_limit:1000,plan_usage:usage,paygo_usage:0},key:{usage:0,limit:null}})};
+ };
+ assert.equal((await search.tavilyCredits({env:tvEnv,fetchFn:tv(799)})).blocked,false);
+ assert.equal((await search.tavilyCredits({env:tvEnv,fetchFn:tv(800)})).blocked,true);
+ assert.equal((await search.tavilyCredits({env:tvEnv,fetchFn:tv(0,'Bootstrap')})).blocked,true);
+ assert.equal((await search.tavilyCredits({env:tvEnv,fetchFn:async()=>({ok:false,status:401})})).blocked,true);
+ console.log('PASS: Tavily free-plan account usage guard and reserve');
  console.log('PASS: Firecrawl real balance guard, 20 percent reserve, failed balance checks and zero search calls when held');
  console.log('PASS: official search allowlist, failover, same-host sources, bounded requests and quota backoff');
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[GEO_RESEARCH_CONFIG] '+JSON.stringify({configured:search.configured()}));
  // Read-only balance check reuses production logic, without search requests.
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[FIRECRAWL_CREDIT_CHECK] '+JSON.stringify(await search.firecrawlCredits()));
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[TAVILY_CREDIT_CHECK] '+JSON.stringify(await search.tavilyCredits()));
 })().catch(e=>{console.error(e);process.exitCode=1});
