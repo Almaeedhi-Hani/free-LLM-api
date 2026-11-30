@@ -26,6 +26,7 @@ function classifyGeoOutcome(stages){
  if(completeGeoPipeline(stages))return 'success';
  if(!stages||Object.keys(stages).length!==STAGES.length)return 'failed';
  if(STAGES.some(id=>stages[id]?.status==='blocked'))return 'blocked';
+ if(stages.discovery?.status==='success'&&stages.evidence?.status==='success'&&stages.geo_analysis?.status==='partial'&&Number(stages.geo_analysis?.records_processed)>0&&['opportunities','goals','drafts','editorial_actions'].every(id=>['success','success_no_data','partial'].includes(stages[id]?.status)))return 'partial_success';
  if(STAGES.filter(id=>id!=='editorial_actions').every(id=>stages[id]?.status==='success') &&
     stages.editorial_actions?.status==='partial' &&
     stages.editorial_actions?.validation_only===true)return 'partial_success';
