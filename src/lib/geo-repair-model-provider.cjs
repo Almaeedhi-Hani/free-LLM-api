@@ -23,7 +23,7 @@ function buildPrompt(entries,loadSkill=name=>planner.directSkillGuidance(name,pr
   return {row:{slot:e.slot,kind:e.kind,locale:e.locale,original:e.original.slice(0,1500),excerpts:[excerpts[0]]},rest:excerpts.slice(1)};
  });
  const encode=()=>JSON.stringify({...JSON.parse(repair.prompt(rows.map(x=>x.row))),skill_guidance,
-  precedence:'The existing repair JSON and exact source/locale contract take precedence over general skill output instructions. Proposals only, no approval. Do not send source URLs in visitor text; the server binds proofs separately. Use only relevant, same-language supplied excerpts and omit unsupported slots.'});
+  precedence:'Follow the supplied skills and repair JSON schema. Proposals only, no approval. Produce finished visitor-facing copy in the target locale; translate or paraphrase relevant supplied excerpts across languages accurately. Do not invent regulatory claims, fees or URLs. Do not send source URLs in visitor text. Omit unsupported claims or slots.'});
  let out=encode();if(out.length>MAX_PROMPT)throw Error('repair_prompt_budget');
  // Fair source allocation; do not truncate a quotation or silently drop a slot.
  for(let j=0;j<17;j++)for(const x of rows){
