@@ -214,6 +214,7 @@ export async function runReviewEvidenceBatch(){
  const eligibleItems=visitorItems.filter(x=>{
   const lane=evidenceLane(x),meta=x.item.review_preflight;
   if(meta?.evidence_lane_version!==lanes.VERSION)return true;
+  if(repairable(x))return true;
   if(lane==='implementation'&&meta?.digest===evidence.digest(x.kind,identityFields(x))&&meta.repair_version===REPAIR_VERSION)return false;
   return repairable(x)||evidence.discoveryRepairDue(x)||evidence.due(x.item.review_preflight,x.kind,identityFields(x));
  });
@@ -228,7 +229,7 @@ export async function runReviewEvidenceBatch(){
   checked.push(...group);
  }
  // Reuse the existing free two-model review budget rather than add model calls.
- const repairDue=checked.map((x,i)=>({x,i})).filter(({x,i})=>x.item.review_preflight?.status==='blocked'&&!x.item.review_preflight.archived&&selected[i].item.review_preflight?.repair_version!==REPAIR_VERSION&&x.item.review_preflight.reason!=='policy_unavailable_or_excluded');
+ const repairDue=checked.map((x,i)=>({x,i})).filter(({x,i})=>x.item.review_preflight?.status==='blocked'&&(repairable(selected[i])||(!x.item.review_preflight.archived&&selected[i].item.review_preflight?.repair_version!==REPAIR_VERSION))&&x.item.review_preflight.reason!=='policy_unavailable_or_excluded');
  // Gather from all already checked records (at most twelve), then allocate
  // at most four model slots to source-backed candidates. No extra source reads
  // for ordinary checked records; implementation plans use their existing cap.
@@ -266,7 +267,7 @@ export async function runReviewEvidenceBatch(){
    if(proposals.length&&!proposals.some(p=>p.slot===slot))continue;
    const meta=checked[input.i].item.review_preflight!;
    meta.repair_version=REPAIR_VERSION;meta.repair_attempted_at=new Date().toISOString();
-   if((meta.attempts??0)>=3&&['exact_claim_coverage_incomplete','copy_quality_failed'].includes(meta.reason||''))meta.archived=true;
+   meta.archived=false;
   }
   const used=new Set<number>();
   for(const proposal of proposals){
@@ -309,5 +310,5 @@ export async function runReviewEvidenceBatch(){
   return records.some(i=>i.review_preflight?.digest===x.item.review_preflight?.digest&&i.review_preflight?.checked_at===x.item.review_preflight?.checked_at&&i.review_preflight?.source_discovery_version===evidence.SOURCE_DISCOVERY_VERSION&&i.review_preflight?.evidence_lane===x.item.review_preflight?.evidence_lane&&i.review_preflight?.evidence_lane_version===lanes.VERSION&&i.review_preflight?.repair_version===x.item.review_preflight?.repair_version&&shadowIdentity(i.review_preflight?.semantic_shadow)===shadowIdentity(x.item.review_preflight?.semantic_shadow)&&i.status==='pending');
  });
  if(!verified)throw Error('review_evidence_readback_unverified');
- return {status:'saved_verified',processed:checked.length,repaired,repair_status:repairStatus,repair_requests:repairRequests,repair_candidates:repairDue.length,repair_source_ready:repairInputs.filter(Boolean).length,repair_selected:inputs.length,repair_providers_configured:repairConfig.configured,repair_providers_eligible:repairConfig.eligible,repair_provider_attempts:repairAttempts,ready:checked.filter(readyForHuman).length,technical_tasks:technical.length,semantic_shadow:shadowStatus,evidence_lanes:laneCounts};
+ return {status:'saved_verified',processed:checked.length,archived_selected:selected.filter(x=>x.item.review_preflight?.archived).length,repaired,repair_status:repairStatus,repair_requests:repairRequests,repair_candidates:repairDue.length,repair_source_ready:repairInputs.filter(Boolean).length,repair_selected:inputs.length,repair_providers_configured:repairConfig.configured,repair_providers_eligible:repairConfig.eligible,repair_provider_attempts:repairAttempts,ready:checked.filter(readyForHuman).length,technical_tasks:technical.length,semantic_shadow:shadowStatus,evidence_lanes:laneCounts};
 }
