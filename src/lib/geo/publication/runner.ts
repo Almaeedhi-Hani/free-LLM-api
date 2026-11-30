@@ -51,6 +51,10 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // At most two fresh probes per queue (four total) per invocation. The
  // shared rolling DB quota still caps successful publications at ten.
  for(const candidate of publishable){
+  if(['guide','comparison'].includes(candidate.kind)&&candidate.slug&&candidate.slug===candidate.target&&content.editorialItems.some(x=>x.id!==candidate.id&&x.status==='approved'&&x.auto_published===true&&x.lang===candidate.lang&&['guide','comparison'].includes(x.kind)&&x.target===candidate.target&&x.slug===candidate.slug)){
+   if(!(await recordSkip('editorial',candidate.id,'existing_route_improvement')))return storageAuditFailure();
+   continue;
+  }
   const path=editorialPath(candidate);
   if(!path||unfinished(candidate)){
    if(!(await recordSkip('editorial',candidate.id,'requires_finished_visitor_copy')))return storageAuditFailure();
