@@ -14,7 +14,7 @@ type LinkedDraft=ContentDraft&{translation_source?:SourceRef};
 type Source={key:string;locale:EditorialLocale;fields:string[];editorial?:LinkedEditorial;faq?:ContentFAQ;draft?:LinkedDraft};
 type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq';existingEditorial?:LinkedEditorial;existingDraft?:LinkedDraft;existingFaq?:ContentFAQ};
 type Revision={key:string;at:string;before:unknown;after:unknown};
-type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number}};
+type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[]}};
 type TranslationContent=SiteContent&{geoTranslationProgress?:State};
 const isGuide=(e:EditorialItem)=>e.kind==='guide'||e.kind==='comparison';
 const guideKey=(e:EditorialItem)=>'guide:'+e.slug;
@@ -117,27 +117,26 @@ export async function runGeoTranslations(now:string){
  const report={missing:jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,selected:0,created:0,updated:0,pending,divergent,requests:0,status:'nothing_due',legacySameRoute};
  if(!jobs.length)return report;
  const attempted=prior?.attempted||{};
- // Oldest attempted work first; prioritize guides on two slots out of four,
- // then page blocks and FAQs. No starvation of older languages on failure.
- const order=['guide','guide','page','faq'];
+ // Complete missing guide routes first, then rotate among page blocks and
+ // FAQs. Prefer siblings of the same source, while ageing failed jobs.
+ const order=['guide','page','faq'];
  const preferred=order[Number(tick)%order.length];
  const ranked=jobs.slice().sort((a,b)=>(attempted[a.id]||'').localeCompare(attempted[b.id]||'')||Number(b.lane===preferred)-Number(a.lane===preferred)||a.id.localeCompare(b.id));
- const first=ranked[0];
- const selected=[first,...ranked.filter(j=>j.id!==first.id&&j.source.key===first.source.key).slice(0,1)];
- // Reuse the current free-only inference gateway and OpenCode skills.
+ const guide=ranked.find(j=>j.lane==='guide'&&!attempted[j.id])||ranked.find(j=>j.lane==='guide');
+ const first=guide||ranked[0];
+ const selected:Job[]=[];
+ for(const j of [first,...ranked.filter(j=>j.source.key===first.source.key),...ranked]){
+  if(!selected.includes(j))selected.push(j);
+  if(selected.length===6)break;
+ }
  const gateway=require('./geo-repair-model-provider.cjs');
  const entries=selected.map((j,slot)=>({slot,kind:j.source.faq?'faq':'editorial',sourceLocale:j.source.locale,locale:j.locale,fields:j.source.fields}));
  report.selected=selected.length;
  const domains=await getCompetitorDomains().catch(()=>null);
  if(domains===null)return {...report,status:'source_policy_unavailable'};
- let trial=await gateway.runRepairs({entries,mode:'translation',deadlineMs:30000,maxRequests:2}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable'}));
- // An oversized two-language prompt can be retried as a single translation
- // without spending inference quota, never truncate the source copy.
- if(!trial.requests&&trial.reason==='repair_skill_or_prompt_unavailable'&&selected.length===2){
-  selected.pop();report.selected=1;
-  trial=await gateway.runRepairs({entries:entries.slice(0,1),mode:'translation',deadlineMs:30000,maxRequests:2}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable'}));
- }
+ const trial=await gateway.runBatches({entries,mode:'translation',batchSize:2,deadlineMs:55000,maxRequests:4,providerOrder:['groq','gemini','openrouter']}).catch(()=>({requests:0,proposals:[],attempts:[],reason:'provider_unavailable'}));
  report.requests=Number(trial.requests)||0;
+ const attempts=Array.isArray(trial.attempts)?trial.attempts:[];
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
  const nextEditorial=[...c.editorialItems] as LinkedEditorial[],nextDrafts=[...c.drafts] as LinkedDraft[],nextFaqs=[...c.faqs];
  const revisions:Revision[]=[];
@@ -178,9 +177,10 @@ export async function runGeoTranslations(now:string){
  // Version-bound save. Never overwrite a newer publication or source revision.
  const latest=await getContent() as TranslationContent;
  if(latest.updatedAt!==c.updatedAt)return {...report,status:'save_conflict'};
- const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
+ const triedSlots=new Set<number>(attempts.flatMap((a:{slots?:number[]})=>a.slots||[]));
+ const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const intended=created+updated;
- const last={...report,created,updated,status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,created,updated,providerAttempts:attempts.map((a:{provider:string;result:string})=>({provider:a.provider,result:a.result})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
