@@ -5,6 +5,7 @@ const direct=require('../../scripts/geo-direct-model-providers.cjs');
 const planner=require('../../scripts/geo-opencode-planner.cjs');
 const router=require('./geo-openrouter-review.cjs');
 const repair=require('./geo-backlog-repair.cjs');
+const agent=require('../../scripts/geo-opencode-agent.cjs');
 const SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert']);
 const MAX_PROMPT=15500,MAX_REQUESTS=2;
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
@@ -84,6 +85,25 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
   if(!cfg.eligible.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
   let trial;
   try{
+   // Only the real production transport uses the CLI. Injected fixture
+   // transports remain deterministic. A verified runtime may use up to two
+   // actual inference calls, charged against the existing per-batch budget.
+   if(generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2){
+    const time=stop-Date.now();
+    const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-2000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
+    if(attempt.data){
+     out.reviewed=true;out.proposals=readProposals([attempt],entries);
+     out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
+     if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
+     continue;
+    }
+    out.attempts.push({provider:p.id,result:attempt.error||'opencode_no_result',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
+    // Never repeat a request already charged to the same provider.
+    if(attempt.requests>0||out.requests>=limit)continue;
+    // Fallback after a local runtime failure only. Do not bypass a quota,
+    // auth or free-account hold by switching transport.
+    if(!['opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error'].includes(attempt.error))continue;
+   }
    if(p.id==='openrouter'){
     trial=await proposalReview({env,prompt,deadlineMs:Math.max(1000,stop-Date.now()),assessResults:results=>{
      const proposals=readProposals(results,entries);
@@ -92,9 +112,9 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     out.requests+=Math.min(1,Math.max(0,Number(trial.requests)||0));
     if(trial.status==='repair_proposals'){
      out.reviewed=true;out.proposals=trial.proposals||[];
-     out.attempts.push({provider:p.id,result:trial.reason});
+     out.attempts.push({provider:p.id,result:trial.reason,engine:'direct_api'});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
-    }else out.attempts.push({provider:p.id,result:trial.reason||'provider_unavailable'});
+    }else out.attempts.push({provider:p.id,result:trial.reason||'provider_unavailable',engine:'direct_api'});
    }else{
     // Explicit free-only account confirmation + existing strict 80% quota
     // preflight. A key alone is not a promise of zero cost.
@@ -103,9 +123,9 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     trial=await generate(prompt,p.id+':'+p.model,{env,strictQuota:true,timeoutMs:Math.min(17000,Math.max(1000,remaining-8000)),onRequest:()=>{out.requests++}});
     if(trial.data){
      out.reviewed=true;out.proposals=readProposals([trial],entries);
-     out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals'});
+     out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'direct_api'});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
-    }else out.attempts.push({provider:p.id,result:trial.quota_reason||trial.error||'provider_unavailable'});
+    }else out.attempts.push({provider:p.id,result:trial.quota_reason||trial.error||'provider_unavailable',engine:'direct_api'});
    }
   }catch{out.attempts.push({provider:p.id,result:'provider_unavailable'});}
  }
@@ -126,11 +146,11 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
-  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),mode,providerOrder:order,maxRequests:Math.min(task.retry?2:1,budget-out.requests),deadlineMs:Math.min(20000,stop-Date.now())});
+  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),mode,providerOrder:order,maxRequests:Math.min(task.retry||(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate))?2:1,budget-out.requests),deadlineMs:Math.min(20000,stop-Date.now())});
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot)})));
   for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);}
-  for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider});}}
+  for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
   if(!task.retry)for(const row of missing)queue.push({rows:[row],retry:true});
  }
