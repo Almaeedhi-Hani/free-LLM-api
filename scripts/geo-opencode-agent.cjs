@@ -1,0 +1,152 @@
+'use strict';
+// OpenCode is the actual session/tool executor. Only this parent gateway owns
+// provider credentials, quota observation, model selection and request budgets.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
+const {spawn}=require('node:child_process');
+const {createIsolatedGeoWorkspace}=require('./geo-opencode-runtime.cjs');
+const direct=require('./geo-direct-model-providers.cjs');
+const quota=require('../src/lib/provider-usage-observer.cjs');
+const {account}=require('../src/lib/geo-openrouter-review.cjs');
+const {freeOpenRouterModels,parseAnswer}=require('../src/lib/geo-free-review-provider.cjs');
+const root=path.join(__dirname,'..');
+const version='1.19.5';
+const skills=['evidence-verification','content-strategy','saudi-investment-expert','content-architecture','geo-ai-visibility','competitor-intelligence','keyword-research','technical-seo','conversion-optimization','performance-analytics','growth-decision','statistical-analysis','human-behavior-communication','growth-learning','ai-knowledge-optimization','skill-improvement'];
+const installed=path.join(root,'.geo-opencode-cli','node_modules','.bin','opencode');
+const marker=path.join(root,'.geo-opencode-cli','verified-runtime.json');
+function ready(env=process.env){
+ if(env.GEO_OPENCODE_DISABLED==='true')return false;
+ try{return fs.existsSync(installed)&&JSON.parse(fs.readFileSync(marker,'utf8')).version===version}catch{return false}
+}
+function config(baseURL,token){
+ return {model:'geo/worker',small_model:'geo/worker',enabled_providers:['geo'],autoupdate:false,share:'disabled',
+  provider:{geo:{npm:'@ai-sdk/openai-compatible',name:'Bounded GEO gateway',options:{baseURL,apiKey:token},models:{worker:{name:'GEO worker',limit:{context:32768,output:4500},tool_call:true,attachment:false}}}},
+  permission:{'*':'deny',skill:{'*':'allow'}},
+  agent:{geo:{mode:'primary',description:'Read-only investor content analysis',model:'geo/worker',steps:3,prompt:'Use the supplied public evidence. Existing skills are available through the skill tool. Use a relevant skill when useful, then return only the requested JSON. Never access credentials, execute shell commands, use the network directly, edit files or publish.',permission:{'*':'deny',skill:{'*':'allow'}}}}
+ };
+}
+function sanitizeMessages(rows){
+ if(!Array.isArray(rows)||!rows.length||rows.length>35)return null;
+ if(rows.some(m=>!m||!['system','developer','user','assistant','tool'].includes(m.role)))return null;
+ const messages=rows.map(m=>{
+  const content=typeof m.content==='string'?m.content:Array.isArray(m.content)&&m.content.every(p=>p.type==='text'&&typeof p.text==='string')?m.content.map(p=>p.text).join('\n'):m.content==null?null:undefined;
+  if(content===undefined)throw Error('non_text_input');
+  const out={role:m.role==='developer'?'system':m.role,content};
+  if(m.role==='tool'&&typeof m.tool_call_id==='string')out.tool_call_id=m.tool_call_id;
+  if(m.role==='assistant'&&Array.isArray(m.tool_calls))out.tool_calls=m.tool_calls.map(t=>({id:t.id,type:'function',function:{name:t.function?.name,arguments:t.function?.arguments}}));
+  if(out.tool_calls?.some(t=>t.function.name!=='skill'))throw Error('tool_not_allowed');
+  return out;
+ });
+ return JSON.stringify(messages).length<=100000?messages:null;
+}
+function toolSpec(rows){
+ return Array.isArray(rows)?rows.filter(t=>t?.type==='function'&&t.function?.name==='skill').map(t=>({type:'function',function:{name:'skill',description:'Load a relevant repository-owned GEO skill',parameters:{type:'object',properties:{name:{type:'string',enum:skills}},required:['name'],additionalProperties:false}}})): [];
+}
+async function routerModel(env,signal,fetchFn){
+ const key=env.OPENROUTER_API_KEY;
+ const headers={Authorization:'Bearer '+key,Accept:'application/json'};
+ const get=async p=>{const r=await fetchFn('https://openrouter.ai/api/v1/'+p,{headers,redirect:'error',signal});return r.ok?await r.json():null};
+ const budget=account((await get('key'))?.data,1);
+ if(budget.status!=='verified')return {error:budget.status};
+ const catalog=await get('models');
+ const models=(catalog?.data||[]).filter(m=>m.supported_parameters?.includes('tools'));
+ const model=freeOpenRouterModels(models,1)[0];
+ return model?{model}:{error:'free_tool_model_unavailable'};
+}
+async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest}){
+ const p=direct.PROVIDERS.find(x=>x.id===provider);
+ if(!p||!env[p.key])return {error:'provider_not_configured'};
+ if(provider!=='openrouter'&&env['GEO_REPAIR_'+provider.toUpperCase()+'_FREE_ONLY']!=='true')return {error:'free_account_confirmation_missing'};
+ const messages=sanitizeMessages(body.messages);if(!messages)return {error:'invalid_agent_messages'};
+ let model=p.model,url=p.endpoint;
+ const headers={'Content-Type':'application/json',Authorization:'Bearer '+env[p.key].trim()};
+ if(provider==='openrouter'){
+  const selected=await routerModel(env,signal,fetchFn);if(selected.error)return selected;model=selected.model;
+ }else{
+  const check=await quota.preflight(provider,{env,fetchFn,strict:true});
+  if(check.blocked)return {error:check.reason||'provider_quota_cooldown'};
+  if(provider==='gemini'){url='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';}
+ }
+ const tools=toolSpec(body.tools);
+ const payload={model,messages,stream:false,temperature:.2,max_tokens:4500,...(tools.length?{tools,tool_choice:'auto'}:{})};
+ if(provider==='groq'){delete payload.max_tokens;payload.max_completion_tokens=4500;payload.reasoning_effort='low';payload.reasoning_format='hidden';}
+ if(provider==='openrouter')payload.provider={allow_fallbacks:false,max_price:{prompt:0,completion:0},require_parameters:true};
+ if(signal.aborted)return {error:'timeout'};
+ onRequest();
+ try{
+  const r=await fetchFn(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal});
+  if(!r.ok){await quota.saveObservation(quota.makeObservation(provider,r),{env,fetchFn});return {error:direct.errorName(r.status)}}
+  const data=await r.json();
+  await quota.saveObservation(quota.makeObservation(provider,r,data),{env,fetchFn});
+  if(provider==='openrouter'&&(data.model!==model||data.usage?.cost!==0))return {error:'free_response_unverified'};
+  const choice=data?.choices?.[0],m=choice?.message;
+  if(!m||(!m.content&&!m.tool_calls?.length))return {error:'invalid_agent_response'};
+  if(m.tool_calls?.some(t=>t.function?.name!=='skill'))return {error:'tool_not_allowed'};
+  return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:m.content||null,...(m.tool_calls?.length?{tool_calls:m.tool_calls}: {})},finish_reason:m.tool_calls?.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
+ }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
+}
+function respond(res,data,stream){
+ if(!stream){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(data));return}
+ const base={id:data.id,object:'chat.completion.chunk',created:data.created,model:'worker'};
+ const m=data.choices[0].message;
+ res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});
+ const chunk=(delta,finish_reason=null)=>res.write('data: '+JSON.stringify({...base,choices:[{index:0,delta,finish_reason}]})+'\n\n');
+ chunk({role:'assistant',...(m.content?{content:m.content}:{}),...(m.tool_calls?{tool_calls:m.tool_calls.map((t,index)=>({...t,index}))}:{})});
+ chunk({},data.choices[0].finish_reason);
+ if(data.usage)res.write('data: '+JSON.stringify({...base,choices:[],usage:data.usage})+'\n\n');
+ res.end('data: [DONE]\n\n');
+}
+async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequests=2,onRequest=()=>{},turn=providerTurn,smoke=false}={}){
+ if(!smoke&&!ready(env))return {error:'opencode_runtime_unverified',engine:'direct_fallback',requests:0};
+ const provider=String(selected).split(':')[0];
+ if(!direct.PROVIDERS.some(p=>p.id===provider))return {error:'model_not_allowlisted',requests:0};
+ const limit=Math.max(1,Math.min(2,maxRequests)),deadline=AbortSignal.timeout(Math.max(1000,Math.min(90000,timeoutMs)));
+ let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
+ const token=crypto.randomBytes(24).toString('hex');
+ const workspace=createIsolatedGeoWorkspace(prompt,root);
+ let child;
+ const server=http.createServer(async(req,res)=>{
+  const fail=(code,message)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message,type:'geo_gateway'}}))};
+  if(req.method!=='POST'||req.url!=='/v1/chat/completions'||req.headers.authorization!=='Bearer '+token)return fail(403,'gateway_denied');
+  if(active||requests>=limit||deadline.aborted)return fail(429,'agent_request_budget');
+  active=true;
+  try{
+   let raw='';for await(const part of req){raw+=part.toString();if(raw.length>140000){lastError='http_413';return fail(413,lastError)}}
+   const body=JSON.parse(raw);
+   if(body.model!=='worker')return fail(403,'model_not_allowlisted');
+   const result=await turn({provider,body,env,signal:deadline,onRequest:()=>{requests++;onRequest(provider)}});
+   if(!result?.data){lastError=result?.error||'provider_unavailable';return fail(400,lastError)}
+   successful++;
+   if(result.data.choices?.[0]?.message?.tool_calls?.some(t=>t.function?.name==='skill'))skillCalls++;
+   respond(res,result.data,body.stream);
+  }catch{lastError='agent_gateway_error';if(!res.headersSent)fail(400,lastError)}finally{active=false}
+ });
+ try{
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+  const base='http://127.0.0.1:'+server.address().port+'/v1';
+  fs.writeFileSync(path.join(workspace.workDir,'opencode.json'),JSON.stringify(config(base,token)),{mode:0o600});
+  for(const skill of skills){
+   const src=path.join(root,'.opencode','skills',skill,'SKILL.md');
+   if(!fs.existsSync(src)||!fs.lstatSync(src).isFile()||fs.statSync(src).size>16000)continue;
+   const dest=path.join(workspace.workDir,'.opencode','skills',skill);
+   fs.mkdirSync(dest,{recursive:true});fs.copyFileSync(src,path.join(dest,'SKILL.md'));
+  }
+  const safeEnv={...workspace.runtimeEnv,OPENCODE_DISABLE_AUTOUPDATE:'true',OPENCODE_DISABLE_MODELS_FETCH:'true',OPENCODE_DISABLE_LSP_DOWNLOAD:'true',OPENCODE_DISABLE_DEFAULT_PLUGINS:'true'};
+  for(const k of ['PATH','LANG','LC_ALL','LC_CTYPE','CI','TMPDIR','SSL_CERT_FILE','NODE_EXTRA_CA_CERTS'])if(env[k])safeEnv[k]=env[k];
+  const output=await new Promise(resolve=>{
+   let text='',done=false;
+   const finish=()=>{if(done)return;done=true;deadline.removeEventListener('abort',kill);resolve(text)};
+   const kill=()=>{try{if(child?.pid&&process.platform!=='win32')process.kill(-child.pid,'SIGKILL');else child?.kill('SIGKILL')}catch{}finish()};
+   child=spawn(installed,['run','--format','json','--agent','geo','--model','geo/worker','--file','prompt.txt','Follow the attached task. Use a relevant GEO skill if needed, then return JSON only.'],{cwd:workspace.workDir,env:safeEnv,detached:process.platform!=='win32',stdio:['ignore','pipe','ignore']});
+   child.stdout.on('data',b=>{text+=b.toString();if(text.length>1000000)kill()});
+   child.on('error',finish);child.on('close',finish);deadline.addEventListener('abort',kill,{once:true});if(deadline.aborted)kill();
+  });
+  const texts=[];
+  let toolUsed=false;
+  for(const line of output.split('\n'))try{const e=JSON.parse(line);if(e.type==='text'&&typeof e.part?.text==='string')texts.push(e.part.text);if(e.type==='tool_use'&&e.part?.tool==='skill'&&e.part?.state?.status==='completed')toolUsed=true;}catch{}
+  const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
+  if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls,toolUsed};
+  return {error:deadline.aborted?'timeout':lastError,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed};
+ }catch{return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
+ finally{server.closeAllConnections?.();server.close();workspace.cleanup()}
+}
+module.exports={runAgent,ready,version,installed,marker,config,providerTurn,sanitizeMessages,toolSpec};
