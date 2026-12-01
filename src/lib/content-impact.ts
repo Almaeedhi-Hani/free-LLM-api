@@ -1,5 +1,6 @@
 import type {ContentFAQ,ContentDraft} from './content-store';
 import type {EditorialItem,EditorialLocale} from './editorial-types';
+import {faqLocale} from './geo-draft-quality';
 
 export type ImpactStatus='published'|'pending'|'rejected'|'approved_unlinked';
 export type ImpactCategory='page'|'faq'|'task';
@@ -45,16 +46,17 @@ export function buildImpactInventory(editorial:readonly EditorialItem[],faqs:rea
  const matchedDrafts=new Set<number>();
  faqs.forEach((f,index)=>{
    const match=exactDraft(f,drafts);
+   const lang=faqLocale(f);
    if(match)matchedDrafts.add(match.index);
-   rows.push({id:'faq:'+index,kind:'faq',category:'faq',lang:'und',title:f.q,summary:f.a.slice(0,160),body:f.a,
+   rows.push({id:'faq:'+index,kind:'faq',category:'faq',lang:lang||'und',title:f.q,summary:f.a.slice(0,160),body:f.a,
      status:'published',origin:match?'geo_draft':'manual_or_legacy',
-     createdAt:match?.draft.createdAt||null,updatedAt:null,targetPath:'/',risk:match?.draft.risk_level||null,
+     createdAt:match?.draft.createdAt||null,updatedAt:null,targetPath:lang?localePrefix(lang)+'/faq':null,risk:match?.draft.risk_level||null,
      sourceIds:match?.draft.evidence_ids||[],verifiedSources:[],sections:[],primaryKeyword:null,
      itemId:null,draftIndex:match?.index??null,faqIndex:index});
  });
  drafts.forEach((d,index)=>{
    if(matchedDrafts.has(index))return;
-   rows.push({id:'draft:'+index,kind:'faq_draft',category:'faq',lang:'und',title:d.q,summary:d.a.slice(0,160),body:d.a,
+   rows.push({id:'draft:'+index,kind:'faq_draft',category:'faq',lang:faqLocale(d)||'und',title:d.q,summary:d.a.slice(0,160),body:d.a,
     status:d.status==='approved'?'approved_unlinked':d.status,
     origin:'geo_draft',createdAt:d.createdAt||null,updatedAt:null,targetPath:null,
     risk:d.risk_level||null,sourceIds:d.evidence_ids||[],verifiedSources:[],
