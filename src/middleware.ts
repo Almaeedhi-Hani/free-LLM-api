@@ -22,6 +22,10 @@ function preferred(req: NextRequest): Locale {
 }
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
+  if(pathname==='/llms.txt'){
+    const target=req.nextUrl.clone();target.pathname='/llms/index.txt';
+    return NextResponse.rewrite(target);
+  }
   const match = pathname.match(/^\/(ar|en|zh)(?=\/|$)/);
   const lang: Locale = match ? match[1] as Locale : "ar";
   const stripped = match ? pathname.slice(match[0].length) || "/" : pathname;
@@ -41,7 +45,7 @@ export function middleware(req: NextRequest) {
   }
   // Only the landing page auto-selects a language. Service URLs retain stable
   // canonical URLs, and crawlers always see the default landing page.
-  if (pathname === "/" && !/bot|crawler|spider|google|bing|yandex|baidu|duckduckgo|facebookexternalhit|twitterbot/i.test(req.headers.get("user-agent") || "")) {
+  if (pathname === "/" && req.nextUrl.searchParams.get('lang')!=='ar' && !/bot|crawler|spider|google|bing|yandex|baidu|duckduckgo|facebookexternalhit|twitterbot/i.test(req.headers.get("user-agent") || "")) {
     const selected = preferred(req);
     if (selected !== "ar") {
       const target = req.nextUrl.clone();
@@ -57,5 +61,5 @@ export function middleware(req: NextRequest) {
   return NextResponse.next({request:{headers}});
 }
 export const config = {
-  matcher: ["/", "/services/:path*", "/insights/:path*", "/ar/:path*", "/en/:path*", "/zh/:path*"],
+  matcher: ["/", "/packages", "/llms.txt", "/services/:path*", "/insights/:path*", "/ar/:path*", "/en/:path*", "/zh/:path*"],
 };
