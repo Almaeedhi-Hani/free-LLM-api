@@ -80,7 +80,7 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest}){
   if(provider==='openrouter'&&(data.model!==model||data.usage?.cost!==0))return {error:'free_response_unverified'};
   const choice=data?.choices?.[0],m=choice?.message;
   if(!m||(!m.content&&!m.tool_calls?.length))return {error:'invalid_agent_response'};
-  if(m.tool_calls?.some(t=>t.function?.name!=='skill'))return {error:'tool_not_allowed'};
+  if(m.tool_calls?.some(t=>{try{return t.function?.name!=='skill'||!skills.includes(JSON.parse(t.function.arguments).name)}catch{return true}}))return {error:'tool_not_allowed'};
   return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:m.content||null,...(m.tool_calls?.length?{tool_calls:m.tool_calls}: {})},finish_reason:m.tool_calls?.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
  }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
 }
@@ -145,7 +145,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
   for(const line of output.split('\n'))try{const e=JSON.parse(line);if(e.type==='text'&&typeof e.part?.text==='string')texts.push(e.part.text);if(e.type==='tool_use'&&e.part?.tool==='skill'&&e.part?.state?.status==='completed')toolUsed=true;}catch{}
   const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
   if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls,toolUsed};
-  return {error:deadline.aborted?'timeout':lastError,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed};
+  return {error:deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'opencode_startup_timeout':lastError):lastError,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed};
  }catch{return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
  finally{server.closeAllConnections?.();server.close();workspace.cleanup()}
 }
