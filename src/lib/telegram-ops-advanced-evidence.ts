@@ -365,7 +365,7 @@ type PostAuditRecord={key:string;digest:string;checked_at:string;status:'no_issu
 type PostAuditState={tick:string;records:PostAuditRecord[]};
 type PostAuditContent=SiteContent&{geoPostPublicationAudit?:PostAuditState};
 async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavailable'>{
- const raw=x.kind==='editorial'?editorialPath(x.item):localeFor(x)==='ar'?'/':'/'+localeFor(x);
+ const raw=x.kind==='editorial'?editorialPath(x.item):(localeFor(x)==='ar'?'':'/'+localeFor(x))+'/faq';
  if(!raw||!/^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*\/?$/.test(raw))return 'unavailable';
  const route=raw==='/'?raw:raw.replace(/\/$/,'');
  const normalize=(s:string)=>s.normalize('NFKC').replace(/\s+/g,' ').trim();
