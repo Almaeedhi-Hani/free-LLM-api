@@ -73,7 +73,7 @@ function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number}{
   sources.set(key,{key,locale:l,fields:[faq.q,faq.a],faq,draft});
  }
  const jobs:Job[]=[];
- for(const source of sources.values())for(const locale of langs){
+ for(const source of Array.from(sources.values()))for(const locale of langs){
   if(locale===source.locale)continue;
   const digest=hash([source.locale,source.fields]);
   const id='loc-'+hash([source.key,locale]).slice(0,28);
@@ -128,7 +128,7 @@ export async function runGeoTranslations(now:string){
    const [q,a]=f;
    const d:LinkedDraft={q,a,lang:job.locale,status:'pending',createdAt:now,risk_level:job.source.draft?.risk_level||'high',evidence_ids:job.source.draft?.evidence_ids||[],evidence_refs:job.source.draft?.evidence_refs||[],
     translation_source:{key:job.source.key,locale:job.source.locale,digest:job.digest}};
-   if(faqLocale(d)===job.locale&&detectGeoDraftLocale(q)===job.locale&&assessGeoDraftCopy(q,a).publishable&&!c.faqs.some(x=>x.q===q)&&!c.drafts.some(x=>x.q===q)&&!drafts.some(x=>x.q===q))drafts.push(d);
+   if(q.length<=450&&faqLocale(d)===job.locale&&detectGeoDraftLocale(q)===job.locale&&assessGeoDraftCopy(q,a).publishable&&!c.faqs.some(x=>x.q===q)&&!c.drafts.some(x=>x.q===q)&&!drafts.some(x=>x.q===q))drafts.push(d);
   }
  }
  // Version-bound save. Never overwrite a newer publication or source revision.
