@@ -21,7 +21,7 @@ function config(baseURL,token){
  return {model:'geo/worker',small_model:'geo/worker',enabled_providers:['geo'],autoupdate:false,share:'disabled',
   provider:{geo:{npm:'@ai-sdk/openai-compatible',name:'Bounded GEO gateway',options:{baseURL,apiKey:token},models:{worker:{name:'GEO worker',limit:{context:32768,output:4500},tool_call:true,attachment:false}}}},
   permission:{'*':'deny',skill:{'*':'allow'}},
-  agent:{geo:{mode:'primary',description:'Read-only investor content analysis',model:'geo/worker',steps:3,prompt:'Use the supplied public evidence. Existing skills are available through the skill tool. Use a relevant skill when useful, then return only the requested JSON. Never access credentials, execute shell commands, use the network directly, edit files or publish.',permission:{'*':'deny',skill:{'*':'allow'}}}}
+  compaction:{auto:false},agent:{title:{disable:true},summary:{disable:true},geo:{mode:'primary',description:'Read-only investor content analysis',model:'geo/worker',steps:3,prompt:'Use the supplied public evidence. Existing skills are available through the skill tool. Use a relevant skill when useful, then return only the requested JSON. Never access credentials, execute shell commands, use the network directly, edit files or publish.',permission:{'*':'deny',skill:{'*':'allow'}}}}
  };
 }
 function sanitizeMessages(rows){
