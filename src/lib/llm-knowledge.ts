@@ -9,6 +9,7 @@ import {guides} from './service-guides';
 import {packageOffers,packageDisclosure,packageUpdatedAt} from './package-offers';
 import {isDisplayable} from './source-policy';
 import {editorialPath} from './content-impact';
+import {products as residencyProducts, productReadiness, readinessLabels, documents as residencyDocuments, benefits as residencyBenefits, steps as residencySteps, faqs as residencyFaqs, labels as residencyLabels, sources as residencySources, residencyContentReviewedAt} from './premium-residency-content';
 export const LOCALES=['ar','en','zh'] as const;
 export type KnowledgeLocale=typeof LOCALES[number];
 const TOPICS=['services','packages','faq','insights','updates'] as const;
@@ -51,8 +52,18 @@ function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
  'Source status: '+(e.source_verification||'not independently checked'),
  'Source URLs: '+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join('; ')].join('\n');
 }
+function residencyText(l:KnowledgeLocale,siteUrl:string){
+ return ['## '+residencyLabels.title[l],residencyLabels.lead[l],'Source snapshots reviewed: '+residencyContentReviewedAt,residencyLabels.notice[l],residencyLabels.feeNote[l],
+ ...residencyProducts.flatMap(p=>['### '+p.name[l],p.period[l],...(p.fee===null?[]:[residencyLabels.fee[l]+': '+p.fee+' SAR'+(p.annual?' / '+residencyLabels.annual[l]:'')]),p.eligibility[l],...productReadiness[p.id].criteria.map(x=>x[l]),readinessLabels[l].prepare,...productReadiness[p.id].prepare.map(x=>x[l]),readinessLabels[l].check,productReadiness[p.id].check[l],'Authority reference: '+p.source]),
+ '## '+residencyLabels.documents[l],...residencyDocuments.map(x=>x[l]),
+ '## '+residencyLabels.benefits[l],...residencyBenefits.map(x=>x[l]),
+ '## '+residencyLabels.steps[l],...residencySteps.map(x=>x[l]),
+ '## '+residencyLabels.faq[l],...residencyFaqs.flatMap(f=>['Q: '+f.q[l],'A: '+f.a[l]]),
+ ...residencySources.map(s=>s.title[l]+': '+s.url),
+ 'Public page: '+siteUrl+localPath(l,'/services/premium-residency')].join('\n');
+}
 function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
- return services.filter(s=>!slug||s.slug===slug).map(s=>['### '+s.title[l],s.summary[l],guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
+ return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
  ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(u=>'Authority reference (verify current status): '+u),
  'Public page: '+siteUrl+localPath(l,'/services/'+s.slug)].join('\n'));
 }
@@ -84,7 +95,7 @@ function scoped(c:SiteContent,l:KnowledgeLocale,t:Topic|undefined,siteUrl:string
 export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=null):string{
  const content=c;
   const languages = LOCALES;
-  const serviceGuides = languages.map(lang => services.map(s => [
+  const serviceGuides = languages.map(lang => services.map(s => s.slug==='premium-residency'?residencyText(lang,siteUrl):[
       "## " + s.title[lang],
       s.summary[lang], guides[s.slug].insight[lang], guides[s.slug].budget[lang],
       guides[s.slug].q[lang], guides[s.slug].a[lang],
