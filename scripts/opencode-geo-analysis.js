@@ -410,6 +410,19 @@ async function stageEvidence() {
   return { records_processed: evidenceItems.length, status: evidenceItems.length > 0 ? 'success' : 'partial' };
 }
 
+// Prefer a verified actual CLI session. Direct inference is the continuity
+// fallback when the local runtime is not available, not a second paid attempt.
+async function generateResearch(direct,prompt,model,timeoutMs){
+ const agent=require('./geo-opencode-agent.cjs');
+ if(agent.ready()){
+  const trial=await agent.runAgent(prompt,model,{timeoutMs:Math.min(90000,timeoutMs),maxRequests:2}).catch(()=>({error:'opencode_runtime_error',requests:0}));
+  logStage('GEO_ENGINE',JSON.stringify({engine:'opencode_agent',provider:model.split(':')[0],requests:trial.requests||0,skill_calls:trial.skillCalls||0,status:trial.data?'result':trial.error||'unavailable'}));
+  if(trial.data||trial.requests>0||!['opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error'].includes(trial.error))return trial;
+ }
+ const result=await direct.generate(prompt,model,{timeoutMs});
+ logStage('GEO_ENGINE',JSON.stringify({engine:'direct_api_fallback',provider:model.split(':')[0],status:result.data?'result':result.error||'unavailable'}));
+ return result;
+}
 async function stageGeoAnalysis() {
   // Production uses direct HTTP inference: no OpenCode Console, CLI, or stored
   // model session. Existing CLI path remains for isolated legacy regression tests.
@@ -477,7 +490,7 @@ async function stageGeoAnalysis() {
       const prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence);
       if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
       const trial=direct
-        ?await direct.generate(prompt,model,{timeoutMs}).catch(()=>({error:'provider_unavailable',model}))
+        ?await generateResearch(direct,prompt,model,timeoutMs).catch(()=>({error:'provider_unavailable',model}))
         :runOpenCode(prompt,model,timeoutMs);
       const data=trial.data;
       const valid=data&&['opportunities','goals','drafts','editorial_actions'].every(field=>Array.isArray(data[field]));
@@ -515,7 +528,7 @@ async function stageGeoAnalysis() {
     try{
       const prompt=promptForDirectLocale(repair.lang,repair.evidence,errors);
       calls++;
-      const trial=await direct.generate(prompt,repairModel,{timeoutMs:45000});
+      const trial=await generateResearch(direct,prompt,repairModel,45000);
       if(!trial.data){
         report.outcome=['rate_limited','quota_exhausted','provider_quota_cooldown'].includes(trial.error)?'quota_reached':'model_unavailable';
       }else{
