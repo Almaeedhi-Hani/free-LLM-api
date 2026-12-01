@@ -2,7 +2,7 @@ import { siteUrl } from "@/lib/site-seo";
 import { getLocale, localizedPath } from "@/lib/site-language";
 import { copy, services } from "@/lib/service-catalog";
 import {getPublicContent as getContent} from "@/lib/public-content";
-import {faqsForLocale} from "@/lib/geo-draft-quality";
+import {buildFaqEntries,featuredFaqs} from "@/lib/faq-center";
 
 /** Server-only homepage data preparation and structured data. */
 export async function loadHomeModel() {
@@ -10,10 +10,8 @@ export async function loadHomeModel() {
   const content = await getContent();
   const t = copy[lang];
   const serviceList = services;
-  const faqItems = [
-    { q: t.q, a: t.a },
-    ...faqsForLocale(content.faqs,lang),
-  ];
+  const allFaqs = buildFaqEntries(content.faqs,lang,{q:t.q,a:t.a});
+  const faqItems = featuredFaqs(allFaqs,6);
   const schema = {
     "@context": "https://schema.org",
     "@graph": [
@@ -50,7 +48,7 @@ export async function loadHomeModel() {
       },
     ],
   };
-  return {lang, content, t, serviceList, schema};
+  return {lang, content, t, serviceList, schema, faqItems, allFaqs};
 }
 
 export type HomeModel = Awaited<ReturnType<typeof loadHomeModel>>;
