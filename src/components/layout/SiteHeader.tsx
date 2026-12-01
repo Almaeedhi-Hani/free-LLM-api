@@ -23,6 +23,7 @@ export default function SiteHeader({lang,hasGuides,guideLocales}:{lang:Locale;ha
               ...(hasGuides?[{key:"guides",href:localizedPath(lang,"/insights"),label:lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides"}]:[]),
               {key:"journey",href:localizedPath(lang)+"#journey",label:t.journey},
               {key:"sources",href:localizedPath(lang)+"#sources",label:t.sources},
+              {key:"faq",href:localizedPath(lang,"/faq"),label:lang==="ar"?"الأسئلة الشائعة":lang==="zh"?"常见问题":"FAQs"},
             ]}/>
             <LanguageSwitcher locale={lang} guideLocales={guideLocales} />
           </div>
@@ -31,6 +32,7 @@ export default function SiteHeader({lang,hasGuides,guideLocales}:{lang:Locale;ha
               <a href={localizedPath(lang,"/services/premium-residency")}>{lang==="ar"?"الإقامة المميزة":lang==="zh"?"高级居留":"Premium Residency"}</a>
             <a href={localizedPath(lang,"/packages")}>{lang==="ar"?"الباقات":lang==="zh"?"服务套餐":"Packages"}</a>
             {hasGuides&&<a href={localizedPath(lang,"/insights")}>{lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides"}</a>}
+            <a href={localizedPath(lang,"/faq")}>{lang==="ar"?"الأسئلة الشائعة":lang==="zh"?"常见问题":"FAQs"}</a>
             <a href={localizedPath(lang) + "#contact"}>{t.contact}</a>
           </nav>
           <MobileFloatingNav locale={lang} brand={t.brand} hasGuides={hasGuides} />
