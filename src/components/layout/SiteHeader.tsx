@@ -4,7 +4,7 @@ import DesktopNavigation from "./DesktopNavigation";
 import {localizedPath, type Locale} from "@/lib/site-language";
 import {copy} from "@/lib/service-catalog";
 
-export default function SiteHeader({lang,hasGuides}:{lang:Locale;hasGuides:boolean}) {
+export default function SiteHeader({lang,hasGuides,guideLocales}:{lang:Locale;hasGuides:boolean;guideLocales?:Record<string,string[]>}) {
   const t=copy[lang];
   return (
         <header className="site-header">
@@ -24,7 +24,7 @@ export default function SiteHeader({lang,hasGuides}:{lang:Locale;hasGuides:boole
               {key:"journey",href:localizedPath(lang)+"#journey",label:t.journey},
               {key:"sources",href:localizedPath(lang)+"#sources",label:t.sources},
             ]}/>
-            <LanguageSwitcher locale={lang} />
+            <LanguageSwitcher locale={lang} guideLocales={guideLocales} />
           </div>
           <nav className="mobile-nav">
             <a href={localizedPath(lang) + "#services"}>{t.nav}</a>
