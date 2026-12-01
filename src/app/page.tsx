@@ -15,7 +15,7 @@ import ContactSection from "@/components/home/ContactSection";
 
 export const generateMetadata = () => pageMetadata();
 export default async function HomePage() {
-  const {lang, content, t, serviceList, schema} = await loadHomeModel();
+  const {lang, content, t, serviceList, schema,faqItems,allFaqs} = await loadHomeModel();
   return (
     <>
       <script
@@ -33,7 +33,7 @@ export default async function HomePage() {
       <HomeEditorial lang={lang} content={content} />
       <ServicesSection lang={lang} t={t} serviceList={serviceList} />
       <JourneySection t={t} lang={lang} content={content} />
-      <SourcesSection lang={lang} t={t} content={content} />
+      <SourcesSection lang={lang} t={t} content={content} faqItems={faqItems} allFaqs={allFaqs} />
       <ContactSection lang={lang} t={t} content={content} />
     </>
   );
