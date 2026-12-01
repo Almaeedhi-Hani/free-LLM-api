@@ -9,6 +9,18 @@
 .fee {font-size:clamp(17px,1.8vw,23px);font-weight:600;line-height:1.6}
 .duration {color:var(--muted);font-size:14px}
 .product p,.section li,.section p {line-height:1.85;overflow-wrap:anywhere}
+.productDetails {width:100%;border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden;margin-top:8px}
+.productDetails[open] {border-color:#b8860b}
+.productDetails summary {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;font-weight:600;color:var(--ink)}
+.productDetails summary::-webkit-details-marker {display:none}
+.detailsPlus {width:22px;height:22px;border-radius:50%;background:#f5f0e4;position:relative;flex:none}
+.detailsPlus:before,.detailsPlus:after {content:"";position:absolute;width:10px;height:1.5px;background:#8a6609;left:6px;top:10px}
+.detailsPlus:after {transform:rotate(90deg)}
+.productDetails[open] .detailsPlus:after {display:none}
+.productDetails summary:focus-visible {outline:2px solid #b8860b;outline-offset:-3px}
+.readinessBody {padding:0 16px 16px;color:var(--muted)}
+.readinessBody h4 {margin-block:12px 8px;font-size:1rem;color:var(--ink)}
+.readinessBody p {margin:0}
 .product>a {margin-top:auto;padding-block:10px;text-decoration:underline;text-underline-offset:3px}
 .tableWrap {overflow-x:auto;border:1px solid var(--line)}
 .table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(13px,1.4vw,16px)}
