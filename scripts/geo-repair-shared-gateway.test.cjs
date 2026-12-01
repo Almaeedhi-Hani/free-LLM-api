@@ -63,6 +63,20 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
  assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
+ // Translation shares the same free gateway and requires full structured output.
+ const translations=[{slot:0,kind:'editorial',sourceLocale:'en',locale:'ar',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']},{slot:1,kind:'editorial',sourceLocale:'en',locale:'zh',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']}];
+ const tp=JSON.parse(g.buildTranslationPrompt(translations));
+ assert.deepEqual(tp.entries,translations);
+ assert(tp.task.includes('Never add or remove claims'));
+ const incomplete={...fixture,goals:[{slot:0,fields:['short']} ]};
+ assert.deepEqual(g.usableTranslations([{data:incomplete}],translations),[]);
+ const translated={...fixture,goals:[{slot:0,fields:['عنوان الدليل','ملخص 100 ريال','النص الكامل والقيود','عنوان القسم','نص القسم']}]};
+ const localize=await g.runRepairs({entries:translations,mode:'translation',env:keyEnv,generate:async(prompt,model,opts)=>{
+  assert.equal(JSON.parse(prompt).entries[0].sourceLocale,'en');assert(opts.strictQuota);opts.onRequest();
+  return {data:translated};
+ },proposalReview:assert.fail});
+ assert.equal(localize.requests,1);assert.equal(localize.proposals.length,1);assert.deepEqual(localize.proposals[0].fields,translated.goals[0].fields);
+ console.log('PASS: shared free translation gateway preserves full field structure and rejects incomplete translations');
  const search=require('../src/lib/provider-search.cjs');
  const officialUrl=url=>typeof url==='string'&&url.startsWith('https://misa.gov.sa/')?url:null;
  const fixtureSearchEnv={GEO_API_KEY:'fixture',EXA_API_KEY:'fixture',TAVILY_API_KEY:'fixture',PARALLEL_API_KEY:'fixture',FIRECRAWL_API_KEY:'fixture'};
