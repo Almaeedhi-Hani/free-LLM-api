@@ -1,4 +1,4 @@
-// Curated visitor-facing content. Source snapshots reviewed 2026-11-25; official portal requires JS for direct browsing.
+// Curated visitor-facing content. Source snapshots reviewed 2026-12-01; official portal requires JS for direct browsing.
 // Product-specific links are kept alongside the claims. No AI editorial drafts are used.
 type Localized = { ar: string; en: string; zh: string };
 type ResidencyProduct = { id: string; name: Localized; fee: number | null; period: Localized; annual?: boolean; eligibility: Localized; source: string };
@@ -174,14 +174,14 @@ export const benefits = [
 ];
 export const documents = [
   {
-    "ar": "جوازات سارية للمتقدم وأفراد الأسرة المشمولين، وإثبات القدرة المالية.",
-    "en": "Valid passports for the applicant and covered family members, and financial evidence.",
-    "zh": "申请人及随行家属的有效护照、财务能力证明。"
+    "ar": "جوازات للمتقدم وأفراد الأسرة المشمولين صالحة لمدة 180 يومًا على الأقل عند التقديم وفق الضوابط، وإثبات الملاءة المالية مثل كشف حساب حديث.",
+    "en": "Applicant and covered family passports valid for at least 180 days at submission under the detailed terms, and financial evidence such as a recent bank statement.",
+    "zh": "按详细规定，申请人及随行家属护照在提交时至少剩余180天有效期，并提供近期银行对账单等财务证明。"
   },
   {
-    "ar": "سجل جنائي وتقرير صحي معتمد وفق متطلبات المركز، وإثبات الإقامة النظامية عند التقديم من داخل المملكة.",
-    "en": "Criminal record and approved medical report, plus lawful residency evidence when applying from within Saudi Arabia.",
-    "zh": "按中心要求提供无犯罪记录及获认可的体检报告；在沙特境内申请时提供合法居留证明。"
+    "ar": "تشمل الشروط العامة بلوغ 21 سنة وفق النظام، وسجلًا جنائيًا خاليًا من السوابق وتقريرًا صحيًا يثبت الخلو من الأمراض المعدية لم يمض عليه أكثر من 6 أشهر، وإقامة نظامية للمتقدم من داخل المملكة. تحقق من أي ضوابط خاصة بالمنتج.",
+    "en": "General conditions include age 21 under the law, a clean criminal record, a medical report confirming freedom from communicable diseases issued within 6 months, and lawful residence for applicants inside Saudi Arabia. Check any product-specific rules.",
+    "zh": "通用条件包括依法年满21岁、无犯罪记录、6个月内出具的无传染病健康报告，以及境内申请人的合法居留证明。请核对产品专属规定。"
   },
   {
     "ar": "مستندات خاصة بالمنتج: إثبات الاستثمار أو الملكية أو التمويل أو العمل أو الموهبة بحسب الحالة.",
@@ -444,3 +444,69 @@ export const sources = [
     "url": "https://pr.gov.sa/faq"
   }
 ];
+
+/** Editorial preparation guidance from the Center's indexed product pages.
+ * Reviewed 2026-12-01; not a live eligibility determination. Keep fees as approved.
+ */
+export const residencyContentReviewedAt='2026-12-01';
+export const readinessLabels={
+ ar:{details:'تفاصيل الأهلية والوثائق',prepare:'ماذا تجهّز؟',check:'انتبه قبل التقديم'},
+ en:{details:'Eligibility and document checklist',prepare:'What to prepare',check:'Before applying'},
+ zh:{details:'资格条件及材料清单',prepare:'申请准备',check:'申请前注意事项'}
+} as const;
+type Readiness={criteria:Localized[];prepare:Localized[];check:Localized};
+export const productReadiness:Record<string,Readiness>={
+ unlimited:{
+  criteria:[{ar:'مسار للاستقرار الدائم لمن يستطيع تحمل المقابل المالي البالغ 800,000 ريال، إلى جانب استيفاء الشروط العامة.',en:'A permanent residence route for applicants able to meet the SAR 800,000 product payment and general requirements.',zh:'适用于能够承担800,000里亚尔产品费用并符合通用条件的长期居留申请人。'}],
+  prepare:[{ar:'جهّز إثبات القدرة المالية، ومستندات الهوية والأسرة والتقرير الصحي بحسب متطلبات المركز.',en:'Prepare financial evidence, identity and family records, and the medical report required by the Center.',zh:'准备财务能力证明、身份与家庭关系材料，以及中心要求的健康报告。'}],
+  check:{ar:'لا تخلط بين المقابل المالي للإقامة ورأس المال المطلوب لتأسيس نشاط تجاري. الإقامة الدائمة لا تعني الحصول على الجنسية.',en:'Distinguish the residency payment from capital needed for a business. Permanent residency is not citizenship.',zh:'居留费用不同于设立企业所需资本。永久居留不等于取得国籍。'}
+ },
+ limited:{
+  criteria:[{ar:'المقابل المالي 100,000 ريال لكل سنة؛ ويمكن اختيار مدة من سنة إلى 5 سنوات وفق المنتج.',en:'The product payment is SAR 100,000 per year, with a term of 1 to 5 years under the product rules.',zh:'每年产品费用为100,000里亚尔，按产品规定可选择1至5年期限。'}],
+  prepare:[{ar:'أعد خطة للقدرة المالية طوال المدة المختارة، وتحقق من صلاحية الوثائق ومواعيد التجديد.',en:'Plan financial capacity for the chosen term and check document validity and renewal dates.',zh:'规划所选期限内的财务能力，并核对材料有效期及续期时间。'}],
+  check:{ar:'التجديد ليس تلقائيًا؛ يجب تقديم الطلب قبل انتهاء الإقامة واستيفاء متطلبات المركز.',en:'Renewal is not automatic; apply before expiry and satisfy the Center’s requirements.',zh:'续期并非自动完成；须在到期前申请并满足中心要求。'}
+ },
+ investor:{
+  criteria:[
+   {ar:'الحد الأدنى للاستثمار 7,000,000 ريال محسوبًا على حصة المتقدم نفسه، وليس إجمالي رأس مال الشركة.',en:'The SAR 7,000,000 minimum is attributable to the applicant’s own stake, not simply the company’s total capital.',zh:'最低投资额7,000,000里亚尔按申请人自身所占份额计算，而非仅按公司总资本计算。'},
+   {ar:'يلزم إثبات توظيف 10 موظفين ضمن حصة المتقدم، واستمرار الحد الأدنى للاستثمار والتوظيف خلال أول عامين.',en:'Evidence of 10 employees attributable to the applicant’s share is required, with investment and employment minima maintained for the first two years.',zh:'须证明申请人份额对应10名员工，并在前两年维持最低投资额和雇佣人数。'}
+  ],
+  prepare:[
+   {ar:'ملف الشركة: وثيقة الاستثمار السارية المطلوبة من وزارة الاستثمار، السجل التجاري وعقد التأسيس وما يثبت الحصة.',en:'Company file: current investment documentation required by MISA, commercial registration, incorporation documents and ownership evidence.',zh:'企业材料：投资部要求的有效投资文件、商业登记、设立文件及股权证明。'},
+   {ar:'ملف رأس المال: قوائم مالية مدققة أو شهادة ضخ رأس المال أو بديل يقبله المركز، مع شهادة التأمينات الاجتماعية لإثبات التوظيف.',en:'Capital file: audited financial statements, a capital-injection certificate or an accepted alternative, plus social insurance employment evidence.',zh:'资本材料：审计财务报表、注资证明或中心认可的替代文件，以及社会保险雇佣证明。'}
+  ],
+  check:{ar:'راجع تطابق قيمة الحصة والملكية ورأس المال المدفوع قبل تقديم الطلب؛ الإقامة الدائمة في هذا المسار مرتبطة باستيفاء شروطها.',en:'Reconcile share value, ownership and paid-in capital before filing; permanent residence under this route remains subject to its conditions.',zh:'申请前核对股权价值、所有权及实缴资本；该路径的永久居留仍须符合相应条件。'}
+ },
+ entrepreneur:{
+  criteria:[
+   {ar:'الفئة الأولى: تمويل مؤهل يبدأ من 400,000 ريال وحصة 20% على الأقل. مدة الإقامة 5 سنوات، والتجديد لمرة واحدة مشروط باستمرار الأهلية والإقامة 30 شهرًا خلال 5 سنوات.',en:'Category 1: qualifying funding of at least SAR 400,000 and ownership of at least 20%. The 5-year term may be renewed once subject to continued eligibility and 30 months of residence within 5 years.',zh:'第一类：合资格融资至少400,000里亚尔，持股至少20%。期限5年，持续符合条件且5年内居留30个月时可续期一次。'},
+   {ar:'الفئة الثانية: تمويل مؤهل بقيمة 15,000,000 ريال على الأقل وحصة 10% على الأقل. الإقامة الدائمة مشروطة بإضافة 10 وظائف في العام الأول و10 أخرى في الثاني.',en:'Category 2: qualifying funding of at least SAR 15,000,000 and at least 10% ownership. Permanent residence is conditional on creating 10 jobs in year one and 10 more in year two.',zh:'第二类：合资格融资至少15,000,000里亚尔，持股至少10%。永久居留附带第一年新增10个岗位、第二年再新增10个岗位的条件。'}
+  ],
+  prepare:[{ar:'جهّز وثيقة الرخصة الريادية المطلوبة، وإثبات الجولة الاستثمارية من جهة يعتمدها المركز، وخطاب توصيتها ومستندات الحصة. للفئة الثانية أعد خطة توظيف قابلة للإثبات.',en:'Prepare the required entrepreneurial licence, proof of funding from a Center-approved investor, its recommendation and ownership records. For category 2, prepare a documented hiring plan.',zh:'准备所需创业许可、中心认可投资方的融资证明、推荐函及股权材料。第二类还应准备可核实的招聘计划。'}],
+  check:{ar:'تمويل المشروع من مال المؤسس وحده لا يثبت استيفاء شرط الجولة من جهة معتمدة. تحقق من اعتماد المستثمر قبل الاعتماد على التمويل.',en:'Founder-funded capital alone does not demonstrate a qualifying round from an approved investor. Confirm the investor’s approval status.',zh:'仅创始人自筹资金不能证明已完成认可投资方的合资格融资。应先确认投资方的认可状态。'}
+ },
+ property:{
+  criteria:[
+   {ar:'العقار القائم: ملكية أو حق انتفاع سكني مؤهل بقيمة لا تقل عن 4,000,000 ريال، دون رهن؛ الأرض المجردة لا تحقق شرط العقار القائم.',en:'Existing property: qualifying residential ownership or usufruct worth at least SAR 4,000,000, without a mortgage. Bare land does not meet the existing-property criterion.',zh:'现房：合资格住宅所有权或用益权价值至少4,000,000里亚尔且无抵押。裸地不满足现房条件。'},
+   {ar:'البيع على الخارطة: وحدة سكنية واحدة بقيمة 4,000,000 ريال على الأقل من مطور معتمد، وسداد الأكبر من 1,000,000 ريال أو 10%، دون تمويل عقاري أو رهن.',en:'Off-plan: one residential unit worth at least SAR 4,000,000 from an approved developer, with the greater of SAR 1,000,000 or 10% paid, without mortgage financing or pledge.',zh:'期房：从获认可开发商购买一套至少4,000,000里亚尔的住宅，已付款达到1,000,000里亚尔或10%中的较高者，不得使用按揭融资或抵押。'}
+  ],
+  prepare:[{ar:'راجع صك الملكية أو وثيقة الانتفاع والتقييم العقاري وحالة الرهن؛ وللبيع على الخارطة جهّز العقد وإيصالات السداد وتحقق من اعتماد المطور.',en:'Review title or usufruct records, property valuation and encumbrance status. For off-plan purchases, prepare the agreement and payment evidence and verify developer approval.',zh:'核对产权或用益权文件、房产估值及抵押状态；期房需准备购房合同和付款凭证，并核实开发商认可资质。'}],
+  check:{ar:'الإقامة مرتبطة باستمرار الشروط العقارية؛ قبل البيع أو إنهاء الانتفاع راجع ضوابط الاستبدال والمهل لدى المركز.',en:'Residence is tied to continued property eligibility; before sale or ending usufruct, check replacement rules and deadlines with the Center.',zh:'居留取决于持续满足房产条件；出售或终止用益权前，应向中心核对置换规则及期限。'}
+ },
+ exceptional:{
+  criteria:[
+   {ar:'الباحثون: أجر شهري إجمالي 14,000 ريال على الأقل، بكالوريوس فأعلى، خبرة تتجاوز 3 سنوات، عقد في جهة وتخصص مؤهلين، اجتياز النقاط وتوصية جهة العمل و3 أبحاث ذات صلة.',en:'Researchers: gross monthly pay of at least SAR 14,000, bachelor’s degree or higher, more than 3 years of experience, eligible employment and specialty, points threshold, employer recommendation and 3 relevant research papers.',zh:'研究人员：月总薪酬至少14,000里亚尔，本科或以上学历，超过3年相关经验，符合条件的雇主和专业，达到积分门槛，提供雇主推荐及3篇相关研究成果。'},
+   {ar:'الكفاءات الصحية والعلمية: أجر شهري إجمالي 35,000 ريال على الأقل، بكالوريوس فأعلى، خبرة تتجاوز 3 سنوات، عقد مؤهل ونقاط وتوصية.',en:'Healthcare and science specialists: gross monthly pay of at least SAR 35,000, bachelor’s degree or higher, more than 3 years of experience, eligible employment, points and recommendation.',zh:'医疗和科研专业人士：月总薪酬至少35,000里亚尔，本科或以上学历，超过3年相关经验，符合条件的劳动合同、积分及推荐。'},
+   {ar:'التنفيذيون: منصب قيادي من المستوى الأول أو الثاني لدى جهة مؤهلة، بأجر شهري إجمالي 80,000 ريال على الأقل وتوصية جهة العمل.',en:'Executives: first- or second-level leadership role with an eligible employer, gross monthly pay of at least SAR 80,000 and employer recommendation.',zh:'高管：符合条件机构的一、二级领导岗位，月总薪酬至少80,000里亚尔，并提供雇主推荐。'}
+  ],
+  prepare:[{ar:'رتّب ملف عقد العمل والأجر والمؤهلات والخبرة والتوصية، وأضف الأبحاث ذات الصلة عند اختيار مسار الباحثين.',en:'Organize employment, salary, qualification, experience and recommendation records; add relevant research for the researcher track.',zh:'整理劳动合同、薪酬、学历、经验证明和推荐材料；研究人员路径另准备相关研究成果。'}],
+  check:{ar:'الراتب وحده لا يكفي. تحقق من قائمة الجهات والتخصصات ومعايير النقاط؛ الانتقال للدائمة مشروط باستمرار الأهلية والإقامة 30 شهرًا خلال 5 سنوات.',en:'Salary alone is insufficient. Check eligible employers, specialties and points rules; permanent residency requires continued eligibility and 30 months of residence within 5 years.',zh:'仅薪酬达标并不充分。核对合资格机构、专业及积分要求；转永久居留须持续符合条件且5年内居留30个月。'}
+ },
+ gifted:{
+  criteria:[
+   {ar:'المسار الأول يقوم على جائزة استثنائية محددة أو الترشح لها، والثاني على استيفاء معايير الثقافة أو الرياضة المعتمدة. كلاهما يتطلب الملاءة المالية والتوصية المختصة.',en:'Track one concerns a specified exceptional award or nomination; track two concerns approved cultural or sporting criteria. Both require financial capacity and the relevant recommendation.',zh:'第一路径依据指定杰出奖项或提名；第二路径依据认可的文化或体育标准。两者均需财务能力及主管机构推荐。'}
+  ],
+  prepare:[{ar:'أنشئ ملف إنجازات موثقًا يضم الجوائز أو الترشيحات أو الأعمال والإنجازات ذات الصلة، وأدلة القدرة المالية. ينسق المركز مع الجهة المختصة بشأن التوصية.',en:'Assemble documented achievements, awards or nominations, relevant work and financial evidence. The Center coordinates the recommendation with the relevant authority.',zh:'整理有据可查的成就、奖项或提名、相关作品及财务能力证明。中心与相关主管机构协调推荐事宜。'}],
+  check:{ar:'التجديد والانتقال للإقامة الدائمة يتطلبان استمرار الأهلية والإقامة 30 شهرًا خلال 5 سنوات؛ وتشترط الدائمة توصية الجهة المختصة.',en:'Renewal and permanent residence require continued eligibility and 30 months of residence within 5 years; permanent residence also requires the relevant authority’s recommendation.',zh:'续期及转永久居留须持续符合条件且5年内居留30个月；永久居留还须获得相关主管机构推荐。'}
+ }
+};
