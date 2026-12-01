@@ -1,6 +1,6 @@
 import ArrowUpRight from "@/components/ArrowUpRight";
 import type {ResidencyModel} from "@/lib/residency/model";
-import {products} from "@/lib/premium-residency-content";
+import {products,productReadiness,readinessLabels} from "@/lib/premium-residency-content";
 import styles from "../PremiumResidencyPage.module.css";
 
 export default function ResidencyProducts({lang,l,copy,fee,whatsapp,routeContact}:Pick<ResidencyModel,"lang"|"l"|"copy"|"fee"|"whatsapp"|"routeContact">) {
@@ -13,6 +13,14 @@ export default function ResidencyProducts({lang,l,copy,fee,whatsapp,routeContact
         <span className="eyebrow">{String(i+1).padStart(2,"0")}</span>
         <h3>{p.name[lang]}</h3>{p.fee!==null&&<><span className={styles.duration}>{l.fee[lang]}</span><strong className={styles.fee}>{fee(p)}</strong></>}
         <p className={styles.duration}>{p.period[lang]}</p><p>{p.eligibility[lang]}</p>
+        {productReadiness[p.id]&&<details className={styles.productDetails}>
+          <summary>{readinessLabels[lang].details}<span aria-hidden="true" className={styles.detailsPlus}/></summary>
+          <div className={styles.readinessBody}>
+            <h4>{l.eligibility[lang]}</h4><ul className={styles.list}>{productReadiness[p.id].criteria.map((row,j)=><li key={j}>{row[lang]}</li>)}</ul>
+            <h4>{readinessLabels[lang].prepare}</h4><ul className={styles.list}>{productReadiness[p.id].prepare.map((row,j)=><li key={j}>{row[lang]}</li>)}</ul>
+            <h4>{readinessLabels[lang].check}</h4><p>{productReadiness[p.id].check[lang]}</p>
+          </div>
+        </details>}
         {whatsapp&&<div className={styles.actions}><a className="action-primary" href={routeContact(p.name[lang])!} target="_blank" rel="noopener noreferrer">{copy.consult} <ArrowUpRight/></a></div>}
         <a href={p.source} target="_blank" rel="noopener noreferrer">{l.source[lang]} <ArrowUpRight/></a>
       </article>)}</div>
