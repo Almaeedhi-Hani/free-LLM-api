@@ -1,6 +1,5 @@
-import {faqLabels} from "@/lib/faq-center";
+import FaqExplorer from '@/components/FaqExplorer';
 import {localizedPath} from "@/lib/site-language";
-import {DiscoveryLink} from "@/components/discovery/DiscoveryCard";
 import LegacyFaqAnchor from "@/components/LegacyFaqAnchor";
 import ArrowUpRight from "@/components/ArrowUpRight";
 import { services } from "@/lib/service-catalog";
@@ -13,14 +12,7 @@ export default function SourcesSection({lang, t, content, faqItems, allFaqs}: Pi
         <div>
           <p className="eyebrow">{t.sources}</p>
           <h2>{t.faq}</h2>
-          {faqItems.map(f => (
-                <details key={f.id} id={f.id}>
-                  <summary>{f.q}</summary>
-                  <p>{f.a}</p>
-                </details>
-              ))}
-          <p>{allFaqs.length} {faqLabels[lang].count}</p>
-          <DiscoveryLink href={localizedPath(lang,'/faq')} title={faqLabels[lang].viewAll}/>
+          <FaqExplorer lang={lang} compact entries={[...faqItems,...allFaqs.filter(f=>!faqItems.some(x=>x.id===f.id))]} hubHref={localizedPath(lang,'/faq')}/>
           <LegacyFaqAnchor anchors={allFaqs.map(f=>f.id)} href={localizedPath(lang,'/faq')}/>
         </div>
         <aside className="source-panel">
