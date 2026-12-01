@@ -21,6 +21,7 @@ export default function SiteFooter({lang,contact,whatsappHref}:{lang:Locale;cont
             </div>
             <div>
               <h2>{t.nav}</h2>
+              <a href={localizedPath(lang,"/faq")}>{lang==="ar"?"الأسئلة الشائعة":lang==="zh"?"常见问题":"FAQs"}</a>
               <a href={localizedPath(lang,"/packages")}>{lang==="ar"?"الباقات":lang==="zh"?"服务套餐":"Packages"}</a>
               {serviceList.map((s) => (
                 <a
