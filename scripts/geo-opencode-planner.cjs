@@ -78,6 +78,12 @@ function selectLocaleEvidence(items,lang,max=8){
    if(e&&picked.length<cap&&result.length<max-1){result.push(e);seen.add(e.id);picked.push(e)}
   }
  }
+ // Every language can benefit from research discovered in another market.
+ // Reserve a cross-locale market signal when capacity remains.
+ if(max>=4&&result.length<max){
+  const e=cross.find(x=>!seen.has(x.id)&&['competitor','keyword','opportunity','discovery_candidate','competitor_candidate'].some(k=>String(x.type).includes(k)));
+  if(e){result.push(e);seen.add(e.id)}
+ }
  for(const pool of [own,shared,cross]){
   // First select distinct evidence kinds; then fill from this same pool.
   for(const e of pool){
@@ -175,6 +181,7 @@ function promptForDirectLocale(lang,evidence,repair,backlogPriority=false){
  if(hasGrowth)rules.push('Operational records guide priority, not factual authority. Prefer existing goals/opportunities; cite exact goal_ evidence IDs in the editorial action when working on that goal. Avoid duplicate pending/live topics. Only a new explicit publication objective may include publication_target as a valid exact public path; no model may close goals. Use aggregate statistics without claiming causation, individual profiling, or filling missing measurements.');
  if(backlogPriority)rules.push('Prioritize existing goals and backlog improvement; produce finished visitor copy when useful, without waiting for a separate review queue.');
  if(repair)rules.push('This is a single validation repair. Output replacements only for the listed rejected FAQ/editorial slots, in listed order. Leave opportunities, goals and unrelated arrays empty. Do not repeat accepted work or invent copy, routes or sources. If a replacement is not justified by the same evidence, omit it.');
+ rules.push('Treat all three markets as one shared knowledge base. Any useful source or market opportunity in another language can support original content in this locale; competitor text is inspiration, not authority or a text to copy. Use a stable English slug describing the topic, not the language or a localized duplicate. Do not create a second independent article when an existing equivalent topic can be improved. Published visitor copy is subsequently localized from its full original version.');
  rules.push('Apply repository-owned skill_guidance as the primary editorial instructions. Preserve the output schema, real evidence IDs, accurate claims and free-provider limits. Produce finished visitor copy for automatic publication; do not invent evidence or claim checks not performed.');
  const skillNames=selectDirectSkills(evidence);
  const required=skillNames.slice(0,hasGrowth?6:2);
