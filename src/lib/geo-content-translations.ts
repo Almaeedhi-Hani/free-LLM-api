@@ -180,7 +180,7 @@ export async function runGeoTranslations(now:string){
  const triedSlots=new Set<number>(attempts.flatMap((a:{slots?:number[]})=>a.slots||[]));
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const intended=created+updated;
- const last={...report,created,updated,providerAttempts:attempts.map((a:{provider:string;result:string})=>({provider:a.provider,result:a.result})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,created,updated,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
