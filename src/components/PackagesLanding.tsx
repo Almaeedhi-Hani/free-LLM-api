@@ -1,3 +1,4 @@
+import ContextualFaq from '@/components/ContextualFaq';
 import {getPublicContent as getContent} from "@/lib/public-content";
 import { localizedPath } from "@/lib/site-language";
 import { siteUrl } from "@/lib/site-seo";
@@ -49,6 +50,7 @@ export default async function PackagesLanding({lang}:{lang:PackageLocale}) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
       <PackageRequest lang={lang}/>
       <EditorialBlock items={content.editorialItems} lang={lang} kind="packages" target="/packages"/>
+      <ContextualFaq lang={lang} service="packages" wrap/>
     </>
   );
 }
