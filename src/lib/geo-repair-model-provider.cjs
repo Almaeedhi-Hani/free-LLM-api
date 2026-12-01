@@ -120,14 +120,16 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
  const size=Math.max(1,Math.min(2,Math.floor(batchSize)||1));
  const queue=[];
  for(let i=0;i<entries.length;i+=size)queue.push({rows:entries.slice(i,i+size),retry:false});
- const done=new Set(),visited=new Set();let iteration=0;
+ const done=new Set(),visited=new Set(),unhealthy=new Set();let iteration=0;
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
-  const order=task.retry?['gemini','openrouter','groq']:providerOrder;
+  const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
+  const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
   const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),mode,providerOrder:order,maxRequests:Math.min(task.retry?2:1,budget-out.requests),deadlineMs:Math.min(20000,stop-Date.now())});
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
-  out.attempts.push(...result.attempts.map(a=>({...a,slots:rows.map(e=>e.slot)})));
+  out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot)})));
+  for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider});}}
   const missing=rows.filter(e=>!done.has(e.slot));
   if(!task.retry)for(const row of missing)queue.push({rows:[row],retry:true});
