@@ -19,7 +19,7 @@ const rules: Array<[FaqTopic,RegExp]>=[
  ['formation',/تأسيس|تاسيس|شرك[هة]|سجل تجاري|شركات|incorporat|company formation|company structure|commercial registration|公司|企业设立|商业登记/i]
 ];
 export function normalizeFaq(text:string){
- return text.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ة]/g,'ه').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ return text.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ة]/g,'ه').replace(new RegExp('[^\\p{L}\\p{N}]+','gu'),' ').trim();
 }
 function topic(q:string,a:string):FaqTopic{
  return rules.find(([,r])=>r.test(q))?.[0]||rules.find(([,r])=>r.test(a))?.[0]||'general';
