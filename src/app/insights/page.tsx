@@ -1,3 +1,4 @@
+import ContextualFaq from '@/components/ContextualFaq';
 import type { Metadata } from "next";
 import {notFound} from "next/navigation";
 import {DiscoveryContent} from "@/components/discovery/DiscoveryCard";
@@ -21,5 +22,6 @@ export default async function InsightsHub(){
   <div className="service-related-grid discovery-grid">{items.map(e=><a key={e.id} href={localizedPath(lang,"/insights/"+e.slug)} className="discovery-card">
     <DiscoveryContent icon={e.kind==="comparison"?"comparison":"guide"} eyebrow={e.kind==="comparison"?(lang==="ar"?"مقارنة":lang==="zh"?"对比":"Comparison"):(lang==="ar"?"دليل":lang==="zh"?"指南":"Guide")} title={e.title} description={e.summary} action={texts.action} heading/>
   </a>)}</div>
+  <ContextualFaq lang={lang}/>
  </section>;
 }
