@@ -43,7 +43,7 @@ function mdPath(lang:KnowledgeLocale,path:string){return '/llms/'+lang+(path==='
 function localPath(lang:KnowledgeLocale,path:string){return prefix(lang)+path}
 function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
  return ['### '+e.title,'Language: '+e.lang,'Publication method: '+(e.approval_method==='automated'?'automated':'editorial'),
- 'Public page: '+siteUrl+editorialPath(e),'Published/updated: '+(dateOf(e)||'unknown'),e.summary,e.body,
+ 'Public page: '+siteUrl+editorialPath(e),'Machine-readable page: '+siteUrl+mdPath(e.lang,(editorialPath(e)||'/').replace(/^\/(en|zh)(?=\/|$)/,'')||'/'),'Published/updated: '+(dateOf(e)||'unknown'),e.summary,e.body,
  ...(e.sections||[]).flatMap(s=>['#### '+s.h2,s.body,...(s.subsections||[]).flatMap(h=>['##### '+h.h3,h.body])]),
  'Source status: '+(e.source_verification||'not independently checked'),
  'Source URLs: '+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join('; ')].join('\n');
@@ -139,9 +139,9 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "Phone: " + content.contact.phoneDisplay,
     ...(content.contact.email ? ["Email: " + content.contact.email] : []),
     "WhatsApp: " + content.contact.whatsapp,
-    "## Additional Arabic editorial material (legacy FAQs are not independently verified in this feed)",
-    content.goldenParagraph,
-    ...content.faqs.filter(f=>faqLocale(f)!==null).map(f=>"Q: "+f.q+"\nA: "+f.a),
+    "## Arabic homepage material",content.goldenParagraph,
+    "## Published FAQs grouped by language (not independently verified by this feed)",
+    ...languages.flatMap(l=>['### Language: '+l,...faqText(content,l,siteUrl)]),
     "Latest dated public editorial revision: " + (languages.flatMap(l=>publicItems(content,l).map(dateOf)).filter(validDate).sort().pop()||'unknown'),
   ].join("\n\n");
 
@@ -167,7 +167,8 @@ export function renderKnowledge(c:SiteContent,sel:KnowledgeSelection,siteUrl:str
   else if(p.startsWith('/services/'))body=[...serviceText(l,siteUrl,p.slice(10)),...editorials(c,l,siteUrl,domains,e=>editorialPath(e)===path)];
   else if(p.startsWith('/insights/')){body=editorials(c,l,siteUrl,domains,e=>editorialPath(e)===path);if(!body.length)return null}
   else return null;
-  return [...head,'Language: '+l,'Original HTML: '+siteUrl+path,...body].join('\n\n')+'\n';
+  const alternatives=p.startsWith('/insights/')?LOCALES.filter(other=>publicItems(c,other).some(e=>editorialPath(e)===localPath(other,p))):LOCALES;
+  return [...head,'Language: '+l,'Original HTML: '+siteUrl+path,'Published language versions:',...alternatives.map(other=>other+': '+siteUrl+localPath(other,p)+' | '+siteUrl+mdPath(other,p)),...body].join('\n\n')+'\n';
  }
  const languages=sel.locale?[sel.locale]:LOCALES;
  return [...head,...languages.flatMap(l=>['## Language: '+l,...scoped(c,l,sel.topic,siteUrl,domains)])].join('\n\n')+'\n';
