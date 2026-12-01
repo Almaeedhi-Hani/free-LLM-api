@@ -29,11 +29,37 @@ body:not(:has(.admin-route)) #main #assessment select:focus-visible {
   outline-color:var(--conversion-gold);
 }
 
-/* Selected navigation only: retain neutral menu surfaces and inactive items. */
-body:not(:has(.admin-route)) .desktop-nav a[aria-current],
-body:not(:has(.admin-route)) .desktop-nav a:is(:hover,:focus-visible) {
-  box-shadow:inset 0 -2px 0 var(--conversion-gold);
-  text-decoration:none;
+/* Approved desktop-only navigation: soft selection, metallic-gold outline.
+   The existing mobile breakpoint, mobile menu and language controls are untouched. */
+@media (min-width:761px) {
+  body:not(:has(.admin-route)) .site-header .desktop-nav {
+    gap:4px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  body:not(:has(.admin-route)) .site-header .desktop-nav a {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:8px clamp(5px,.65vw,10px);
+    border-radius:var(--discovery-card-radius,20px);
+    white-space:nowrap;
+    text-decoration:none;
+    box-shadow:none;
+  }
+  body:not(:has(.admin-route)) .site-header .desktop-nav a:not([aria-current]):is(:hover,:focus-visible) {
+    background:#f9fafb;
+    color:#202a36;
+  }
+  body:not(:has(.admin-route)) .site-header .desktop-nav a[aria-current] {
+    background:#f5f0e4;
+    color:#202a36;
+    font-weight:600;
+    box-shadow:inset 0 0 0 1px #b8860b;
+  }
+  body:not(:has(.admin-route)):has(> #main .cinematic-hero) .site-header .desktop-nav a:is(:hover,:focus-visible) {
+    text-decoration:none;
+  }
 }
 body:not(:has(.admin-route)) :is(.mobile-floating-header-languages a[aria-current="page"],.language-switch a[aria-current="true"],.language-switch a[aria-current="page"]) {
   background:var(--conversion-gold);
