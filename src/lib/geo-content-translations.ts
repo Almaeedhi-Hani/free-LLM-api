@@ -8,12 +8,13 @@ import {getCompetitorDomains} from './source-policy-store';
 
 const langs=['ar','en','zh'] as const;
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-type SourceRef={key:string;locale:EditorialLocale;digest:string};
+type SourceRef={key:string;locale:EditorialLocale;digest:string;targetDigest?:string};
 type LinkedEditorial=EditorialItem&{translation_source?:SourceRef};
 type LinkedDraft=ContentDraft&{translation_source?:SourceRef};
 type Source={key:string;locale:EditorialLocale;fields:string[];editorial?:LinkedEditorial;faq?:ContentFAQ;draft?:LinkedDraft};
-type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq'};
-type State={tick:string;attempted:Record<string,string>;last:{missing:number;selected:number;created:number;requests:number;status:string;legacySameRoute:number}};
+type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq';existingEditorial?:LinkedEditorial;existingDraft?:LinkedDraft;existingFaq?:ContentFAQ};
+type Revision={key:string;at:string;before:unknown;after:unknown};
+type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number}};
 type TranslationContent=SiteContent&{geoTranslationProgress?:State};
 const isGuide=(e:EditorialItem)=>e.kind==='guide'||e.kind==='comparison';
 const guideKey=(e:EditorialItem)=>'guide:'+e.slug;
@@ -48,10 +49,10 @@ function pendingEditorial(job:Job,f:string[],now:string):LinkedEditorial|null{
   primary_keyword:undefined,secondary_keywords:undefined,h1_suggestion:undefined,
   status:'pending',createdAt:now,reviewedAt:undefined,updatedAt:undefined,approval_method:undefined,auto_published:undefined,auto_published_at:undefined,
   review_preflight:undefined,claim_evidence:undefined,verified_sources:undefined,cited_sources:undefined,source_verification:undefined,
-  translation_source:{key:job.source.key,locale:job.source.locale,digest:job.digest}};
+  translation_source:{key:job.source.key,locale:job.source.locale,digest:job.digest,targetDigest:hash(f)}};
  try{return !editorialPublicationIssues(item).length&&validateEditorialItem(item)?item:null}catch{return null}
 }
-function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number}{
+function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:number;divergent:number}{
  const all=c.editorialItems as LinkedEditorial[],drafts=c.drafts as LinkedDraft[];
  const publicItems=langs.flatMap(l=>approvedEditorial(all,l)).filter(e=>!editorialPublicationIssues(e).length) as LinkedEditorial[];
  const sources=new Map<string,Source>();
@@ -73,16 +74,38 @@ function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number}{
   sources.set(key,{key,locale:l,fields:[faq.q,faq.a],faq,draft});
  }
  const jobs:Job[]=[];
+ let pending=0,divergent=0;
  for(const source of Array.from(sources.values()))for(const locale of langs){
   if(locale===source.locale)continue;
   const digest=hash([source.locale,source.fields]);
   const id='loc-'+hash([source.key,locale]).slice(0,28);
+  const lane=source.faq?'faq':isGuide(source.editorial!)?'guide':'page';
   if(source.editorial){
-   if(all.some(e=>e.lang===locale&&(e.id===id||e.translation_source?.key===source.key||(isGuide(source.editorial!)&&isGuide(e)&&e.slug===source.editorial!.slug))))continue;
-  }else if(drafts.some(d=>d.lang===locale&&d.translation_source?.key===source.key))continue;
-  jobs.push({source,locale,digest,id,lane:source.faq?'faq':isGuide(source.editorial!)?'guide':'page'});
+   const existing=all.find(e=>e.lang===locale&&(e.id===id||e.translation_source?.key===source.key||(isGuide(source.editorial!)&&isGuide(e)&&e.slug===source.editorial!.slug)));
+   if(existing){
+    if(existing.status==='rejected')continue;
+    if(existing.status==='pending')pending++;
+    const link=existing.translation_source;
+    if(!link||link.key!==source.key||link.locale!==source.locale){if(existing.status==='pending')divergent++;continue;}
+    if(link.digest===digest){if(link.targetDigest&&link.targetDigest!==hash(editorialFields(existing)))divergent++;continue;}
+    if(!link.targetDigest||link.targetDigest!==hash(editorialFields(existing))||(existing.status==='approved'&&existing.auto_published!==true)){divergent++;continue;}
+    jobs.push({source,locale,digest,id,lane,existingEditorial:existing});continue;
+   }
+  }else{
+   const existing=drafts.find(d=>d.lang===locale&&d.translation_source?.key===source.key);
+   if(existing){
+    if(existing.status==='rejected')continue;
+    if(existing.status==='pending')pending++;
+    const link=existing.translation_source!;
+    if(link.digest===digest){if(link.targetDigest&&link.targetDigest!==hash([existing.q,existing.a]))divergent++;continue;}
+    const live=existing.status==='approved'?c.faqs.find(f=>f.q===existing.q&&f.a===existing.a):undefined;
+    if(link.locale!==source.locale||!link.targetDigest||link.targetDigest!==hash([existing.q,existing.a])||(existing.status==='approved'&&!live)){divergent++;continue;}
+    jobs.push({source,locale,digest,id,lane,existingDraft:existing,existingFaq:live});continue;
+   }
+  }
+  jobs.push({source,locale,digest,id,lane});
  }
- return {jobs,legacySameRoute};
+ return {jobs,legacySameRoute,pending,divergent};
 }
 
 export async function runGeoTranslations(now:string){
@@ -90,8 +113,8 @@ export async function runGeoTranslations(now:string){
  const tick=String(Math.floor(Date.parse(now)/10800000));
  const prior=c.geoTranslationProgress;
  if(prior?.tick===tick)return {...prior.last,status:'already_checked'};
- const {jobs,legacySameRoute}=plan(c);
- const report={missing:jobs.length,selected:0,created:0,requests:0,status:'nothing_due',legacySameRoute};
+ const {jobs,legacySameRoute,pending,divergent}=plan(c);
+ const report={missing:jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,selected:0,created:0,updated:0,pending,divergent,requests:0,status:'nothing_due',legacySameRoute};
  if(!jobs.length)return report;
  const attempted=prior?.attempted||{};
  // Oldest attempted work first; prioritize guides on two slots out of four,
@@ -116,6 +139,9 @@ export async function runGeoTranslations(now:string){
  }
  report.requests=Number(trial.requests)||0;
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
+ const nextEditorial=[...c.editorialItems] as LinkedEditorial[],nextDrafts=[...c.drafts] as LinkedDraft[],nextFaqs=[...c.faqs];
+ const revisions:Revision[]=[];
+ let created=0,updated=0;
  for(const p of trial.proposals||[]){
   const job=selected[p.slot];
   if(!job)continue;
@@ -123,24 +149,42 @@ export async function runGeoTranslations(now:string){
   if(!f||auditBody(f.join('\n'),domains).length)continue;
   if(job.source.editorial){
    const item=pendingEditorial(job,f,now);
-   if(item)editorialItems.push(item);
+   if(!item)continue;
+   const previous=job.existingEditorial;
+   if(previous){
+    const next:LinkedEditorial={...item,id:previous.id,createdAt:previous.createdAt,status:previous.status,reviewedAt:previous.reviewedAt,updatedAt:now,auto_published:previous.auto_published,auto_published_at:previous.auto_published_at,approval_method:previous.approval_method,verified_sources:previous.status==='approved'?[]:undefined,cited_sources:previous.status==='approved'?[]:undefined,source_verification:previous.status==='approved'?'not_independently_checked':undefined};
+    try{validateEditorialItem(next)}catch{continue}
+    const index=nextEditorial.findIndex(e=>e.id===previous.id);if(index<0)continue;
+    nextEditorial[index]=next;editorialItems.push(next);updated++;
+    revisions.push({key:job.id,at:now,before:previous,after:next});
+   }else{nextEditorial.push(item);editorialItems.push(item);created++;}
   }else{
-   const [q,a]=f;
+   const q=job.existingDraft?.q||f[0],a=f[1];
    const d:LinkedDraft={q,a,lang:job.locale,status:'pending',createdAt:now,risk_level:job.source.draft?.risk_level||'high',evidence_ids:job.source.draft?.evidence_ids||[],evidence_refs:job.source.draft?.evidence_refs||[],
-    translation_source:{key:job.source.key,locale:job.source.locale,digest:job.digest}};
-   if(q.length<=450&&faqLocale(d)===job.locale&&detectGeoDraftLocale(q)===job.locale&&assessGeoDraftCopy(q,a).publishable&&!c.faqs.some(x=>x.q===q)&&!c.drafts.some(x=>x.q===q)&&!drafts.some(x=>x.q===q))drafts.push(d);
+    translation_source:{key:job.source.key,locale:job.source.locale,digest:job.digest,targetDigest:hash([q,a])}};
+   if(q.length>450||faqLocale(d)!==job.locale||detectGeoDraftLocale(q)!==job.locale||!assessGeoDraftCopy(q,a).publishable)continue;
+   if(job.existingDraft){
+    const previous=job.existingDraft,index=nextDrafts.findIndex(x=>x.q===previous.q&&x.a===previous.a&&x.translation_source?.key===job.source.key);if(index<0)continue;
+    const next={...previous,...d,createdAt:previous.createdAt,status:previous.status,review_preflight:undefined,claim_evidence:undefined,source_verification:'not_independently_checked' as const};
+    if(job.existingFaq){
+     const fi=nextFaqs.findIndex(x=>x.q===job.existingFaq!.q&&x.a===job.existingFaq!.a);if(fi<0)continue;
+     const publicFaq={...job.existingFaq,a,lang:job.locale,source_verification:'not_independently_checked' as const};nextFaqs[fi]=publicFaq;
+     revisions.push({key:job.id,at:now,before:{draft:previous,faq:job.existingFaq},after:{draft:next,faq:publicFaq}});
+    }else revisions.push({key:job.id,at:now,before:previous,after:next});
+    nextDrafts[index]=next;drafts.push(next);updated++;
+   }else if(!nextFaqs.some(x=>x.q===q)&&!nextDrafts.some(x=>x.q===q)){nextDrafts.push(d);drafts.push(d);created++;}
   }
  }
  // Version-bound save. Never overwrite a newer publication or source revision.
  const latest=await getContent() as TranslationContent;
  if(latest.updatedAt!==c.updatedAt)return {...report,status:'save_conflict'};
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
- const intended=editorialItems.length+drafts.length;
- const last={...report,created:intended,status:intended?'drafts_prepared':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const intended=created+updated;
+ const last={...report,created,updated,status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
-  await setContent({editorialItems:[...latest.editorialItems,...editorialItems],drafts:[...latest.drafts,...drafts],geoTranslationProgress:{tick,attempted:nextAttempts,last}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
+  await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
-  if(saved.geoTranslationProgress?.tick!==tick||!editorialItems.every(e=>saved.editorialItems.some(x=>x.id===e.id&&x.lang===e.lang&&x.body===e.body))||!drafts.every(d=>saved.drafts.some(x=>x.q===d.q&&x.a===d.a&&x.lang===d.lang)))return {...report,status:'save_unconfirmed'};
+  if(saved.geoTranslationProgress?.tick!==tick||!editorialItems.every(e=>saved.editorialItems.some(x=>x.id===e.id&&x.lang===e.lang&&x.body===e.body))||!drafts.every(d=>saved.drafts.some(x=>x.q===d.q&&x.a===d.a&&x.lang===d.lang))||!revisions.every(v=>saved.geoTranslationProgress?.revisions?.some(x=>x.key===v.key&&x.at===v.at))||!drafts.filter(d=>d.status==='approved').every(d=>saved.faqs.some(f=>f.q===d.q&&f.a===d.a&&f.lang===d.lang)))return {...report,status:'save_unconfirmed'};
   return last;
  }catch{return {...report,status:'save_conflict_or_unavailable'}}
 }
