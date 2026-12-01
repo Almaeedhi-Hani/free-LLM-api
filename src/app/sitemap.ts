@@ -25,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   const guideEntries = (["ar","en","zh"] as const).flatMap(lang=>{
     const entries=approvedEditorial(content.editorialItems,lang).filter(x=>(x.kind==="guide"||x.kind==="comparison")&&x.slug);
-    return entries.map(e=>({url:siteUrl+localizedPath(lang,"/insights/"+e.slug),lastModified:e.reviewedAt||content.updatedAt,changeFrequency:"monthly" as const,priority:0.7}));
+    return entries.map(e=>({url:siteUrl+localizedPath(lang,"/insights/"+e.slug),lastModified:e.updatedAt||e.reviewedAt||content.updatedAt,changeFrequency:"monthly" as const,priority:0.7,alternates:{languages:Object.fromEntries((["ar","en","zh"] as const).filter(l=>approvedEditorial(content.editorialItems,l).some(x=>(x.kind==='guide'||x.kind==='comparison')&&x.slug===e.slug)).map(l=>[l==='zh'?'zh-Hans':l,siteUrl+localizedPath(l,"/insights/"+e.slug)]))}}));
   });
   const hubEntries = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison")).map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:content.updatedAt,changeFrequency:"weekly" as const,priority:0.75}));
   return [...baseEntries,...hubEntries,...guideEntries];
