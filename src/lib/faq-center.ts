@@ -55,3 +55,10 @@ export function filterFaqs(entries:readonly FaqEntry[],query:string,category:Faq
   return {e,i,score};
  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.i-b.i).map(x=>x.e);
 }
+
+/** A page supplies its service/topic rather than inventing new FAQ content. */
+const serviceTopics:Record<string,FaqTopic>={'company-formation':'formation','misa-license':'registration','corporate-banking':'banking','contract-drafting':'contracts','premium-residency':'residency','investment-funds':'funds','packages':'fees'};
+export function faqTopicForContext(service?:string,hint?:string):FaqTopic|'all'{
+ const inferred=hint?topic(hint.replace(/-/g,' '),''):'general';
+ return inferred!=='general'?inferred:service&&serviceTopics[service]?serviceTopics[service]:'all';
+}
