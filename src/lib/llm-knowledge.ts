@@ -1,5 +1,7 @@
 import type {SiteContent} from './content-store';
 import {faqLocale,faqsForLocale} from './geo-draft-quality';
+import {buildFaqEntries,featuredFaqs} from './faq-center';
+import {copy} from './service-catalog';
 import type {EditorialItem} from './editorial-types';
 import {approvedEditorial} from './editorial-workflow';
 import {services} from './service-catalog';
@@ -32,6 +34,7 @@ export function parseKnowledgePath(parts:readonly string[]):KnowledgeSelection|n
  if(parts.length>=2&&parts.length<=3&&LOCALES.includes(parts[0] as KnowledgeLocale)){
   const locale=parts[0] as KnowledgeLocale,rest=parts.slice(1).join('/');
   if(rest==='home.md')return {kind:'page',locale,page:'/'};
+  if(rest==='faq.md')return {kind:'page',locale,page:'/faq'};
   if(rest==='packages.md')return {kind:'page',locale,page:'/packages'};
   if(/^services\/[a-z0-9-]{1,90}\.md$/.test(rest)&&services.some(s=>rest==='services/'+s.slug+'.md'))return {kind:'page',locale,page:'/'+rest.slice(0,-3)};
   if(/^insights\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(rest)&&rest.length<=102)return {kind:'page',locale,page:'/'+rest.slice(0,-3)};
@@ -57,8 +60,9 @@ function packageText(l:KnowledgeLocale,siteUrl:string){
  return ['Professional service fee policy: '+packageDisclosure[l],'Last package price review: '+packageUpdatedAt,
  ...packageOffers.map(o=>['### '+o.title[l],'Service fee: '+o.price+' SAR (professional services only)',o.audience[l],o.pitch[l],o.features.map(f=>f[l]).join('; '),o.requirements[l],o.exclusions[l],'Public offer: '+siteUrl+localPath(l,'/packages')+'#'+o.slug].join('\n'))];
 }
-function faqText(c:SiteContent,l:KnowledgeLocale,siteUrl:string){
- return faqsForLocale(c.faqs,l).map(f=>['Q: '+f.q,'A: '+f.a,'Source status: '+(f.source_verification||'not independently checked'),'Public FAQ location: '+siteUrl+(l==='ar'?'/':'/'+l)].join('\n'));
+function faqText(c:SiteContent,l:KnowledgeLocale,siteUrl:string,featuredOnly=false){
+ const entries=buildFaqEntries(c.faqs,l,{q:copy[l].q,a:copy[l].a});
+ return (featuredOnly?featuredFaqs(entries,6):entries).map(f=>['Q: '+f.q,'A: '+f.a,'Source status: '+(c.faqs.find(x=>x.q===f.q&&x.a===f.a)?.source_verification||'not independently checked'),'Public FAQ location: '+siteUrl+localPath(l,'/faq')+'#'+f.id].join('\n'));
 }
 function editorials(c:SiteContent,l:KnowledgeLocale,siteUrl:string,domains:string[]|null,predicate:(e:EditorialItem)=>boolean){
  return publicItems(c,l).filter(predicate).map(e=>article(e,siteUrl,domains));
@@ -152,7 +156,7 @@ export function renderKnowledge(c:SiteContent,sel:KnowledgeSelection,siteUrl:str
  const head=['# Invest in Saudi — '+(sel.kind==='index'?'AI knowledge index':sel.topic||sel.page||sel.locale||'Knowledge'),...policy,'Index: '+siteUrl+'/llms.txt'];
  if(sel.kind==='index'){
   const routes=LOCALES.flatMap(l=>[
-   {p:'/',l},{p:'/packages',l},...services.map(s=>({p:'/services/'+s.slug,l})),
+   {p:'/',l},{p:'/faq',l},{p:'/packages',l},...services.map(s=>({p:'/services/'+s.slug,l})),
    ...publicItems(c,l).filter(e=>e.kind==='guide'||e.kind==='comparison').map(e=>({p:'/insights/'+e.slug,l}))
   ]);
   return [...head,'## Direct text feeds (choose only the relevant scope)',...feedPaths.filter(p=>p!=='/llms.txt').map(p=>'- ['+p+']('+siteUrl+p+')'),
@@ -162,7 +166,8 @@ export function renderKnowledge(c:SiteContent,sel:KnowledgeSelection,siteUrl:str
  if(sel.kind==='page'&&sel.locale&&sel.page){
   const l=sel.locale,p=sel.page,path=localPath(l,p);
   let body:string[]=[];
-  if(p==='/')body=[...(l==='ar'?[c.goldenParagraph]:[]),...editorials(c,l,siteUrl,domains,e=>e.kind==='home'||e.kind==='trust'),...faqText(c,l,siteUrl)];
+  if(p==='/')body=[...(l==='ar'?[c.goldenParagraph]:[]),...editorials(c,l,siteUrl,domains,e=>e.kind==='home'||e.kind==='trust'),...faqText(c,l,siteUrl,true)];
+  else if(p==='/faq')body=faqText(c,l,siteUrl);
   else if(p==='/packages')body=[...packageText(l,siteUrl),...editorials(c,l,siteUrl,domains,e=>e.kind==='packages')];
   else if(p.startsWith('/services/'))body=[...serviceText(l,siteUrl,p.slice(10)),...editorials(c,l,siteUrl,domains,e=>editorialPath(e)===path)];
   else if(p.startsWith('/insights/')){body=editorials(c,l,siteUrl,domains,e=>editorialPath(e)===path);if(!body.length)return null}
