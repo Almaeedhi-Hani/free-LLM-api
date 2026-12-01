@@ -15,7 +15,7 @@ export async function generateMetadata({params}:{params:{slug:string}}):Promise<
  if(!page)return {robots:{index:false,follow:false}};
  const url=siteUrl+localizedPath(lang,"/insights/"+page.slug);
  const languageAlternates=Object.fromEntries((["ar","en","zh"] as const).filter(l=>Boolean(publicGuide(content.editorialItems,l,params.slug))).map(l=>[l==="zh"?"zh-Hans":l,siteUrl+localizedPath(l,"/insights/"+page.slug)]));
- return {title:page.title+" | Saudi Investor Services",description:page.summary,alternates:{canonical:url,languages:languageAlternates},openGraph:{title:page.title,description:page.summary,url},robots:{index:true,follow:true}};
+ return {title:page.title+" | Saudi Investor Services",description:page.summary,alternates:{canonical:url,languages:languageAlternates,types:{'text/markdown':siteUrl+'/llms/'+lang+'/insights/'+page.slug+'.md'}},openGraph:{title:page.title,description:page.summary,url},robots:{index:true,follow:true}};
 }
 export default async function InsightDetail({params}:{params:{slug:string}}){
  const lang=getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,params.slug);
@@ -29,7 +29,7 @@ export default async function InsightDetail({params}:{params:{slug:string}}){
  const visibleVerified=loadedDomains===null?[]:(page.verified_sources||[]).filter(source=>isDisplayable(source,competitorDomains));
  const hasLiveHub=approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison");
  const safeLiveTopicRoute=(route:string|null)=>Boolean(route&&(route!=="/insights"||hasLiveHub));
- const article={"@type":"Article",headline:page.title,description:page.summary,inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
+ const article={"@type":"Article",headline:page.title,description:page.summary,inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,dateModified:page.updatedAt||page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
  const breadcrumbs={"@type":"BreadcrumbList",itemListElement:[
   {"@type":"ListItem",position:1,name:lang==="ar"?"الرئيسية":lang==="zh"?"首页":"Home",item:siteUrl+localizedPath(lang)},
   {"@type":"ListItem",position:2,name:lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides",item:siteUrl+localizedPath(lang,"/insights")},
