@@ -1,3 +1,4 @@
+import ContextualFaq from '@/components/ContextualFaq';
 import ServiceHeader from "./services/ServiceHeader";
 import ServicePreparation from "./services/ServicePreparation";
 import ServiceReferences from "./services/ServiceReferences";
@@ -21,6 +22,7 @@ export async function ServicePage({ slug }: { slug: string }) {
       <ServiceReferences lang={lang} t={t} s={s} guide={guide} contact={contact} />
       </div>
       <ServiceRelated lang={lang} content={content} slug={slug} relatedGuides={relatedGuides} />
+      <ContextualFaq lang={lang} service={slug}/>
       <ServiceNextStep lang={lang} t={t} contact={contact} slug={slug} />
     </article>
   );
