@@ -1,3 +1,4 @@
+import ContextualFaq from '@/components/ContextualFaq';
 import ResidencyAssessment from "./ResidencyAssessment";
 import {localizedPath} from "@/lib/site-language";
 import {loadResidencyModel} from "@/lib/residency/model";
@@ -20,5 +21,6 @@ export async function PremiumResidencyPage(){
     <ResidencyComparison lang={lang} l={l} fee={fee}/>
     <ResidencyGuidance lang={lang} l={l} whatsapp={whatsapp}/>
     <ResidencyReferences lang={lang} l={l}/>
+    <ContextualFaq lang={lang} service="premium-residency"/>
   </article>;
 }
