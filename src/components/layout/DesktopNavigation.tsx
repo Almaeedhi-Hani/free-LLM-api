@@ -12,7 +12,7 @@ export default function DesktopNavigation({items,label}:{items:Item[];label:stri
     return ()=>window.removeEventListener("hashchange",sync);
   },[pathname]);
   const path=pathname.replace(/^\/(?:ar|en|zh)(?=\/|$)/,"").replace(/\/$/,"")||"/";
-  const active=path.startsWith("/packages")?"packages":
+  const active=path==="/faq"?"faq":path.startsWith("/packages")?"packages":
     path==="/services/premium-residency"?"residency":
     path.startsWith("/services")?"services":
     path.startsWith("/insights")||path.startsWith("/guides")?"guides":
