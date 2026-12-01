@@ -4,6 +4,7 @@ import { localizedPath } from "@/lib/site-language";
 import { siteUrl } from "@/lib/site-seo";
 import { getContent } from "@/lib/content-store";
 import {approvedEditorial} from "@/lib/editorial-workflow";
+import {residencyContentReviewedAt} from "@/lib/premium-residency-content";
 export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const content = await getContent();
@@ -11,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseEntries = paths.flatMap((path) =>
     (["ar", "en", "zh"] as const).map((lang) => ({
       url: siteUrl + localizedPath(lang, path),
-      lastModified: path === "/" || path === "/faq" ? content.updatedAt : path === "/packages" ? "2026-11-15" : "2026-11-13",
+      lastModified: path === "/" || path === "/faq" ? content.updatedAt : path === "/packages" ? "2026-11-15" : path === "/services/premium-residency" ? residencyContentReviewedAt : "2026-11-13",
       changeFrequency: "weekly" as const,
       priority: path === "/" ? 1 : 0.8,
       alternates: {
