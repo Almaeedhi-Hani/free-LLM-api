@@ -28,6 +28,8 @@ export default async function RootLayout({
   const { contact } = content;
   const whatsappHref=whatsAppUrlForLanguage(contact,lang);
   const hasGuides=approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison");
+  const guideLocales:Record<string,string[]>={};
+  for(const l of ['ar','en','zh'] as const)for(const e of approvedEditorial(content.editorialItems,l))if((e.kind==='guide'||e.kind==='comparison')&&e.slug)(guideLocales[e.slug]??=[]).push(l);
   const verification = content.searchIntegrations?.googleVerification || "9DD9bimLxrjoQrAMYZB4Icwz_0lnfnb2idwXBqqBK4w";
   return (
     <html
@@ -54,7 +56,7 @@ export default async function RootLayout({
               ? "跳至内容"
               : "Skip to content"}
         </a>
-        <SiteHeader lang={lang} hasGuides={hasGuides} />
+        <SiteHeader lang={lang} hasGuides={hasGuides} guideLocales={guideLocales} />
         <main id="main">{children}</main>
         <SiteFooter lang={lang} contact={contact} whatsappHref={whatsappHref} />
         <WhatsAppFloat locale={lang} contact={contact}/>
