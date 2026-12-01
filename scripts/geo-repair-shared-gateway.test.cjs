@@ -77,6 +77,25 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  },proposalReview:assert.fail});
  assert.equal(localize.requests,1);assert.equal(localize.proposals.length,1);assert.deepEqual(localize.proposals[0].fields,translated.goals[0].fields);
  console.log('PASS: shared free translation gateway preserves full field structure and rejects incomplete translations');
+ // Independent slots survive a malformed or oversized response, and only
+ // missing slots are retried. Mock providers never touch live quotas.
+ const auditRows=Array.from({length:4},(_,slot)=>({slot,kind:'faq',locale:'en',lane:'regulatory',copy_quality:true,text:'Full question and answer for slot '+slot,excerpts:[{url:'https://misa.gov.sa/',text:'Official source fixture for this review.'}],route_improvements:[]}));
+ const auditPrompt=JSON.parse(g.buildAuditPrompt(auditRows.slice(0,2),()=> 'Fixture skill guidance'));
+ assert.equal(auditPrompt.entries[1].text,auditRows[1].text);
+ assert(g.buildAuditPrompt(auditRows.slice(0,2),()=> 'Fixture skill guidance').length<=g.MAX_PROMPT);
+ assert.deepEqual(g.usableAudit([{data:{goals:[{slot:0,verdict:'rewrite',reason:'invalid'}]}}],auditRows),[]);
+ const batchCalls=[];
+ const batch=await g.runBatches({entries:auditRows,mode:'audit',batchSize:2,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
+  const entries=JSON.parse(prompt).entries;batchCalls.push({model,entries});assert(opts.strictQuota);opts.onRequest();
+  if(batchCalls.length===1)return {error:'http_413'};
+  return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,verdict:'uncertain',reason:'Insufficient evidence in fixture'}))}};
+ },proposalReview:assert.fail});
+ assert.equal(batch.requests,4);assert.deepEqual(batch.proposals.map(p=>p.slot).sort(),[0,1,2,3]);
+ assert.equal(batchCalls[0].entries.length,2);assert(batchCalls[1].model.startsWith('gemini:'));
+ assert(batchCalls.slice(2).every(c=>c.entries.length===1));
+ assert(batch.attempts.some(a=>a.result==='http_413'&&a.slots.join(',')==='0,1'));
+ console.log('PASS: bounded batches, smaller retries, provider failover, complete audit slot mapping');
+
  const search=require('../src/lib/provider-search.cjs');
  const officialUrl=url=>typeof url==='string'&&url.startsWith('https://misa.gov.sa/')?url:null;
  const fixtureSearchEnv={GEO_API_KEY:'fixture',EXA_API_KEY:'fixture',TAVILY_API_KEY:'fixture',PARALLEL_API_KEY:'fixture',FIRECRAWL_API_KEY:'fixture'};
