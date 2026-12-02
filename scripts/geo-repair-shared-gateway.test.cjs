@@ -84,6 +84,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   const raw=JSON.stringify(body);let sent=false;
   return {status:200,ok:true,headers:{get:()=>null},body:{getReader:()=>({read:async()=>sent?{done:true}:(sent=true,{done:false,value:new TextEncoder().encode(raw)}),releaseLock(){},cancel:async()=>{}})}};
  };
+ const accountProbe=await router.inspectFreeAccount({env:keyEnv,fetchFn:fakeFetch});
+ assert.deepEqual(accountProbe,{status:'verified',free_tier:true,daily_quota_evidence:true,inference_requests:0});
+ assert.deepEqual(requests,['https://openrouter.ai/api/v1/key']);
+ requests.length=0;
  const proposal=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
@@ -270,4 +274,12 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  // Read-only balance check reuses production logic, without search requests.
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[FIRECRAWL_CREDIT_CHECK] '+JSON.stringify(await search.firecrawlCredits()));
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[TAVILY_CREDIT_CHECK] '+JSON.stringify(await search.tavilyCredits()));
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT){
+  console.log('[OPENROUTER_FREE_ACCOUNT_CHECK] '+JSON.stringify(await router.inspectFreeAccount()));
+  const monitor=require('../src/lib/provider-usage-observer.cjs');
+  for(const provider of ['groq','gemini']){
+   const result=await monitor.preflight(provider,{strict:true});
+   console.log('[GEO_FREE_QUOTA_CHECK] '+JSON.stringify({provider,blocked:result.blocked,reason:/^[a-z0-9_]{1,80}$/.test(result.reason)?result.reason:'unverified',inference_requests:0}));
+  }
+ }
 })().catch(e=>{console.error(e);process.exitCode=1});
