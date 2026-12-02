@@ -192,7 +192,10 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
   }
   seedConfigDependencies(workspace);configDepsSeeded=true;
   fs.mkdirSync(packageCache,{recursive:true,mode:0o700});
-  const safeEnv={...workspace.runtimeEnv,XDG_CACHE_HOME:packageCache,OPENCODE_DISABLE_AUTOUPDATE:'true',OPENCODE_DISABLE_MODELS_FETCH:'true',OPENCODE_DISABLE_LSP_DOWNLOAD:'true',OPENCODE_DISABLE_DEFAULT_PLUGINS:'true'};
+  // The isolated read-only skill agent never needs native file indexing or
+  // watching. Disable these services on the constrained production runtime
+  // (flags verified against OpenCode v1.19.5). Keep project skills enabled.
+  const safeEnv={...workspace.runtimeEnv,XDG_CACHE_HOME:packageCache,OPENCODE_DISABLE_AUTOUPDATE:'true',OPENCODE_DISABLE_MODELS_FETCH:'true',OPENCODE_DISABLE_LSP_DOWNLOAD:'true',OPENCODE_DISABLE_DEFAULT_PLUGINS:'true',OPENCODE_PURE:'true',OPENCODE_DISABLE_FFF:'true',OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER:'true'};
   for(const k of ['PATH','LANG','LC_ALL','LC_CTYPE','CI','TMPDIR','SSL_CERT_FILE','NODE_EXTRA_CA_CERTS'])if(env[k])safeEnv[k]=env[k];
   const output=await new Promise(resolve=>{
    let text='',done=false;
