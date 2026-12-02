@@ -32,11 +32,12 @@ const vm=require('node:vm');
   logStage:()=>{},
   require:p=>{
    if(p==='./geo-direct-model-providers.cjs')return direct;
+   if(p==='./geo-generated-output-guard.cjs')return require(p);
    assert.equal(p,'./geo-opencode-planner.cjs');
    return {LANGS:['ar','en','zh'],
     selectLocaleEvidence:(data,lang,max)=>data.filter(e=>e.language===lang).slice(0,max),
     promptForLocale:(lang,items)=>JSON.stringify({lang,length:items.length}),
-    promptForDirectLocale:(lang,items)=>JSON.stringify({lang,length:items.length})};
+    promptForDirectLocale:(lang,items)=>JSON.stringify({lang,length:items.length,research_evidence:items.map(e=>({id:e.id,kind:e.type}))})};
   }
  };
  vm.runInNewContext(runner.slice(start,end)+'\nthis.analyze=stageGeoAnalysis;',scope);
