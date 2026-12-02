@@ -103,7 +103,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
  const token=crypto.randomBytes(24).toString('hex');
  const workspace=createIsolatedGeoWorkspace(prompt,root);
- let child;
+ let child,exitCode=null,diagnosticText='',gatewayHits=0;
  const server=http.createServer(async(req,res)=>{
   const fail=(code,message)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message,type:'geo_gateway'}}))};
   if(req.method!=='POST'||req.url!=='/v1/chat/completions'||req.headers.authorization!=='Bearer '+token)return fail(403,'gateway_denied');
@@ -111,7 +111,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
   active=true;
   try{
    let raw='';for await(const part of req){raw+=part.toString();if(raw.length>140000){lastError='http_413';return fail(413,lastError)}}
-   const body=JSON.parse(raw);
+   const body=JSON.parse(raw);gatewayHits++;
    if(body.model!=='worker')return fail(403,'model_not_allowlisted');
    const result=await turn({provider,body,env,signal:deadline,onRequest:()=>{requests++;onRequest(provider)}});
    if(!result?.data){lastError=result?.error||'provider_unavailable';return fail(400,lastError)}
@@ -136,7 +136,9 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
    let text='',done=false;
    const finish=()=>{if(done)return;done=true;deadline.removeEventListener('abort',kill);resolve(text)};
    const kill=()=>{try{if(child?.pid&&process.platform!=='win32')process.kill(-child.pid,'SIGKILL');else child?.kill('SIGKILL')}catch{}finish()};
-   child=spawn(installed,['run','--format','json','--agent','geo','--model','geo/worker','--file','prompt.txt','Follow the attached task. Use a relevant GEO skill if needed, then return JSON only.'],{cwd:workspace.workDir,env:safeEnv,detached:process.platform!=='win32',stdio:['ignore','pipe','ignore']});
+   child=spawn(installed,['run','--format','json','--agent','geo','--model','geo/worker','Follow the attached task. Use a relevant GEO skill if needed, then return JSON only.','--file','prompt.txt'],{cwd:workspace.workDir,env:safeEnv,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});
+   child.stderr.on('data',b=>{if(smoke)diagnosticText=(diagnosticText+b.toString()).slice(-12000)});
+   child.on('close',code=>{exitCode=Number.isInteger(code)?code:null});
    child.stdout.on('data',b=>{text+=b.toString();if(text.length>1000000)kill()});
    child.on('error',finish);child.on('close',finish);deadline.addEventListener('abort',kill,{once:true});if(deadline.aborted)kill();
   });
@@ -144,7 +146,10 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
   let toolUsed=false;
   for(const line of output.split('\n'))try{const e=JSON.parse(line);if(e.type==='text'&&typeof e.part?.text==='string')texts.push(e.part.text);if(e.type==='tool_use'&&e.part?.tool==='skill'&&e.part?.state?.status==='completed')toolUsed=true;}catch{}
   const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
-  if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls,toolUsed};
+  // Classify diagnostics without emitting raw CLI output, prompts, tokens or URLs.
+  const diagnostic=(s)=>/file not found|no such file|ENOENT/i.test(s)?'cli_file_not_found':/invalid config|configuration is invalid|unrecognized key/i.test(s)?'cli_config_invalid':/provider.*not found|model.*not found/i.test(s)?'cli_model_not_found':/permission.*denied/i.test(s)?'cli_permission_denied':/error.*(install|package)|failed to install/i.test(s)?'cli_dependency_unavailable':null;
+  const diagnostics=smoke?{exitCode,gatewayHits,successful,skillCalls,toolUsed,textEvents:texts.length,cliError:diagnostic(diagnosticText+'\n'+output)}:undefined;
+  if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls,toolUsed,diagnostics};
   return {error:deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'opencode_startup_timeout':lastError):lastError,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed};
  }catch{return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
  finally{server.closeAllConnections?.();server.close();workspace.cleanup()}
