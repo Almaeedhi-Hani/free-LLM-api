@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const layout=fs.readFileSync("src/app/layout.tsx","utf8");
 const header=fs.readFileSync("src/components/layout/SiteHeader.tsx","utf8");
-assert(layout.includes("<SiteHeader lang={lang} hasGuides={hasGuides} />"),"Shared header mounted");
+assert(layout.includes("<SiteHeader lang={lang} hasGuides={hasGuides} guideLocales={guideLocales} />"),"Shared header mounted");
 const menu=fs.readFileSync("src/components/MobileFloatingNav.tsx","utf8");
 const css=require('./support/global-styles.cjs').readGlobalStyles();
 
@@ -12,7 +12,7 @@ assert(header.includes('<MobileFloatingNav locale={lang} brand={t.brand} hasGuid
 const desktop=fs.readFileSync("src/components/layout/DesktopNavigation.tsx","utf8");
 assert(header.includes('<DesktopNavigation ')&&desktop.includes('<nav className="desktop-nav"'),"Desktop navigation retained");
 assert(desktop.includes('aria-current={active===item.key?')&&desktop.includes('hashchange'),"Desktop selection follows route and anchor");
-assert(header.includes('<LanguageSwitcher locale={lang} />'),"Desktop language switcher is preserved");
+assert(header.includes('<LanguageSwitcher locale={lang} guideLocales={guideLocales} />'),"Desktop language switcher is preserved");
 assert(layout.includes('body')&&css.includes('body:has(.admin-route) .site-header'),
   "Admin routes retain the existing header exclusion");
 
