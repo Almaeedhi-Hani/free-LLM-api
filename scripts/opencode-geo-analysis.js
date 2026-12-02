@@ -415,9 +415,9 @@ async function stageEvidence() {
 async function generateResearch(direct,prompt,model,timeoutMs){
  const agent=require('./geo-opencode-agent.cjs');
  if(agent.ready()){
-  const trial=await agent.runAgent(prompt,model,{timeoutMs:Math.min(90000,timeoutMs),maxRequests:2}).catch(()=>({error:'opencode_runtime_error',requests:0}));
+  const trial=await agent.runAgent(prompt,model,{timeoutMs:Math.min(90000,timeoutMs),startupMs:30000,maxRequests:2}).catch(()=>({error:'opencode_runtime_error',requests:0}));
   logStage('GEO_ENGINE',JSON.stringify({engine:'opencode_agent',provider:model.split(':')[0],requests:trial.requests||0,skill_calls:trial.skillCalls||0,status:trial.data?'result':trial.error||'unavailable'}));
-  if(trial.data||trial.requests>0||!['opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error'].includes(trial.error))return trial;
+  if(trial.data||trial.requests>0||!agent.isLocalFailure(trial.error))return trial;
  }
  const result=await direct.generate(prompt,model,{timeoutMs});
  logStage('GEO_ENGINE',JSON.stringify({engine:'direct_api_fallback',provider:model.split(':')[0],status:result.data?'result':result.error||'unavailable'}));

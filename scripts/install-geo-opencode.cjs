@@ -17,7 +17,7 @@ async function main(){
   if(version.status!==0||!String(version.stdout).includes(agent.version))throw Error('version_unconfirmed');
   let called=0,sawSkillResult=false;
   const result=await agent.runAgent('Invoke the evidence-verification skill, then return the supplied JSON schema with one goal. This is a synthetic test.','groq:openai/gpt-oss-20b',{
-   smoke:true,timeoutMs:45000,maxRequests:2,turn:async({body,onRequest})=>{
+   smoke:true,timeoutMs:45000,startupMs:40000,maxRequests:2,turn:async({body,onRequest})=>{
     onRequest();called++;
     let message;
     if(called===1){
@@ -35,8 +35,8 @@ async function main(){
    console.log('[GEO_OPENCODE_SMOKE] '+JSON.stringify({called,sawSkillResult,error:result.error||null,diagnostics:result.diagnostics||null}));
    throw Error('agent_skill_smoke_unconfirmed');
   }
-  fs.writeFileSync(agent.marker,JSON.stringify({version:agent.version,smoke:'actual_cli_skill_roundtrip',checkedAt:new Date().toISOString()}),{mode:0o600});
-  console.log('[GEO_OPENCODE_RUNTIME] '+JSON.stringify({status:'verified',version:agent.version,skill_roundtrip:true,live_provider_requests:0}));
+  fs.writeFileSync(agent.marker,JSON.stringify({version:agent.version,smoke:'actual_cli_skill_roundtrip',firstGatewayMs:result.diagnostics?.firstGatewayMs,checkedAt:new Date().toISOString()}),{mode:0o600});
+  console.log('[GEO_OPENCODE_RUNTIME] '+JSON.stringify({status:'verified',version:agent.version,skill_roundtrip:true,first_gateway_ms:result.diagnostics?.firstGatewayMs,live_provider_requests:0}));
  }catch(e){
   console.log('[GEO_OPENCODE_RUNTIME] '+JSON.stringify({status:'direct_fallback',reason:['install_unavailable','version_unconfirmed','agent_skill_smoke_unconfirmed'].includes(e.message)?e.message:'runtime_unavailable',version:agent.version}));
  }finally{fs.rmSync(home,{recursive:true,force:true})}

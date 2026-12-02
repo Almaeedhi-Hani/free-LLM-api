@@ -13,8 +13,13 @@ const version='1.19.5';
 const skills=['evidence-verification','content-strategy','saudi-investment-expert','content-architecture','geo-ai-visibility','competitor-intelligence','keyword-research','technical-seo','conversion-optimization','performance-analytics','growth-decision','statistical-analysis','human-behavior-communication','growth-learning','ai-knowledge-optimization','skill-improvement'];
 const installed=path.join(root,'.geo-opencode-cli','node_modules','.bin','opencode');
 const marker=path.join(root,'.geo-opencode-cli','verified-runtime.json');
+// Only disposable package/model metadata cache is shared; session DB, HOME,
+// config, logs/state and credentials remain private to each workspace.
+const packageCache=path.join(root,'.geo-opencode-cli','runtime-cache');
+let agentBusy=false,retryAfter=0;
+const isLocalFailure=error=>['opencode_startup_timeout','opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error','opencode_busy'].includes(error);
 function ready(env=process.env){
- if(env.GEO_OPENCODE_DISABLED==='true')return false;
+ if(env.GEO_OPENCODE_DISABLED==='true'||agentBusy||Date.now()<retryAfter)return false;
  try{return fs.existsSync(installed)&&JSON.parse(fs.readFileSync(marker,'utf8')).version===version}catch{return false}
 }
 function config(baseURL,token){
@@ -95,7 +100,8 @@ function respond(res,data,stream){
  if(data.usage)res.write('data: '+JSON.stringify({...base,choices:[],usage:data.usage})+'\n\n');
  res.end('data: [DONE]\n\n');
 }
-async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequests=2,onRequest=()=>{},turn=providerTurn,smoke=false}={}){
+async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startupMs=25000,maxRequests=2,onRequest=()=>{},turn=providerTurn,smoke=false}={}){
+ if(agentBusy)return {error:'opencode_busy',engine:'direct_fallback',requests:0};
  if(!smoke&&!ready(env))return {error:'opencode_runtime_unverified',engine:'direct_fallback',requests:0};
  const provider=String(selected).split(':')[0];
  if(!direct.PROVIDERS.some(p=>p.id===provider))return {error:'model_not_allowlisted',requests:0};
@@ -103,7 +109,9 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
  const token=crypto.randomBytes(24).toString('hex');
  const workspace=createIsolatedGeoWorkspace(prompt,root);
- let child,exitCode=null,diagnosticText='',gatewayHits=0;
+ let child,exitCode=null,diagnosticText='',gatewayHits=0,startupTimer,startupExpired=false;
+ const startedAt=Date.now();let firstGatewayMs=null;
+ agentBusy=true;
  const server=http.createServer(async(req,res)=>{
   const fail=(code,message)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message,type:'geo_gateway'}}))};
   if(req.method!=='POST'||req.url!=='/v1/chat/completions'||req.headers.authorization!=='Bearer '+token)return fail(403,'gateway_denied');
@@ -112,6 +120,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
   try{
    let raw='';for await(const part of req){raw+=part.toString();if(raw.length>140000){lastError='http_413';return fail(413,lastError)}}
    const body=JSON.parse(raw);gatewayHits++;
+   if(firstGatewayMs===null){firstGatewayMs=Date.now()-startedAt;clearTimeout(startupTimer);}
    if(body.model!=='worker')return fail(403,'model_not_allowlisted');
    const result=await turn({provider,body,env,signal:deadline,onRequest:()=>{requests++;onRequest(provider)}});
    if(!result?.data){lastError=result?.error||'provider_unavailable';return fail(400,lastError)}
@@ -130,14 +139,17 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
    const dest=path.join(workspace.workDir,'.opencode','skills',skill);
    fs.mkdirSync(dest,{recursive:true});fs.copyFileSync(src,path.join(dest,'SKILL.md'));
   }
-  const safeEnv={...workspace.runtimeEnv,OPENCODE_DISABLE_AUTOUPDATE:'true',OPENCODE_DISABLE_MODELS_FETCH:'true',OPENCODE_DISABLE_LSP_DOWNLOAD:'true',OPENCODE_DISABLE_DEFAULT_PLUGINS:'true'};
+  fs.mkdirSync(packageCache,{recursive:true,mode:0o700});
+  const safeEnv={...workspace.runtimeEnv,XDG_CACHE_HOME:packageCache,OPENCODE_DISABLE_AUTOUPDATE:'true',OPENCODE_DISABLE_MODELS_FETCH:'true',OPENCODE_DISABLE_LSP_DOWNLOAD:'true',OPENCODE_DISABLE_DEFAULT_PLUGINS:'true'};
   for(const k of ['PATH','LANG','LC_ALL','LC_CTYPE','CI','TMPDIR','SSL_CERT_FILE','NODE_EXTRA_CA_CERTS'])if(env[k])safeEnv[k]=env[k];
   const output=await new Promise(resolve=>{
    let text='',done=false;
-   const finish=()=>{if(done)return;done=true;deadline.removeEventListener('abort',kill);resolve(text)};
+   const finish=()=>{if(done)return;done=true;clearTimeout(startupTimer);deadline.removeEventListener('abort',kill);resolve(text)};
    const kill=()=>{try{if(child?.pid&&process.platform!=='win32')process.kill(-child.pid,'SIGKILL');else child?.kill('SIGKILL')}catch{}finish()};
    child=spawn(installed,['run','--format','json','--agent','geo','--model','geo/worker','Follow the attached task. Use a relevant GEO skill if needed, then return JSON only.','--file','prompt.txt'],{cwd:workspace.workDir,env:safeEnv,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});
-   child.stderr.on('data',b=>{if(smoke)diagnosticText=(diagnosticText+b.toString()).slice(-12000)});
+   // Cap cold-start separately: reserve time for existing API fallback.
+   startupTimer=setTimeout(()=>{if(gatewayHits===0){startupExpired=true;kill()}},Math.max(1000,Math.min(timeoutMs,startupMs)));
+   child.stderr.on('data',b=>{diagnosticText=(diagnosticText+b.toString()).slice(-12000)});
    child.on('close',code=>{exitCode=Number.isInteger(code)?code:null});
    child.stdout.on('data',b=>{text+=b.toString();if(text.length>1000000)kill()});
    child.on('error',finish);child.on('close',finish);deadline.addEventListener('abort',kill,{once:true});if(deadline.aborted)kill();
@@ -148,10 +160,15 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,maxRequ
   const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
   // Classify diagnostics without emitting raw CLI output, prompts, tokens or URLs.
   const diagnostic=(s)=>/file not found|no such file|ENOENT/i.test(s)?'cli_file_not_found':/invalid config|configuration is invalid|unrecognized key/i.test(s)?'cli_config_invalid':/provider.*not found|model.*not found/i.test(s)?'cli_model_not_found':/permission.*denied/i.test(s)?'cli_permission_denied':/error.*(install|package)|failed to install/i.test(s)?'cli_dependency_unavailable':null;
-  const diagnostics=smoke?{exitCode,gatewayHits,successful,skillCalls,toolUsed,textEvents:texts.length,cliError:diagnostic(diagnosticText+'\n'+output)}:undefined;
+  const diagnostics={exitCode,gatewayHits,successful,skillCalls,toolUsed,textEvents:texts.length,firstGatewayMs,elapsedMs:Date.now()-startedAt,cliError:diagnostic(diagnosticText+'\n'+output)};
+  if(!smoke)console.log('[GEO_OPENCODE_SESSION] '+JSON.stringify({...diagnostics,provider,requests}));
   if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls,toolUsed,diagnostics};
-  return {error:deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'opencode_startup_timeout':lastError):lastError,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed};
- }catch{return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
- finally{server.closeAllConnections?.();server.close();workspace.cleanup()}
+  const error=(startupExpired||(deadline.aborted&&gatewayHits===0))?'opencode_startup_timeout':deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'provider_preflight_timeout':lastError):lastError;
+  // A startup fault is independent of the provider. Try the CLI at most once
+  // before the next existing three-hour cycle; retain strict API quota checks.
+  if(!smoke&&requests===0&&gatewayHits===0&&isLocalFailure(error))retryAfter=Date.now()+150*60000;
+  return {error,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed,diagnostics};
+ }catch{if(!smoke&&requests===0)retryAfter=Date.now()+150*60000;return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
+ finally{clearTimeout(startupTimer);agentBusy=false;server.closeAllConnections?.();server.close();workspace.cleanup()}
 }
-module.exports={runAgent,ready,version,installed,marker,config,providerTurn,sanitizeMessages,toolSpec};
+module.exports={runAgent,ready,isLocalFailure,version,installed,marker,packageCache,config,providerTurn,sanitizeMessages,toolSpec};

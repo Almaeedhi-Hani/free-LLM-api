@@ -88,9 +88,9 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
    // Only the real production transport uses the CLI. Injected fixture
    // transports remain deterministic. A verified runtime may use up to two
    // actual inference calls, charged against the existing per-batch budget.
-   if(generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2){
+   if(generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2&&stop-Date.now()>=25000){
     const time=stop-Date.now();
-    const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-2000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
+    const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-15000),startupMs:Math.min(22000,time-17000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
     if(attempt.data){
      out.reviewed=true;out.proposals=readProposals([attempt],entries);
      out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
@@ -102,7 +102,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     if(attempt.requests>0||out.requests>=limit)continue;
     // Fallback after a local runtime failure only. Do not bypass a quota,
     // auth or free-account hold by switching transport.
-    if(!['opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error'].includes(attempt.error))continue;
+    if(!agent.isLocalFailure(attempt.error))continue;
    }
    if(p.id==='openrouter'){
     trial=await proposalReview({env,prompt,deadlineMs:Math.max(1000,stop-Date.now()),assessResults:results=>{
@@ -146,7 +146,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
-  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),mode,providerOrder:order,maxRequests:Math.min(task.retry||(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate))?2:1,budget-out.requests),deadlineMs:Math.min(20000,stop-Date.now())});
+  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),mode,providerOrder:order,maxRequests:Math.min(task.retry||(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate))?2:1,budget-out.requests),deadlineMs:Math.min(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)?45000:20000,stop-Date.now())});
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot)})));
   for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);}

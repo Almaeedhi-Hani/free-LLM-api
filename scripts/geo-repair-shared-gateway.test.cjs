@@ -95,6 +95,30 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(batchCalls.slice(2).every(c=>c.entries.length===1));
  assert(batch.attempts.some(a=>a.result==='http_413'&&a.slots.join(',')==='0,1'));
  console.log('PASS: bounded batches, smaller retries, provider failover, complete audit slot mapping');
+ // Regression: zero-call CLI startup faults must not starve real inference.
+ const oc=require('./geo-opencode-agent.cjs');
+ const savedReady=oc.ready,savedRun=oc.runAgent,savedGenerate=direct.generate;
+ try{
+  let starts=0,directCalls=0;
+  oc.ready=()=>true;
+  oc.runAgent=async(_prompt,_model,opts)=>{
+   starts++;assert(opts.timeoutMs<=30000);assert(opts.startupMs<opts.timeoutMs);
+   return {error:'opencode_startup_timeout',requests:0,skillCalls:0};
+  };
+  direct.generate=async(_prompt,_model,opts)=>{directCalls++;assert(opts.strictQuota);opts.onRequest();return {data:fixture}};
+  const recovered=await g.runRepairs({entries:[rows[0]],env:keyEnv,deadlineMs:40000,maxRequests:2,loadSkill:()=> 'Fixture skill guidance'});
+  assert.equal(starts,1);assert.equal(directCalls,1);assert.equal(recovered.requests,1);assert.equal(recovered.proposals.length,1);
+  assert(recovered.attempts.some(a=>a.engine==='opencode_agent'&&a.result==='opencode_startup_timeout'));
+  assert(recovered.attempts.some(a=>a.engine==='direct_api'&&a.result==='proposed'));
+  starts=0;directCalls=0;
+  oc.runAgent=async()=>{starts++;return {error:'verified_daily_budget_missing',requests:0}};
+  const protectedResult=await g.runRepairs({entries:[rows[0]],env:{GROQ_API_KEY:'fixture',GEO_REPAIR_GROQ_FREE_ONLY:'true'},deadlineMs:40000,maxRequests:2,loadSkill:()=> 'Fixture skill guidance'});
+  assert.equal(starts,1);assert.equal(directCalls,0);assert.equal(protectedResult.requests,0);
+  assert(!oc.isLocalFailure('verified_daily_budget_missing'));
+  assert(!oc.isLocalFailure('provider_preflight_timeout'));
+  console.log('PASS: zero-call OpenCode startup recovery preserves strict quota and provider failures');
+ }finally{oc.ready=savedReady;oc.runAgent=savedRun;direct.generate=savedGenerate;}
+
 
  const search=require('../src/lib/provider-search.cjs');
  const officialUrl=url=>typeof url==='string'&&url.startsWith('https://misa.gov.sa/')?url:null;
