@@ -18,14 +18,17 @@ const fixtures={
  parallel:[{url:'https://gamma.example/zh',title:'沙特公司注册服务'},{url:'https://beta.example/zh',title:'沙特投资服务'}]
 };
 (async()=>{
- let calls=0;
+ let calls=0,usageChecks=0;
  const out=await adapter.search({queries,env,maxCalls:3,maxResults:10,fetchFn:async(url)=>{
+  if(url==='https://api.tavily.com/usage'){
+   usageChecks++;return {ok:true,status:200,json:async()=>({account:{current_plan:'Researcher',plan_limit:1000,plan_usage:12,paygo_usage:0},key:{limit:1000,usage:12}})};
+  }
   calls++;
   const provider=url.includes('exa.ai')?'exa':url.includes('tavily')?'tavily':url.includes('parallel.ai')?'parallel':'firecrawl';
   assert.notEqual(provider,'firecrawl','Reserve fallback provider');
   return {ok:true,status:200,json:async()=>({results:fixtures[provider]})};
  }});
- assert.equal(calls,3);
+ assert.equal(calls,3);assert.equal(usageChecks,1);assert.equal(out.request_count,3);
  assert.deepEqual(out.diagnostics.map(x=>x.language),['ar','en','zh']);
  assert.deepEqual(out.diagnostics.map(x=>x.provider),['exa','tavily','parallel']);
  assert.equal(out.results.length,5,'Preserve one evidence result per domain and language');
