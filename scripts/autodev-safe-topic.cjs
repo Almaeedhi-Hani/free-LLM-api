@@ -20,11 +20,13 @@ function findTask(data){
  return null;
 }
 function validate(before,after){
- assert.deepEqual(Object.keys(before),Object.keys(after),'manifest schema unchanged');
+ assert.deepEqual({...after,nodes:before.nodes},before,'manifest metadata unchanged');
  assert.equal(before.nodes.length,after.nodes.length,'topic count unchanged');
+ assert.deepEqual(after.nodes.map(n=>n.id),before.nodes.map(n=>n.id),'topic order unchanged');
  const oldMap=new Map(before.nodes.map(n=>[n.id,n]));
  const newMap=new Map(after.nodes.map(n=>[n.id,n]));
- assert.equal(oldMap.size,newMap.size,'no duplicated topic IDs');
+ assert.equal(oldMap.size,before.nodes.length,'no duplicated source IDs');
+ assert.equal(newMap.size,after.nodes.length,'no duplicated destination IDs');
  let changed=0;
  for(const prior of before.nodes){
   const current=newMap.get(prior.id);
@@ -38,12 +40,14 @@ function validate(before,after){
   assert(current.related_nodes.length<=6,'six-link maximum');
   if(newLinks.length){
    assert.equal(newLinks.length,1,'only one new edge');
+   assert.notEqual(newLinks[0],current.id,'no self link');
+   assert.deepEqual(current.related_nodes,[...prior.related_nodes,newLinks[0]],'only append the verified link');
    const source=newMap.get(newLinks[0]);
    assert(source?.route?.startsWith('/services/'),'source must be an existing live service');
    assert(current.route?.startsWith('/services/'),'destination must be existing live service');
    assert(source.related_nodes.includes(current.id),'add only reverse links for curated relationships');
    changed++;
-  }
+  }else assert.deepEqual(current.related_nodes,prior.related_nodes,'cannot reorder existing links');
  }
  assert(changed<=1,'maximum one changed node');
  return changed;

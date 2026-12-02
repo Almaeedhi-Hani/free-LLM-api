@@ -38,6 +38,12 @@ jobs:
         run: node scripts/scheduled-event-slot.cjs --kind=maintenance
       - run: npm ci
         if: steps.cadence.outputs.run == 'true'
+      - name: Read live internal link health before considering any repository change
+        if: steps.cadence.outputs.run == 'true'
+        id: live_health
+        run: |
+          node scripts/autodev-live-health.test.cjs
+          node scripts/autodev-live-health.cjs
       - name: Apply at most one source-backed live-service SEO improvement
         if: steps.cadence.outputs.run == 'true'
         id: task
@@ -118,11 +124,14 @@ jobs:
         shell: bash
         env:
           TASK_CHANGED: ${{ steps.task.outputs.changed }}
+          LIVE_HEALTH: ${{ steps.live_health.outcome }}
         run: |
           {
             echo '## Autonomous site maintenance — execution evidence'
             echo "- GitHub Actions run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- Read-only production link audit: ${LIVE_HEALTH:-not_run}"
             echo "- Safe technical change selected: ${TASK_CHANGED:-unknown}"
+            if [ "$TASK_CHANGED" = false ]; then echo '- No eligible reciprocal-link repair; this is not evidence of a repaired defect.'; fi
             echo '- Failed checks or repository permissions prevent unattended merging.'
             echo '- A merged PR is not proof of Render deployment; verify production acceptance separately.'
           } >> "$GITHUB_STEP_SUMMARY"
