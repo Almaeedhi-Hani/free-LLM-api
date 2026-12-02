@@ -24,7 +24,7 @@ function selectDirectSkills(evidence){
  const result=['evidence-verification','content-strategy'];
  if([...kinds].some(k=>['goal','opportunity','gsc','performance','inventory','learning'].includes(k)))result.push('growth-decision','statistical-analysis','human-behavior-communication','growth-learning');
  result.push('saudi-investment-expert','content-architecture');
- if(kinds.has('competitor_candidate')||kinds.has('competitor'))result.push('competitor-intelligence');
+ if(kinds.has('competitor_candidate')||kinds.has('competitor')||kinds.has('observation'))result.push('competitor-intelligence');
  if(kinds.has('keyword')||kinds.has('keyword_suggestion'))result.push('keyword-research');
  if(kinds.has('technical_seo')||kinds.has('internal_link'))result.push('technical-seo');
  if(kinds.has('gsc')||kinds.has('performance'))result.push('performance-analytics');

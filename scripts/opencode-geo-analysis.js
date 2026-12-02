@@ -328,7 +328,15 @@ async function stageEvidence() {
       if (res.ok) {
         const data = await res.json();
         if (data.competitors) evidenceItems.push(...data.competitors.map((c, i) => ({ id: `comp_${c.id || i}`, type: 'competitor', source: 'supabase', name: c.name || c.domain, domain: c.domain, language: c.language || 'ar' })));
-        if (data.observations) evidenceItems.push(...data.observations.map((o, i) => ({ id: `obs_${o.id || i}`, type: 'observation', source: 'supabase', name: o.title || o.content?.substring(0, 50), language: o.language || 'ar' })));
+        if(Array.isArray(data.observations)&&Array.isArray(data.competitors)){
+          const registry=new Map(data.competitors.filter(c=>c.status==='active').map(c=>[c.id,c]));
+          for(const o of data.observations){
+            const competitor=registry.get(o.competitor_id);
+            if(!competitor||!o.id||!['ar','en','zh'].includes(o.language)||!o.query||!Number.isFinite(Date.parse(o.observed_at)))continue;
+            let url;try{const u=new URL(o.url);if(u.protocol!=='https:'||u.username||u.password||u.hostname.replace(/^www\./,'')!==String(competitor.domain).replace(/^www\./,''))continue;url=u.href}catch{continue}
+            evidenceItems.push({id:'obs_'+o.id,type:'observation',source:'stored_competitor_observation',name:String(o.query).slice(0,150),language:o.language,domain:competitor.domain,url,observed_at:o.observed_at,snippet:'Observed search candidate; no verified ranking or weakness inferred. Query: '+String(o.query).slice(0,180)});
+          }
+        }
         if(data.growth_context?.sources?.content==='available'&&Number.isSafeInteger(data.growth_context.backlog_pending)&&data.growth_context.backlog_pending>=0)backlogPending=data.growth_context.backlog_pending;
         if(data.growth_context&&Array.isArray(data.growth_context.items)){
           const context=data.growth_context.items.filter(e=>e&&typeof e.id==='string'&&typeof e.name==='string'&&['goal','opportunity','gsc','performance','inventory','learning'].includes(e.type)&&['ar','en','zh'].includes(e.language)).slice(0,40);
@@ -402,7 +410,7 @@ async function stageEvidence() {
     language: e.language || 'ar',
     url: e.url || null,
     observed_at: e.collected_at || e.observed_at || null,
-    ...(((e.type==='official_candidate'&&e.source==='official_live_html')||['goal','opportunity','gsc','performance','inventory','learning'].includes(e.type))&&typeof e.snippet==='string'?{snippet:e.snippet}:{}),
+    ...(((e.type==='official_candidate'&&e.source==='official_live_html')||['goal','opportunity','gsc','performance','inventory','learning','observation'].includes(e.type))&&typeof e.snippet==='string'?{snippet:e.snippet}:{}),
   }));
   logStage('EVIDENCE', `Built bundle: ${evidenceItems.length} items`);
   const {chooseResearchEvidence}=require('./geo-opencode-planner.cjs');

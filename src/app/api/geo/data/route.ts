@@ -38,8 +38,8 @@ export async function GET(req: NextRequest) {
   try {
     const [compsRes, obsRes, kwsRes] = await Promise.all([
       fetch(`${supabaseUrl}/rest/v1/competitors?select=*&limit=${MAX_COMPETITORS}`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/competitor_observations?select=*&limit=${MAX_OBSERVATIONS}`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/keywords?select=*&limit=${MAX_KEYWORDS}`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/competitor_observations?select=*&order=observed_at.desc,id.desc&limit=${MAX_OBSERVATIONS}`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/keywords?select=*&order=last_seen_at.desc,id.desc&limit=${MAX_KEYWORDS}`, { headers }),
     ]);
 
     const competitors = compsRes.ok ? await compsRes.json() : [];

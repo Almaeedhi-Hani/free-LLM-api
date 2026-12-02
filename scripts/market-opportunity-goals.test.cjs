@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {planOpportunityGoals}=require('../.market-handoff-test-build/market/opportunity-goals.js');
+const k=(id,term,language='en')=>({id,term,language});
+const opp=(id,ids,language='en',score=30)=>({id,type:'keyword_gap',status:'new',related_keywords:ids,languages:[language],evidence:[{source:'stored_query'}],score,priority:'medium',confidence:'low'});
+const terms=[k('a','how to register a company in Saudi Arabia'),k('b','saudi company formation cost'),k('c','خطوات تأسيس شركة في السعودية','ar'),k('d','沙特外国投资许可证申请条件','zh'),k('bad','how to apply aramco company in saudi arabia')];
+const opportunities=[opp('a',['a'],'en',90),opp('b',['b'],'en',80),opp('c',['c'],'ar',70),opp('d',['d'],'zh',60),opp('bad',['bad'],'en',100),opp('missing',['none']),{...opp('fake',['a']),evidence:[]},opp('mixed',['a','bad'])];
+const result=planOpportunityGoals(opportunities,terms,[]);
+assert.equal(result.eligible,4);assert.equal(result.plans.length,3);
+assert.deepEqual(result.plans.map(p=>p.goal.success_metrics[0].measurement),['/en/services/company-formation','/services/company-formation','/zh/services/misa-license']);
+assert(result.plans.every(p=>p.goal.related_opportunity_id===p.opportunity_id));
+assert(!planOpportunityGoals([opp('a',['a'])],terms,[{related_opportunity_id:'a'}]).plans.length);
+assert(!planOpportunityGoals([opp('a',['a'])],terms,[{status:'open',success_metrics:[{metric:'publish_linked_content',target:'1',measurement:'/en/services/company-formation'}]}]).plans.length);
+assert.equal(planOpportunityGoals([opp('a',['a'])],[],[]).plans.length,0);
+console.log('PASS W02 actionable opportunity goals: exact stored query mapping, three locales, real publication target, no evidence-free or repeated goal');

@@ -4,7 +4,8 @@ import { clusterKeywords } from './keyword-clustering';
 import { listCompetitors, listObservations } from './competitors';
 import { listKeywords } from './keywords';
 import { createOpportunity, listOpportunities } from './opportunities';
-import { createGoal } from './goals';
+import { createGoal,listGoals } from './goals';
+import {planOpportunityGoals} from './opportunity-goals';
 import { startRun, finishRun } from './runs';
 import { getGeoFeedbackIndex, isExcluded, excludesOpportunity } from '../geo-agent-feedback';
 
@@ -23,9 +24,8 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
     const competitors = (await listCompetitors({ status: 'active' }))
       .filter(c=>!isExcluded(feedback,'competitor',c.domain))
       .slice(0, MAX_COMPETITORS_PER_RUN);
-    const keywords = (await listKeywords())
-      .filter(k=>!isExcluded(feedback,'keyword',k.term,k.language))
-      .slice(0, MAX_KEYWORDS_PER_RUN);
+    const storedKeywords = (await listKeywords()).filter(k=>!isExcluded(feedback,'keyword',k.term,k.language));
+    const keywords = storedKeywords.slice(0, MAX_KEYWORDS_PER_RUN);
 
     let opportunitiesCreated = 0;
     let goalsCreated = 0;
@@ -78,7 +78,7 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
     }
 
     const MAX_NEW_OPPORTUNITIES = 10;
-    const GOAL_SCORE_THRESHOLD = 50;
+    // Route-bound measurable goals are planned separately after opportunity storage.
     const existingOpps = (await listOpportunities()).filter(o=>!excludesOpportunity(feedback,o));
     const txKeywords = keywords.filter((k) => k.intent === 'transactional' || k.intent === 'commercial');
     const clusters = clusterKeywords(txKeywords);
@@ -113,27 +113,14 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
       opportunitiesCreated += 1;
       opportunityTitles.push(opp.title);
       newOppsThisRun += 1;
-      // Only auto-create goals for sufficiently strong opportunities.
-      if (score >= GOAL_SCORE_THRESHOLD) {
-        const goal = await createGoal({
-          title: `Build page for cluster: ${cluster.core}`,
-          description: `Create an original, source-backed page targeting the cluster: ${cluster.members.map((m) => (m as Keyword).term).join(', ')}.`,
-          priority: opp.priority,
-          evidence: cluster.members.map((m) => ({
-            source: (m as Keyword).source,
-            observed_at: (m as Keyword).last_seen_at,
-            origin: 'keyword' as const,
-          })),
-          success_metrics: [
-            { metric: 'page_created', target: '1', measurement: 'site_pages row with matching slug' },
-            { metric: 'indexed', target: 'true', measurement: 'search engine index status' },
-          ],
-          confidence: opp.confidence,
-          related_opportunity_id: opp.id,
-        });
-        goalsCreated += 1;
-        goalTitles.push(goal.title);
-      }
+    }
+    const allOpportunities=(await listOpportunities()).filter(o=>!excludesOpportunity(feedback,o));
+    const priorGoals=await listGoals();
+    const handoff=planOpportunityGoals(allOpportunities,storedKeywords,priorGoals,3);
+    for(const planned of handoff.plans){
+      const saved=await createGoal(planned.goal);
+      if(!saved?.id||saved.related_opportunity_id!==planned.opportunity_id)throw Error('Opportunity goal persistence unconfirmed');
+      if(!priorGoals.some(g=>g.id===saved.id)){goalsCreated++;goalTitles.push(saved.title);}
     }
 
     const summary = {
@@ -141,6 +128,7 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
       keywords_analyzed: keywords.length,
       opportunities_created: opportunitiesCreated,
       goals_created: goalsCreated,
+      measurable_handoff:{eligible:handoff.eligible,selected:handoff.plans.length,remaining:Math.max(0,handoff.eligible-handoff.plans.length)},
       competitor_names_analyzed: competitors.map(c=>c.domain),
       keyword_terms_analyzed: keywords.map(k=>k.term),
       opportunity_titles_created: opportunityTitles,
