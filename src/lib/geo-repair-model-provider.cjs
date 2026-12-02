@@ -94,6 +94,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
  try{prompt=(mode==='audit'?buildAuditPrompt:translate?buildTranslationPrompt:buildPrompt)(entries,loadSkill)}catch(e){return {...out,reason:translate&&e?.message==='translation_prompt_budget'?'translation_prompt_budget':'repair_skill_or_prompt_unavailable'};}
  const stop=Date.now()+Math.min(80000,Math.max(1000,deadlineMs));
  const providers=direct.PROVIDERS.slice().sort((a,b)=>(providerOrder.includes(a.id)?providerOrder.indexOf(a.id):99)-(providerOrder.includes(b.id)?providerOrder.indexOf(b.id):99));
+ let agentTried=false;
  for(const p of providers){
   if(!cfg.eligible.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
   let trial;
@@ -101,7 +102,8 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
    // Only the real production transport uses the CLI. Injected fixture
    // transports remain deterministic. A verified runtime may use up to two
    // actual inference calls, charged against the existing per-batch budget.
-   if(allowAgent&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2&&stop-Date.now()>=40000){
+   if(allowAgent&&!agentTried&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2&&stop-Date.now()>=40000){
+    agentTried=true;
     const time=stop-Date.now();
     const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-12000),startupMs:Math.min(40000,time-22000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
     if(attempt.data){
