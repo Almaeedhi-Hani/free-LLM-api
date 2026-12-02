@@ -29,4 +29,18 @@ function learningSnapshot(content,{nowMs,goals,opportunities,live,pending}){
   site_translation_24h:last?[count(last.created),count(last.updated),count(last.remainingMissing??last.missing)]:null,
   site_audit_24h:recent?[recent.length,recent.filter(r=>r.status==='uncertain'||r.status==='source_unavailable').length,recent.filter(r=>r.status==='repaired').length]:null};
 }
-module.exports={sameGoal,measurable,focusGoals,learningSnapshot};
+// New automated objectives need a verifiable publication milestone. Existing
+// legacy objectives remain visible; no model is allowed to close or delete them.
+function planGoalIntake(proposals,stored,canonical){
+ const occupied=new Set(stored.filter(g=>['open','in_progress'].includes(g.status)&&measurable(g)).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
+ const accepted=[],deferred={missing_target:0,active_target:0,duplicate_title:0};
+ for(const g of proposals){
+  const target=canonical(g.publication_target);
+  if(!target){deferred.missing_target++;continue}
+  if(occupied.has(target)){deferred.active_target++;continue}
+  if([...stored,...accepted].some(x=>normalizeTitle(x.title)===normalizeTitle(g.title))){deferred.duplicate_title++;continue}
+  occupied.add(target);accepted.push({...g,publication_target:target});
+ }
+ return {accepted,deferred};
+}
+module.exports={sameGoal,measurable,focusGoals,learningSnapshot,planGoalIntake};
