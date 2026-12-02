@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process');
 const {createIsolatedGeoWorkspace}=require('./geo-opencode-runtime.cjs');
 const direct=require('./geo-direct-model-providers.cjs');
 const quota=require('../src/lib/provider-usage-observer.cjs');
-const {account}=require('../src/lib/geo-openrouter-review.cjs');
+const {account,readMetadata}=require('../src/lib/geo-openrouter-review.cjs');
 const {freeOpenRouterModels,parseAnswer}=require('../src/lib/geo-free-review-provider.cjs');
 const root=process.cwd();
 const version='1.19.5';
@@ -66,13 +66,17 @@ function toolSpec(rows){
  return Array.isArray(rows)?rows.filter(t=>t?.type==='function'&&t.function?.name==='skill').map(t=>({type:'function',function:{name:'skill',description:'Load a relevant repository-owned GEO skill',parameters:{type:'object',properties:{name:{type:'string',enum:skills}},required:['name'],additionalProperties:false}}})): [];
 }
 async function routerModel(env,signal,fetchFn){
- const key=env.OPENROUTER_API_KEY;
+ const key=typeof env.OPENROUTER_API_KEY==='string'?env.OPENROUTER_API_KEY.trim():'';
+ if(!key)return {error:'provider_not_configured'};
  const headers={Authorization:'Bearer '+key,Accept:'application/json'};
- const get=async p=>{const r=await fetchFn('https://openrouter.ai/api/v1/'+p,{headers,redirect:'error',signal});return r.ok?await r.json():null};
- const budget=account((await get('key'))?.data,1);
+ const get=(scope,max)=>readMetadata(()=>fetchFn('https://openrouter.ai/api/v1/'+scope,{headers,redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])}),scope,max);
+ const keyInfo=await get('key',150000);
+ if(keyInfo.error)return keyInfo;
+ const budget=account(keyInfo.data,1);
  if(budget.status!=='verified')return {error:budget.status};
- const catalog=await get('models');
- const models=(catalog?.data||[]).filter(m=>m.supported_parameters?.includes('tools'));
+ const catalog=await get('models',8000000);
+ if(catalog.error)return catalog;
+ const models=catalog.data.filter(m=>m?.supported_parameters?.includes('tools'));
  const model=freeOpenRouterModels(models,1)[0];
  return model?{model}:{error:'free_tool_model_unavailable'};
 }
@@ -210,7 +214,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
   // Classify diagnostics without emitting raw CLI output, prompts, tokens or URLs.
   const diagnostic=(s)=>/file not found|no such file|ENOENT/i.test(s)?'cli_file_not_found':/invalid config|configuration is invalid|unrecognized key/i.test(s)?'cli_config_invalid':/provider.*not found|model.*not found/i.test(s)?'cli_model_not_found':/permission.*denied/i.test(s)?'cli_permission_denied':/error.*(install|package)|failed to install/i.test(s)?'cli_dependency_unavailable':null;
   const diagnostics={exitCode,gatewayHits,successful,skillRequests:skillCalls,skillCalls:completedSkills.size,toolUsed:toolUsed||completedSkills.size>0,textEvents:texts.length,firstGatewayMs,spawnMs,spawnError,stdoutBytes,stderrBytes,configDepsSeeded,lastStartupService,startupExpired,startupLimitMs:startupMs,sessionLimitMs:timeoutMs,elapsedMs:Date.now()-startedAt,turnTimings,cliError:diagnostic(diagnosticText+'\n'+output)};
-  if(!smoke)logSession({...diagnostics,provider,requests});
+  if(!smoke)logSession({...diagnostics,provider,requests,freeAccountFlags:{groq:env.GEO_REPAIR_GROQ_FREE_ONLY==='true',gemini:env.GEO_REPAIR_GEMINI_FREE_ONLY==='true'}});
   if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
   const error=spawnError?'opencode_runtime_error':(startupExpired||(deadline.aborted&&gatewayHits===0))?'opencode_startup_timeout':deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'provider_preflight_timeout':lastError):lastError;
   // A startup fault is independent of the provider. Try the CLI at most once
