@@ -77,6 +77,29 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  },proposalReview:assert.fail});
  assert.equal(localize.requests,1);assert.equal(localize.proposals.length,1);assert.deepEqual(localize.proposals[0].fields,translated.goals[0].fields);
  console.log('PASS: shared free translation gateway preserves full field structure and rejects incomplete translations');
+ // A structurally valid proposal is not accepted until storage-level
+ // translation checks pass. The remaining budget retries only missing slots.
+ const checkedSlots=[];
+ let translationCalls=0;
+ const checkedTranslations=await g.runBatches({entries:translations,mode:'translation',batchSize:2,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
+  validateTranslation:(entry,p)=>{checkedSlots.push([entry.slot,p.slot]);return p.fields[0]==='bad'?'translation_numeric_mismatch':null},
+  generate:async(prompt,model,opts)=>{
+   opts.onRequest();translationCalls++;
+   const entries=JSON.parse(prompt).entries;
+   return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:e.fields.map((f,i)=>translationCalls===1&&e.slot===1&&i===0?'bad':f)}))}};
+  },proposalReview:assert.fail});
+ assert.equal(checkedTranslations.requests,2);
+ assert.deepEqual(checkedTranslations.proposals.map(p=>p.slot).sort(),[0,1]);
+ assert(checkedTranslations.rejected.some(x=>x.slot===1&&x.reason==='translation_numeric_mismatch'));
+ assert.deepEqual(checkedSlots,[[0,0],[1,1],[1,1]]);
+ // Two individually valid long translations are too large as a pair.
+ const longRows=translations.map((e,slot)=>({...e,slot,fields:['a'.repeat(7800)]}));
+ const packed=[];
+ const split=await g.runBatches({entries:longRows,mode:'translation',batchSize:2,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
+  generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;packed.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:['translated fixture']}))}}},proposalReview:assert.fail});
+ assert.deepEqual(packed,[1,1]);assert.equal(split.requests,2);assert.equal(split.proposals.length,2);
+ console.log('PASS translation validation retries only rejected slots and splits oversized pairs before inference');
+
  // Independent slots survive a malformed or oversized response, and only
  // missing slots are retried. Mock providers never touch live quotas.
  const auditRows=Array.from({length:4},(_,slot)=>({slot,kind:'faq',locale:'en',lane:'regulatory',copy_quality:true,text:'Full question and answer for slot '+slot,excerpts:[{url:'https://misa.gov.sa/',text:'Official source fixture for this review.'}],route_improvements:[]}));

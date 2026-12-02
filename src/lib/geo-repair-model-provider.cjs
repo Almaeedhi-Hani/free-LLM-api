@@ -70,15 +70,28 @@ function buildAuditPrompt(entries,loadSkill=name=>planner.directSkillGuidance(na
 function usableAudit(results,entries){
  return repair.proposals(results,entries.length).filter(p=>['no_issue_found','rewrite','uncertain'].includes(p.verdict)&&typeof p.reason==='string'&&p.reason.trim()&&(p.verdict!=='rewrite'||usableProposals([{data:{goals:[p]}}],entries).length));
 }
-async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[]}={}){
+async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation}={}){
  const translate=mode==='translation';
- const readProposals=mode==='audit'?usableAudit:translate?usableTranslations:usableProposals;
+ const rejected=[];
+ const readProposals=(results,rows)=>{
+  if(!translate)return (mode==='audit'?usableAudit:usableProposals)(results,rows);
+  const proposals=repair.proposals(results,rows.length);
+  return proposals.filter(p=>{
+   let reason='';
+   if(!usableTranslations([{data:{goals:[p]}}],rows).length)reason='translation_fields_invalid';
+   else if(typeof validateTranslation==='function'){
+    try{reason=validateTranslation(rows[p.slot],p)||''}catch{reason='translation_validation_error'}
+   }
+   if(reason){rejected.push({slot:p.slot,reason:String(reason).slice(0,80)});return false}
+   return true;
+  });
+ };
  const limit=Math.max(0,Math.min(MAX_REQUESTS,Number.isSafeInteger(maxRequests)?maxRequests:MAX_REQUESTS));
- const cfg=configuration(env),out={status:'blocked',reason:'repair_credential_missing',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false};
+ const cfg=configuration(env),out={status:'blocked',reason:'repair_credential_missing',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false,rejected};
  if(!cfg.configured.length)return out;
  if(!cfg.eligible.length)return {...out,reason:'free_account_confirmation_missing'};
  let prompt;
- try{prompt=(mode==='audit'?buildAuditPrompt:translate?buildTranslationPrompt:buildPrompt)(entries,loadSkill)}catch{return {...out,reason:'repair_skill_or_prompt_unavailable'};}
+ try{prompt=(mode==='audit'?buildAuditPrompt:translate?buildTranslationPrompt:buildPrompt)(entries,loadSkill)}catch(e){return {...out,reason:translate&&e?.message==='translation_prompt_budget'?'translation_prompt_budget':'repair_skill_or_prompt_unavailable'};}
  const stop=Date.now()+Math.min(45000,Math.max(1000,deadlineMs));
  const providers=direct.PROVIDERS.slice().sort((a,b)=>(providerOrder.includes(a.id)?providerOrder.indexOf(a.id):99)-(providerOrder.includes(b.id)?providerOrder.indexOf(b.id):99));
  for(const p of providers){
@@ -134,25 +147,37 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
 // Bounded small batches; retry only missing slots, retain complete results from
 // other providers. Every actual call still uses the existing free quota guard.
 async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,batchSize=2,providerOrder=['groq','gemini','openrouter'],...options}={}){
- const cfg=configuration(options.env),out={status:'blocked',reason:'provider_unavailable',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false};
+ const cfg=configuration(options.env),out={status:'blocked',reason:'provider_unavailable',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false,rejected:[]};
  if(!Array.isArray(entries)||!entries.length)return {...out,reason:'nothing_due'};
  const budget=Math.max(0,Math.min(4,Math.floor(maxRequests)||0)),stop=Date.now()+Math.min(60000,Math.max(1000,deadlineMs));
  const size=Math.max(1,Math.min(2,Math.floor(batchSize)||1));
  const queue=[];
- for(let i=0;i<entries.length;i+=size)queue.push({rows:entries.slice(i,i+size),retry:false});
+ // Never discard a whole pair because its combined source exceeds the prompt
+ // budget. Split BEFORE spending any inference quota; never truncate copy.
+ for(let i=0;i<entries.length;i+=size){
+  const rows=entries.slice(i,i+size);
+  let split=false;
+  if(mode==='translation'&&rows.length>1){
+   try{buildTranslationPrompt(rows.map((e,slot)=>({...e,slot})),options.loadSkill)}catch{split=true}
+  }
+  if(split)for(const row of rows)queue.push({rows:[row],retry:false});
+  else queue.push({rows,retry:false});
+ }
  const done=new Set(),visited=new Set(),unhealthy=new Set();let iteration=0;
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
-  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),mode,providerOrder:order,maxRequests:Math.min(task.retry||(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate))?2:1,budget-out.requests),deadlineMs:Math.min(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)?45000:20000,stop-Date.now())});
+  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate))?2:1,budget-out.requests),deadlineMs:Math.min(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)?45000:20000,stop-Date.now())});
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
+  for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
+  if(mode==='translation'&&result.reason==='translation_prompt_budget')for(const row of rows)out.rejected.push({slot:row.slot,reason:'translation_prompt_budget'});
   out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot)})));
   for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
-  if(!task.retry)for(const row of missing)queue.push({rows:[row],retry:true});
+  if(!task.retry&&result.reason!=='translation_prompt_budget')for(const row of missing)queue.push({rows:[row],retry:true});
  }
  if(out.proposals.length)return {...out,status:'repair_proposals',reason:done.size===entries.length?'proposed':'partial_proposals'};
  return {...out,status:out.reviewed?'repair_proposals':'blocked',reason:out.reviewed?'no_usable_proposals':out.reason};

@@ -14,7 +14,7 @@ type LinkedDraft=ContentDraft&{translation_source?:SourceRef};
 type Source={key:string;locale:EditorialLocale;fields:string[];editorial?:LinkedEditorial;faq?:ContentFAQ;draft?:LinkedDraft};
 type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq';existingEditorial?:LinkedEditorial;existingDraft?:LinkedDraft;existingFaq?:ContentFAQ};
 type Revision={key:string;at:string;before:unknown;after:unknown};
-type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[]}};
+type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[];remainingMissing?:number;pendingAfter?:number;rejected?:Record<string,number>;accepted?:number}};
 type TranslationContent=SiteContent&{geoTranslationProgress?:State};
 const isGuide=(e:EditorialItem)=>e.kind==='guide'||e.kind==='comparison';
 const guideKey=(e:EditorialItem)=>'guide:'+e.slug;
@@ -30,15 +30,17 @@ function localeFits(s:string,lang:EditorialLocale){
  if(total<3)return true; // numbers and proper nouns may be shared verbatim
  return lang==='ar'?ar/total>=.60:lang==='zh'?zh/total>=.45:en/total>=.85;
 }
-function proposalFields(job:Job,p:unknown):string[]|null{
- if(!p||typeof p!=='object')return null;
+function translationFieldsIssue(job:Job,p:unknown):string|null{
+ if(!p||typeof p!=='object')return 'translation_fields_invalid';
  const f=(p as {fields?:unknown}).fields;
- if(!Array.isArray(f)||f.length!==job.source.fields.length)return null;
- if(!f.every((v,i)=>typeof v==='string'&&v.trim()&&v.length<=12000&&!/[<>]/.test(v)&&numericParity(job.source.fields[i],v)))return null;
- // Each full paragraph and heading must be localized; don't accept a
- // language label on untranslated copy. Allow short proper-name headings.
- if(!f.every((v,i)=>job.source.fields[i].length<20||localeFits(v,job.locale)))return null;
- return f as string[];
+ if(!Array.isArray(f)||f.length!==job.source.fields.length)return 'translation_fields_invalid';
+ if(!f.every(v=>typeof v==='string'&&v.trim()&&v.length<=12000&&!/[<>]/.test(v)))return 'translation_fields_invalid';
+ if(!f.every((v,i)=>numericParity(job.source.fields[i],v)))return 'translation_numeric_mismatch';
+ if(!f.every((v,i)=>job.source.fields[i].length<20||localeFits(v,job.locale)))return 'translation_locale_mismatch';
+ return null;
+}
+function proposalFields(job:Job,p:unknown):string[]|null{
+ return translationFieldsIssue(job,p)?null:(p as {fields:string[]}).fields;
 }
 function pendingEditorial(job:Job,f:string[],now:string):LinkedEditorial|null{
  const src=job.source.editorial!;
@@ -122,19 +124,42 @@ export async function runGeoTranslations(now:string){
  const order=['guide','page','faq'];
  const preferred=order[Number(tick)%order.length];
  const ranked=jobs.slice().sort((a,b)=>(attempted[a.id]||'').localeCompare(attempted[b.id]||'')||Number(b.lane===preferred)-Number(a.lane===preferred)||a.id.localeCompare(b.id));
- const guide=ranked.find(j=>j.lane==='guide'&&!attempted[j.id])||ranked.find(j=>j.lane==='guide');
- const first=guide||ranked[0];
+ // Reserve the first pair for guides; fill remaining pairs across FAQ and
+ // page copy. Prefer the two missing languages of the same original. Within
+ // each lane, oldest attempted work wins (no infinite retry priority).
  const selected:Job[]=[];
- for(const j of [first,...ranked.filter(j=>j.source.key===first.source.key),...ranked]){
-  if(!selected.includes(j))selected.push(j);
-  if(selected.length===6)break;
- }
+ const addFamily=(first:Job|undefined,cap:number)=>{
+  if(!first)return;
+  for(const j of [first,...ranked.filter(x=>x.source.key===first.source.key)]){
+   if(!selected.includes(j))selected.push(j);
+   if(selected.length>=cap)return;
+  }
+ };
+ addFamily(ranked.find(j=>j.lane==='guide'),2);
+ const otherLanes=preferred==='faq'?['faq','page']:['page','faq'];
+ for(const lane of otherLanes)addFamily(ranked.find(j=>j.lane===lane&&!selected.includes(j)),Math.min(6,selected.length+2));
+ for(const j of ranked){if(selected.length>=6)break;if(!selected.includes(j))addFamily(j,6)}
  const gateway=require('./geo-repair-model-provider.cjs');
  const entries=selected.map((j,slot)=>({slot,kind:j.source.faq?'faq':'editorial',sourceLocale:j.source.locale,locale:j.locale,fields:j.source.fields}));
  report.selected=selected.length;
  const domains=await getCompetitorDomains().catch(()=>null);
  if(domains===null)return {...report,status:'source_policy_unavailable'};
- const trial=await gateway.runBatches({entries,mode:'translation',batchSize:2,deadlineMs:55000,maxRequests:4,providerOrder:['groq','gemini','openrouter']}).catch(()=>({requests:0,proposals:[],attempts:[],reason:'provider_unavailable'}));
+ // Apply the same storage-level checks before a model result can consume a
+ // completed slot. Rejected slots can use the remaining existing call budget.
+ const validateTranslation=(entry:{slot:number},p:unknown):string|null=>{
+  const job=selected[entry.slot];
+  if(!job)return 'translation_fields_invalid';
+  const reason=translationFieldsIssue(job,p);if(reason)return reason;
+  const f=proposalFields(job,p)!;
+  if(auditBody(f.join('\n'),domains).length)return 'translation_source_policy';
+  if(job.source.editorial)return pendingEditorial(job,f,now)?null:'translation_editorial_schema';
+  const q=job.existingDraft?.q||f[0],a=f[1];
+  if(!numericParity(job.source.fields[0],q)||!localeFits(q,job.locale))return 'translation_question_revision';
+  if(q.length>450||faqLocale({q,a,lang:job.locale})!==job.locale||detectGeoDraftLocale(q)!==job.locale||!assessGeoDraftCopy(q,a).publishable)return 'translation_faq_quality';
+  if(!job.existingDraft&&(c.faqs.some(x=>x.q===q)||c.drafts.some(x=>x.q===q)))return 'translation_duplicate';
+  return null;
+ };
+ const trial=await gateway.runBatches({entries,mode:'translation',batchSize:2,deadlineMs:55000,maxRequests:4,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
  report.requests=Number(trial.requests)||0;
  const attempts=Array.isArray(trial.attempts)?trial.attempts:[];
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
@@ -180,7 +205,12 @@ export async function runGeoTranslations(now:string){
  const triedSlots=new Set<number>(attempts.flatMap((a:{slots?:number[]})=>a.slots||[]));
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const intended=created+updated;
- const last={...report,created,updated,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const rejected:Record<string,number>={};
+ for(const x of (Array.isArray(trial.rejected)?trial.rejected:[])){
+  if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
+ }
+ const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
+ const last={...report,created,updated,accepted:trial.proposals.length,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
