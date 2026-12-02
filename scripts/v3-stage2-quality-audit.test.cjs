@@ -1,7 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {CANONICAL,PUBLIC_PATHS,ISSUE_TITLE,domain,competitorUrl,pageLinks,inspectHtml,publicAudit,reconcileIssue,run}=require('./v3-stage2-quality-audit.cjs');
-assert.equal(PUBLIC_PATHS.length,24,'three locales x eight current public routes');
+assert.equal(PUBLIC_PATHS.length,27,'three locales x nine current public routes');
+for(const path of ['/faq','/en/faq','/zh/faq'])assert(PUBLIC_PATHS.includes(path));
 assert.equal(domain('https://WWW.jewark.com/competitors'),'jewark.com');
 assert.equal(domain('https://jewark.com.evil.test'),'jewark.com.evil.test');
 assert.equal(domain('https://user:pass@jewark.com/'),null);
@@ -59,8 +60,15 @@ const env={GEO_API_KEY:'local-geo-key',
   GH_TOKEN:'local-github-key',GITHUB_REPOSITORY:'o/r'};
 (async()=>{
  const first=await publicAudit(fetchMock,env);
- assert.equal(first.total_pages,24);
- assert.equal(first.verified_pages,24);
+ assert.equal(first.total_pages,27);
+ assert.equal(first.verified_pages,27);
+ const brokenSitemap=await run({fetchImpl:async(url,opts)=>String(url)===CANONICAL+'/sitemap.xml'?response(sitemap.replace('<url><loc>'+CANONICAL+'/zh/faq</loc></url>',''),200,true):fetchMock(url,opts),env,evalOutcome:'success',dryRun:true});
+ assert.equal(brokenSitemap.audit.complete,false);
+ assert.equal(brokenSitemap.audit.registry_reason,'sitemap_missing_core_route');
+ assert.equal(brokenSitemap.audit.verified_pages,0);
+ const extra='/zh/insights/new-guide';
+ const dynamic=await publicAudit(async(url,opts)=>String(url)===CANONICAL+'/sitemap.xml'?response(sitemap.replace('</urlset>','<url><loc>'+CANONICAL+extra+'</loc></url></urlset>'),200,true):String(url)===CANONICAL+extra?response('<main>Published guide</main>',200,true):fetchMock(url,opts),env);
+ assert.equal(dynamic.total_pages,28);assert.equal(dynamic.verified_pages,28);
  assert.equal(first.complete,true);
  assert.equal(first.competitor_registry,'complete');
  // Real production has 107 competitor rows. Verify the newly widened bounded
@@ -113,5 +121,5 @@ const env={GEO_API_KEY:'local-geo-key',
  assert(!JSON.stringify(dry).includes(env.GH_TOKEN));
  assert(!JSON.stringify(dry).includes(env.GEO_API_KEY));
  assert.equal(state.incident.filter(x=>x==='created').length,1,'stable title must deduplicate alerts');
- console.log('PASS stage2 quality: 24 published pages, registry + fallback, public-only links, cited_sources, Evals, dedup and unknown-safe recovery');
+ console.log('PASS stage2 quality: 27 core pages plus dynamic guides, registry + fallback, public-only links, cited_sources, Evals, dedup and unknown-safe recovery');
 })().catch(err=>{console.error(err);process.exitCode=1;});

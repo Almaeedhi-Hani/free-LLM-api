@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/llm-agent-index.test.cjs && node scripts/geo-direct-stage-integration.test.cjs && node scripts/geo-repair-shared-gateway.test.cjs --report-config && node scripts/install-geo-opencode.cjs && next build",
+    "build": "node scripts/public-sitemap-audit.test.cjs && node scripts/v3-stage2-quality-audit.test.cjs && node scripts/llm-agent-index.test.cjs && node scripts/geo-direct-stage-integration.test.cjs && node scripts/geo-repair-shared-gateway.test.cjs --report-config && node scripts/install-geo-opencode.cjs && next build",
     "start": "next start",
     "lint": "next lint",
     "test:storage": "tsc src/lib/storage-mode.ts src/lib/geo-store.ts src/lib/content-store.ts --outDir .geo-test-build --module commonjs --target es2020 --lib es2020,dom --moduleResolution node --esModuleInterop --skipLibCheck --strict --types node && node scripts/geo-store.test.cjs",

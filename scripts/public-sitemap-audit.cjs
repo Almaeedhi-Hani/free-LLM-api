@@ -1,9 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
-/** The GEO publisher adds legitimately indexed insight hubs and guides.
- * Audit all fixed 24 localized service/package URLs PLUS any new indexable
- * insight pages. Never assume the sitemap has exactly 24 entries. */
-function auditPublicSitemap(xml,canonicalBase,expectedPaths){
+const SERVICE_SLUGS=Object.freeze(['misa-license','company-formation','corporate-banking','contract-drafting','premium-residency','investment-funds']);
+const PUBLIC_PATHS=Object.freeze(['','/packages','/faq',...SERVICE_SLUGS.map(s=>'/services/'+s)].flatMap(p=>['ar','en','zh'].map(l=>(l==='ar'?'':'/'+l)+p||'/')));
+/** Audit all 27 localized core URLs and every published insight.
+ * Keep a common baseline for quality monitoring and SEO verification. */
+function auditPublicSitemap(xml,canonicalBase,expectedPaths=PUBLIC_PATHS){
+ assert(typeof xml==='string'&&/<urlset(?:\s|>)/i.test(xml),'Invalid sitemap document');
  const entries=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(x=>x[1].replace(/&amp;/g,'&'));
  const expected=new Set(expectedPaths.map(x=>new URL(x,canonicalBase).href));
  const seen=new Set();
@@ -23,4 +25,4 @@ function auditPublicSitemap(xml,canonicalBase,expectedPaths){
  for(const expectedUrl of expected)assert(seen.has(expectedUrl),'Missing baseline public URL: '+expectedUrl);
  return {total:entries.length,baseline:expected.size,extra};
 }
-module.exports={auditPublicSitemap};
+module.exports={auditPublicSitemap,PUBLIC_PATHS,SERVICE_SLUGS};

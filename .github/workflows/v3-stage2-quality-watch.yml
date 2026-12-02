@@ -14,6 +14,8 @@ on:
     paths:
       - 'scripts/v3-stage2-quality-audit.cjs'
       - 'scripts/v3-stage2-quality-audit.test.cjs'
+      - 'scripts/public-sitemap-audit.cjs'
+      - 'scripts/public-sitemap-audit.test.cjs'
       - '.github/workflows/v3-stage2-quality-watch.yml'
       - 'docs/plans/phase2-quality-alarms-20261120.md'
 permissions:
@@ -36,10 +38,11 @@ jobs:
           cache: npm
       - name: Install pinned dependencies for offline regression Evals only
         run: npm ci
-      - name: Verify quality audit script and 24-page safe mock fixture
+      - name: Verify quality audit and 27-page multilingual sitemap fixtures
         run: |
           node --check scripts/v3-stage2-quality-audit.cjs
           node scripts/v3-stage2-quality-audit.test.cjs
+          node scripts/public-sitemap-audit.test.cjs
       - name: Execute existing trilingual keyword/source Evals without live providers
         id: evals
         shell: bash

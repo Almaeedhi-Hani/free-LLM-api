@@ -1,16 +1,16 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {auditPublicSitemap}=require('./public-sitemap-audit.cjs');
+const {auditPublicSitemap,PUBLIC_PATHS}=require('./public-sitemap-audit.cjs');
 const origin='https://example.test';
-const slugs=['misa-license','company-formation','corporate-banking','contract-drafting','premium-residency','investment-funds'];
-const baseline=['','/packages',...slugs.map(x=>'/services/'+x)]
- .flatMap(route=>['ar','en','zh'].map(lang=>(lang==='ar'?'':'/'+lang)+route||'/'));
+const baseline=PUBLIC_PATHS;
 const extras=['/insights','/insights/saudi-company-formation'];
 const sitemap=paths=>'<urlset>'+paths.map(path=>'<url><loc>'+origin+path+'</loc></url>').join('')+'</urlset>';
 const result=auditPublicSitemap(sitemap([...baseline,...extras]),origin,baseline);
-assert.equal(result.baseline,24);
-assert.equal(result.total,26);
+assert.equal(result.baseline,27);
+for(const path of ['/faq','/en/faq','/zh/faq'])assert(baseline.includes(path));
+assert.throws(()=>auditPublicSitemap(sitemap(baseline.filter(p=>p!=='/zh/faq')),origin,baseline),/Missing baseline/);
+assert.equal(result.total,29);
 assert.deepEqual(result.extra.map(x=>x.path),extras);
 assert.throws(()=>auditPublicSitemap(sitemap([...baseline.slice(1),...extras]),origin,baseline),/Missing baseline/);
 assert.throws(()=>auditPublicSitemap(sitemap([...baseline,'/admin/dashboard']),origin,baseline),/non-editorial/);
@@ -20,4 +20,4 @@ const smoke=fs.readFileSync('scripts/check-public-seo.cjs','utf8');
 assert(smoke.includes('auditPublicSitemap(sitemap,canonicalBase,baselinePaths)'));
 assert(smoke.includes('for(const extra of audited.extra)'),'every extra URL must receive a real HTTP validation');
 assert(!smoke.includes('length, 24'),'no hardcoded sitemap total');
-console.log('PASS dynamic sitemap: 24 base URLs + growing published insights, no duplicates, no external URLs, all extra URLs must be HTTP checked');
+console.log('PASS dynamic sitemap: 27 base URLs + growing published insights, no duplicates, no external URLs, all extra URLs must be HTTP checked');

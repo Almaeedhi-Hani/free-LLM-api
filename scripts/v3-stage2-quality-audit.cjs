@@ -4,12 +4,10 @@
  * and offline regression-Evals alert. Never changes visitor content,
  * runs paid APIs, mutates Supabase or infers a ranking.
  */
-const {auditPublicSitemap}=require('./public-sitemap-audit.cjs');
+const {auditPublicSitemap,PUBLIC_PATHS}=require('./public-sitemap-audit.cjs');
 const CANONICAL='https://free-llm-api-1-didl.onrender.com';
 const FALLBACK=Object.freeze(['arablawfirm.org','law.shangiti.com','investmentaxis.com.sa','jewark.com']);
-const SERVICE_SLUGS=Object.freeze(['misa-license','company-formation','corporate-banking','contract-drafting','premium-residency','investment-funds']);
-const PUBLIC_PATHS=Object.freeze(['','/packages',...SERVICE_SLUGS.map(s=>'/services/'+s)]
- .flatMap(path=>['ar','en','zh'].map(lang=>(lang==='ar'?'':'/'+lang)+path||'/')));
+
 const ISSUE_TITLE='[V3 quality] public competitor links or regression-eval failure';
 const SAFE_PAGE_LIMIT=150;
 // Must match authorized /api/geo/data MAX_COMPETITORS; fail closed at exact cap.
@@ -81,8 +79,12 @@ async function competitorRegistry(fetchImpl,env) {
 async function publicAudit(fetchImpl,env) {
  const base=CANONICAL;
  const registry=await competitorRegistry(fetchImpl,env);
- const sitemap=await request(fetchImpl,base+'/sitemap.xml');
- const result=auditPublicSitemap(sitemap,base,PUBLIC_PATHS);
+ let sitemap,result;
+ try{sitemap=await request(fetchImpl,base+'/sitemap.xml')}catch{throw Error('sitemap_http_unavailable')}
+ try{result=auditPublicSitemap(sitemap,base,PUBLIC_PATHS)}catch(e){
+  const msg=String(e?.message||'');
+  throw Error(msg.includes('Missing baseline')?'sitemap_missing_core_route':msg.includes('Duplicate sitemap')?'sitemap_duplicate_route':msg.includes('Unexpected non-editorial')?'sitemap_unexpected_route':'sitemap_invalid_document');
+ }
  if(result.total>SAFE_PAGE_LIMIT)throw Error('unexpected_sitemap_size');
  const paths=[...PUBLIC_PATHS,...result.extra.map(x=>x.path)];
  const violations=[],unavailable=[];
@@ -93,6 +95,7 @@ async function publicAudit(fetchImpl,env) {
       const parsed=new URL(path,base);
       if(parsed.origin!==base||!paths.includes(parsed.pathname))throw Error('untrusted_sitemap');
       const html=await request(fetchImpl,parsed.href);
+      if(!/<(?:html|main|body|section)\b/i.test(html))throw Error('non_html_response');
       const urls=inspectHtml(html,registry.domains);
       if(urls.length)violations.push({path,competitor_hosts:[...new Set(urls.map(u=>new URL(u).hostname))].slice(0,8)});
     }catch{unavailable.push(path);}
@@ -154,8 +157,8 @@ async function reconcileIssue(fetchImpl,env,audit,evalOutcome) {
 async function run({fetchImpl=fetch,env=process.env,evalOutcome='unknown',dryRun=false}={}){
  let audit;
  try{audit=await publicAudit(fetchImpl,env);}
- catch(error){audit={total_pages:0,verified_pages:0,competitor_registry:'partial',
-   registry_reason:'public_audit_unavailable',violations:[],unavailable:['public_sitemap_or_route_unavailable'],complete:false};}
+ catch(error){const code=String(error?.message||'');const reason=['sitemap_http_unavailable','sitemap_missing_core_route','sitemap_duplicate_route','sitemap_unexpected_route','sitemap_invalid_document','unexpected_sitemap_size'].includes(code)?code:'public_sitemap_or_route_unavailable';audit={total_pages:PUBLIC_PATHS.length,verified_pages:0,competitor_registry:'partial',
+   registry_reason:reason,violations:[],unavailable:[reason],complete:false};}
  const result=dryRun?{result:'dry_run',incident:false}:await reconcileIssue(fetchImpl,env,audit,evalOutcome);
  return {...result,audit};
 }
@@ -165,7 +168,7 @@ if(require.main===module){
   const evalOutcome=['success','failure'].includes(process.env.V3_EVAL_OUTCOME)?process.env.V3_EVAL_OUTCOME:'unknown';
   const output=await run({evalOutcome,dryRun:mode==='dry-run'});
   console.log('[V3_QUALITY] '+JSON.stringify({action:output.result,verified:output.audit.verified_pages,
-   expected:output.audit.total_pages,registry:output.audit.competitor_registry,
+   expected:output.audit.total_pages,registry:output.audit.competitor_registry,registry_reason:output.audit.registry_reason,
    violations:output.audit.violations,unavailable:output.audit.unavailable}));
   if(output.result==='not_resolved_on_partial_evidence')process.exitCode=2;
  })().catch(err=>{console.error('[V3_QUALITY] '+String(err.message).slice(0,120));process.exitCode=1;});

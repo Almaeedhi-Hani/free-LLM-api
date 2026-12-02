@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {auditPublicSitemap}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -7,20 +7,13 @@ const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
 const canonicalBase = (
   process.env.SITE_URL || "https://free-llm-api-1-didl.onrender.com"
 ).replace(/\/$/, "");
-const slugs = [
-  "misa-license",
-  "company-formation",
-  "corporate-banking",
-  "contract-drafting",
-  "premium-residency",
-  "investment-funds",
-];
+
 (async () => {
   const titles = new Set();
   let pages = 0;
   for (const lang of ["ar", "en", "zh"]) {
     await Promise.all(
-      ["", "/packages", ...slugs.map((s) => "/services/" + s)].map(async (route) => {
+      ["", "/packages", "/faq", ...slugs.map((s) => "/services/" + s)].map(async (route) => {
         const path = (lang === "ar" ? "" : "/" + lang) + route || "/";
         const r = await fetch(base + path);
         assert.equal(r.status, 200, path);
@@ -38,7 +31,7 @@ const slugs = [
           1,
           path + " H1",
         );
-        assert((html.match(/<h2(?:\s|>)/g) || []).length >= (route === "/packages" ? 0 : 3), path + " H2");
+        assert((html.match(/<h2(?:\s|>)/g) || []).length >= (["/packages","/faq"].includes(route) ? 0 : 3), path + " H2");
         const canonical = (html.match(/<link rel="canonical" href="([^"]+)"/) ||
           [])[1];
         assert.equal(
@@ -77,8 +70,7 @@ const slugs = [
     );
   }
   const sitemap = await (await fetch(base + "/sitemap.xml")).text();
-  const baselinePaths=["", "/packages", ...slugs.map(slug=>"/services/"+slug)]
-    .flatMap(route=>["ar","en","zh"].map(lang=>(lang==="ar"?"":"/"+lang)+route||"/"));
+  const baselinePaths=PUBLIC_PATHS;
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   for(const extra of audited.extra){
     const response=await fetch(base+extra.path);
