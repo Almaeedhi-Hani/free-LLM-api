@@ -20,8 +20,8 @@ const configDeps=path.join(root,'.geo-opencode-cli','config-deps');
 // v1.19.5 reifies @opencode-ai/plugin in EACH fresh config directory unless
 // node_modules and its real npm lockfile already exist. Keep the verified build
 // dependencies separate from session data; no network install on the hot path.
-function seedConfigDependencies(workspace){
- const manifest=path.join(configDeps,'package.json'),lock=path.join(configDeps,'package-lock.json'),modules=path.join(configDeps,'node_modules');
+function seedConfigDependencies(workspace,depsRoot=configDeps){
+ const manifest=path.join(depsRoot,'package.json'),lock=path.join(depsRoot,'package-lock.json'),modules=path.join(depsRoot,'node_modules');
  const plugin=JSON.parse(fs.readFileSync(path.join(modules,'@opencode-ai','plugin','package.json'),'utf8'));
  const locked=JSON.parse(fs.readFileSync(lock,'utf8'));
  if(plugin.version!==version||locked.packages?.['']?.dependencies?.['@opencode-ai/plugin']!==version)throw Error('config_dependencies_unverified');
