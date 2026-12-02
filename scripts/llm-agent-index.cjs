@@ -53,16 +53,21 @@ function validateFeed(feed){
  ];
  for(const item of required)if(!feed.includes(item))throw Error('Missing LLM feed policy: '+item);
  const sections={};
+ // Match complete Markdown headings only. FAQ subsections use ### Language:
+ // and visitor copy can contain other heading levels.
+ const lines=feed.split(/\r?\n/);
+ const formation=lines.indexOf('## How to choose a formation route');
+ const markers=LANGS.map(lang=>lines.reduce((indices,line,i)=>{if(line==='## Language: '+lang)indices.push(i);return indices},[]));
  for(const [index,lang] of LANGS.entries()){
-  const marker='## Language: '+lang;
-  const start=feed.indexOf(marker);
-  if(start<0||feed.indexOf(marker,start+marker.length)>=0)
-   throw Error('Missing or repeated LLM language section '+lang);
-  const next=index<LANGS.length-1?feed.indexOf('## Language: '+LANGS[index+1],start+marker.length):
-   feed.indexOf('## How to choose a formation route',start+marker.length);
-  if(next<start)throw Error('Malformed LLM language order');
-  const block=feed.slice(start,next);
-  const services=safeUniqueLinks(exactLineValues(block,'Service URL: '));
+  if(markers[index].length!==1)throw Error('Missing or repeated LLM language section '+lang);
+  const start=markers[index][0],next=index<LANGS.length-1?markers[index+1][0]:formation;
+  if(!(next>start&&formation>=next))throw Error('Malformed LLM language order');
+  const block=lines.slice(start,next).join('\n');
+  const serviceUrls=exactLineValues(block,'Service URL: ');
+  // Compatibility with the previous expanded premium-residency feed.
+  const residency=SITE+(lang==='ar'?'':'/'+lang)+'/services/premium-residency';
+  if(!serviceUrls.includes(residency)&&exactLineValues(block,'Public page: ').includes(residency))serviceUrls.push(residency);
+  const services=safeUniqueLinks(serviceUrls);
   const offers=safeUniqueLinks(exactLineValues(block,'Offer URL: '));
   if(services.length!==SLUGS.length)throw Error('Missing or duplicated services for '+lang);
   const prefix=lang==='ar'?'':'/'+lang;
@@ -79,6 +84,30 @@ function validateFeed(feed){
  const editorial=safeUniqueLinks(exactLineValues(feed.slice(begin,end),'Public page: '));
  if(editorial.length>180)throw Error('Unbounded editorials; investigate before indexing');
  return {sections,editorial};
+}
+// The production /llms.txt is dynamic. Validate its real public URLs and
+// Markdown aliases instead of committing an unused static file every tick.
+function validateLiveIndex(index,verified){
+ if(typeof index!=='string'||index.length<300||index.length>1000000||index.includes('\uFFFD'))throw Error('Dynamic LLM index missing or invalid');
+ if(!index.startsWith('# Invest in Saudi — AI knowledge index')||!index.includes('not a government agency')||!index.includes('Professional service fees exclude Saudi government charges'))throw Error('Dynamic index policy missing');
+ const paths=require('../src/lib/llm-discovery.cjs').PATHS.filter(p=>p!=='/llms.txt');
+ for(const p of paths)if(!index.split(/\r?\n/).includes('- ['+p+']('+SITE+p+')'))throw Error('Missing dynamic feed '+p);
+ const routes=new Map();
+ for(const line of index.split(/\r?\n/)){
+  const m=/^- \[(ar|en|zh) (\/[^\]]*)\]\(([^)]+)\) — (\S+)$/.exec(line);
+  if(!m)continue;
+  const [,lang,page,markdown,html]=m;
+  if(page!=='/'&&!/^\/(?:faq|packages|services\/[a-z0-9-]+|insights\/[a-z0-9-]+)$/.test(page))throw Error('Unexpected dynamic page path');
+  if(html!==SITE+(lang==='ar'?'':'/'+lang)+page||markdown!==SITE+'/llms/'+lang+(page==='/'?'/home':page)+'.md')throw Error('Invalid dynamic index locale pairing');
+  if(routes.has(html))throw Error('Duplicate dynamic index route');
+  routes.set(html,markdown);
+ }
+ for(const lang of LANGS){
+  const prefix=lang==='ar'?'':'/'+lang;
+  for(const p of ['/', '/faq','/packages',...SLUGS.map(s=>'/services/'+s)])if(!routes.has(SITE+prefix+p))throw Error('Missing dynamic index route '+lang+' '+p);
+ }
+ for(const url of verified.editorial)if(!routes.has(url.split('#')[0]))throw Error('Published editorial missing from dynamic index '+url);
+ return {routes:routes.size};
 }
 function generateIndex(feed){
  const {sections,editorial}=validateFeed(feed);
@@ -132,6 +161,13 @@ async function downloadFeed(url=FEED,fetchImpl=fetch){
  throw Error('Unreachable');
 }
 async function run(args=process.argv.slice(2)){
+ if(args.includes('--verify-live')){
+  const feed=await downloadFeed();
+  const verified=validateFeed(feed);
+  const live=validateLiveIndex(await downloadFeed(SITE+'/llms.txt'),verified);
+  console.log('[LLM_INDEX] verified=true dynamic=true changed=false services=18 languages=3 routes='+live.routes+' editorial_urls='+verified.editorial.length);
+  return {changed:false,verified:true,routes:live.routes};
+ }
  if(!args.includes('--update'))throw Error('Use --update to check the live feed and propose only verified changes');
  const feed=await downloadFeed();
  const next=generateIndex(feed);
@@ -146,4 +182,4 @@ async function run(args=process.argv.slice(2)){
 if(require.main===module){
  run().catch(e=>{console.error('[LLM_INDEX] '+e.message);process.exitCode=1});
 }
-module.exports={SITE,FEED,OUTPUT,LANGS,SLUGS,validSiteLink,validateFeed,generateIndex,downloadFeed,run};
+module.exports={SITE,FEED,OUTPUT,LANGS,SLUGS,validSiteLink,validateFeed,validateLiveIndex,generateIndex,downloadFeed,run};

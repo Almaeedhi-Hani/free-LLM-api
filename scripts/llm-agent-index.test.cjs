@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {
- SITE,FEED,LANGS,SLUGS,validSiteLink,validateFeed,generateIndex
+ SITE,FEED,LANGS,SLUGS,validSiteLink,validateFeed,validateLiveIndex,generateIndex
 }=require('./llm-agent-index.cjs');
 const policy=[
  '# Independent Saudi investor services',
@@ -44,6 +44,19 @@ const raw=makeFeed();
 const validated=validateFeed(raw);
 assert.equal(validated.sections.ar.services.length,6);
 assert.equal(validated.sections.zh.offers.length,2);
+// Production includes language labels at a different Markdown level inside FAQs.
+const faqHeadings=raw+'\n### Language: ar\nQ: fixture\n### Language: en\n### Language: zh\n';
+assert.equal(validateFeed(faqHeadings).sections.ar.services.length,6);
+assert.throws(()=>validateFeed(raw+'\n## Language: ar\n'),/repeated/);
+assert.equal(validateFeed(raw.replace('Service URL: '+SITE+'/services/premium-residency','Public page: '+SITE+'/services/premium-residency')).sections.ar.services.length,6);
+function dynamicIndex(){
+ const paths=require('../src/lib/llm-discovery.cjs').PATHS.filter(p=>p!=='/llms.txt');
+ return ['# Invest in Saudi — AI knowledge index','Independent private Saudi investor services provider; not a government agency.','Professional service fees exclude Saudi government charges',...paths.map(p=>'- ['+p+']('+SITE+p+')'),...LANGS.flatMap(lang=>['/','/faq','/packages',...SLUGS.map(s=>'/services/'+s)].map(p=>'- ['+lang+' '+p+']('+SITE+'/llms/'+lang+(p==='/'?'/home':p)+'.md) — '+SITE+(lang==='ar'?'':'/'+lang)+p))].join('\n');
+}
+assert.equal(validateLiveIndex(dynamicIndex(),validated).routes,27);
+assert.throws(()=>validateLiveIndex(dynamicIndex().replace(SITE+'/zh/faq',SITE+'/en/faq'),validated),/locale pairing/);
+assert.throws(()=>validateLiveIndex(dynamicIndex(),validateFeed(makeFeed([SITE+'/en/insights/fixture']))),/missing from dynamic/);
+console.log('PASS dynamic index validates real trilingual links and FAQ heading levels');
 const baseline=generateIndex(raw);
 assert(baseline.includes('## Arabic / العربية (ar)'));
 assert(baseline.includes('## English (en)'));

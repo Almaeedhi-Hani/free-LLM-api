@@ -60,7 +60,7 @@ function residencyText(l:KnowledgeLocale,siteUrl:string){
  '## '+residencyLabels.steps[l],...residencySteps.map(x=>x[l]),
  '## '+residencyLabels.faq[l],...residencyFaqs.flatMap(f=>['Q: '+f.q[l],'A: '+f.a[l]]),
  ...residencySources.map(s=>s.title[l]+': '+s.url),
- 'Public page: '+siteUrl+localPath(l,'/services/premium-residency')].join('\n');
+ 'Service URL: '+siteUrl+localPath(l,'/services/premium-residency'),'Public page: '+siteUrl+localPath(l,'/services/premium-residency')].join('\n');
 }
 function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
  return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],

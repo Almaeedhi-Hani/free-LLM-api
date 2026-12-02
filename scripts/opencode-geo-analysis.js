@@ -419,7 +419,15 @@ async function generateResearch(direct,prompt,model,timeoutMs){
   logStage('GEO_ENGINE',JSON.stringify({engine:'opencode_agent',provider:model.split(':')[0],requests:trial.requests||0,skill_calls:trial.skillCalls||0,status:trial.data?'result':trial.error||'unavailable'}));
   if(trial.data||trial.requests>0||!agent.isLocalFailure(trial.error))return trial;
  }
- const result=await direct.generate(prompt,model,{timeoutMs});
+ let result;
+ const provider=model.split(':')[0];
+ if(provider==='openrouter'){
+  const router=require('../src/lib/geo-openrouter-review.cjs');
+  const trial=await router.runProposalReview({prompt,deadlineMs:Math.min(45000,timeoutMs),assessResults:rows=>({status:'research_proposal',data:rows[0]?.data})});
+  result=trial.data?{data:trial.data,model,provider}:{error:trial.reason||'provider_unavailable',model};
+ }else if(process.env['GEO_REPAIR_'+provider.toUpperCase()+'_FREE_ONLY']!=='true'){
+  result={error:'free_account_confirmation_missing',model};
+ }else result=await direct.generate(prompt,model,{timeoutMs,strictQuota:true});
  logStage('GEO_ENGINE',JSON.stringify({engine:'direct_api_fallback',provider:model.split(':')[0],status:result.data?'result':result.error||'unavailable'}));
  return result;
 }
@@ -497,7 +505,7 @@ async function stageGeoAnalysis() {
       if(valid){unavailableModels.delete(model);response=trial;responseEvidence=evidence;break}
       const reason=String(trial.error||(data?'invalid_model_response':'unparseable JSON')).slice(0,70);
       attempts.push({model,reason});
-      if(reason==='rate_limited'||reason==='quota_exhausted'||reason==='provider_quota_cooldown')quotaLimitedModels.add(model);
+      if(['rate_limited','quota_exhausted','provider_quota_cooldown','free_account_confirmation_missing','verified_daily_budget_missing','reserve_protected','free_account_unverified','daily_quota_unverified'].includes(reason))quotaLimitedModels.add(model);
       if(direct||reason==='timeout'||reason==='rate_limited'||reason.startsWith('Command failed'))
         unavailableModels.add(model);
       logStage('GEO_ANALYSIS',lang+' free model unavailable: '+model+' '+reason);

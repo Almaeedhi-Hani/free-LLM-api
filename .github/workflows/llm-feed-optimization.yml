@@ -56,6 +56,14 @@ jobs:
         run: |
           set -euo pipefail
           # Strict public GET with three languages, fee disclaimers, and own-domain URLs.
+          # /llms.txt now resolves to the dynamic index. Static regeneration
+          # is retained only as an explicitly selected legacy maintenance path.
+          if [ "${{ vars.LLM_LEGACY_STATIC_INDEX }}" != true ]; then
+            node scripts/llm-agent-index.cjs --verify-live
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+            echo 'Dynamic index verified; no static PR or redeployment needed.'
+            exit 0
+          fi
           node scripts/llm-agent-index.cjs --update
           git add -N public/llms.txt
           if git diff --quiet -- public/llms.txt; then
@@ -181,6 +189,6 @@ jobs:
             echo "- Cadence gate: ${GATE:-unknown}"
             echo "- Meaningful index change: ${CHANGED:-not_checked}"
             echo '- No index change means no PR or redeployment.'
-            echo '- Existing canonical API feed is dynamic; validation gates this generated /llms.txt index only.'
+            echo '- Canonical API feed and /llms.txt are dynamic; default mode verifies live links without modifying the repository.'
             echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
