@@ -29,6 +29,16 @@ function account(data,needed=1){
  const result={free_tier:true,limit:q.limit,remaining:q.remaining,used:q.used};
  return {...result,status:q.remaining-needed>=Math.ceil(q.limit*.2)?'verified':'reserve_protected'};
 }
+// Read-only diagnostic: never expose key labels, hashes, balances in dollars,
+// or raw account metadata. No inference request is authorized by this probe.
+async function inspectFreeAccount({env=process.env,fetchFn=fetch}={}){
+ const key=typeof env.OPENROUTER_API_KEY==='string'?env.OPENROUTER_API_KEY.trim():'';
+ if(!key)return {status:'missing_credential',inference_requests:0};
+ const result=await readMetadata(()=>fetchFn(ROOT+'/key',{method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)}),'key',150000);
+ if(result.error)return {status:result.error,inference_requests:0};
+ const verified=account(result.data);
+ return {status:verified.status,free_tier:result.data.is_free_tier===true,daily_quota_evidence:typeof verified.limit==='number',inference_requests:0};
+}
 async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResults,deadlineMs=180000,maxModels=3}={},requiredResults=2){
  const out={status:'blocked',publicationAuthorized:false,independentGatewayVerified:false,requests:0,reviewers:[],attempts:[]};
  if(typeof prompt!=='string'||!prompt||prompt.length>75000||typeof assessResults!=='function')return {...out,reason:'invalid_review_input'};
@@ -108,4 +118,4 @@ async function reviewCandidate(packet,{env=process.env,fetchFn=fetch}={}){
   return {status:r.status==='shadow_consensus'?'openrouter_shadow_pass':'blocked',reason:r.reason||r.status,reviewedClaims:r.reviewedClaims||0};
  }});
 }
-module.exports={account,readMetadata,runReviews,runProposalReview,reviewCandidate};
+module.exports={account,readMetadata,inspectFreeAccount,runReviews,runProposalReview,reviewCandidate};
