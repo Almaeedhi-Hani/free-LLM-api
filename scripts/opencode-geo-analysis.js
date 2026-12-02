@@ -623,11 +623,13 @@ async function saveGEOStage(stage, items) {
       catch {return {status:'partial',saved:0,error:'Invalid GEO API response (HTTP '+res.status+')'}}
       const count=payload?.saved?.[stage] ?? 0;
       const skipped=payload?.reviewer_excluded?.[stage] ?? 0;
+      const deferred=stage==='goals'?Object.values(payload?.goals_deferred||{}):[];
+      const goalDeferred=deferred.every(n=>Number.isSafeInteger(n)&&n>=0)?deferred.reduce((a,b)=>a+b,0):-1;
       // Corrected items are *not* stored. A trusted skip count is an
       // intentional reviewer decision, not a reason to retry old content.
       if(Number.isInteger(count)&&count>=0&&Number.isInteger(skipped)&&skipped>=0&&
-         count+skipped===items.length&&res.ok&&payload?.ok===true)
-        return {status:'success',saved:count,reviewer_excluded:skipped};
+         goalDeferred>=0&&count+skipped+goalDeferred===items.length&&res.ok&&payload?.ok===true)
+        return {status:'success',saved:count,reviewer_excluded:skipped,goals_deferred:goalDeferred};
       // Normalization and draft quality checking happen before this stage writes.
       // An ambiguous response can never be used as a reason to split or replay drafts.
       const draftQualityRejected=stage==='drafts' && res.status===502 &&
@@ -703,9 +705,9 @@ async function stageGoals() {
  const status=rejected.length?'partial':saved.status;
  const error=rejected.length?'Rejected '+rejected.length+' malformed goal(s)'+(saved.error?'; '+saved.error:''):saved.error;
  stageResults.goals={count:generated.length,items,saved_to_api:status==='success',persisted:saved.saved,
-  defaulted_priorities:defaulted,rejected_count:rejected.length,error:error||null};
+  defaulted_priorities:defaulted,rejected_count:rejected.length,goals_deferred:saved.goals_deferred||0,error:error||null};
  console.log('[GOALS] Generated',generated.length,'valid',items.length,'neutral priorities',defaulted,
-  'rejected',rejected.length,'persisted',saved.saved,status);
+  'rejected',rejected.length,'deferred',saved.goals_deferred||0,'persisted',saved.saved,status);
  return {records_processed:saved.saved,status,error};
 }
 
