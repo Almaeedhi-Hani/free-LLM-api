@@ -31,7 +31,10 @@ async function main(){
     return {data:{id:'geo-smoke-'+called,object:'chat.completion',created:1,model:'worker',choices:[{index:0,message,finish_reason:called===1?'tool_calls':'stop'}],usage:{prompt_tokens:10,completion_tokens:10,total_tokens:20}}};
    }
   });
-  if(called!==2||!sawSkillResult||result.engine!=='opencode_agent'||result.data?.goals?.[0]?.proof!=='synthetic-only')throw Error('agent_skill_smoke_unconfirmed');
+  if(called!==2||!sawSkillResult||result.engine!=='opencode_agent'||result.data?.goals?.[0]?.proof!=='synthetic-only'){
+   console.log('[GEO_OPENCODE_SMOKE] '+JSON.stringify({called,sawSkillResult,error:result.error||null,diagnostics:result.diagnostics||null}));
+   throw Error('agent_skill_smoke_unconfirmed');
+  }
   fs.writeFileSync(agent.marker,JSON.stringify({version:agent.version,smoke:'actual_cli_skill_roundtrip',checkedAt:new Date().toISOString()}),{mode:0o600});
   console.log('[GEO_OPENCODE_RUNTIME] '+JSON.stringify({status:'verified',version:agent.version,skill_roundtrip:true,live_provider_requests:0}));
  }catch(e){
