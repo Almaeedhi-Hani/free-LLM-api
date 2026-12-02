@@ -507,7 +507,7 @@ async function stageGeoAnalysis() {
       const recovered=direct?unavailableModels.has(model):freshModels.length===0;
       const evidence=selectLocaleEvidence(all,lang,recovered?2:index===0?8:index===1?4:2);
       const timeoutMs=recovered?45000:index===0?90000:index===1?60000:45000;
-      const prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence);
+      let prompt;try{prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence)}catch(e){attempts.push({model,reason:'prompt_budget_or_skill_unavailable',requests:0});continue}
       if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory','learning'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
       const trial=direct
         ?await generateResearch(direct,prompt,model,timeoutMs,Math.min(3-localeCalls,9-actualCalls)).catch(()=>({error:'provider_unavailable',model,requests:0}))
@@ -516,7 +516,7 @@ async function stageGeoAnalysis() {
       localeCalls+=used;actualCalls+=used;
       const data=trial.data;
       const valid=data&&['opportunities','goals','drafts','editorial_actions'].every(field=>Array.isArray(data[field]));
-      if(valid){unavailableModels.delete(model);response=trial;responseEvidence=evidence;break}
+      if(valid){unavailableModels.delete(model);response=trial;responseEvidence=direct?evidence.filter(e=>JSON.parse(prompt).research_evidence.some(s=>s.id===e.id)):evidence;break}
       const reason=String(trial.error||(data?'invalid_model_response':'unparseable JSON')).slice(0,70);
       attempts.push({model,reason,...(direct?{requests:used}:{})});
       if(['rate_limited','quota_exhausted','provider_quota_cooldown','free_account_confirmation_missing','verified_daily_budget_missing','reserve_protected','free_account_unverified','daily_quota_unverified'].includes(reason))quotaLimitedModels.add(model);

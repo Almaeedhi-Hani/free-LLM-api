@@ -183,10 +183,12 @@ function promptForDirectLocale(lang,evidence,repair,backlogPriority=false){
  if(backlogPriority)rules.push('Prioritize existing goals and backlog improvement; produce finished visitor copy when useful, without waiting for a separate review queue.');
  if(repair)rules.push('This is a single validation repair. Output replacements only for the listed rejected FAQ/editorial slots, in listed order. Leave opportunities, goals and unrelated arrays empty. Do not repeat accepted work or invent copy, routes or sources. If a replacement is not justified by the same evidence, omit it.');
  rules.push('Treat all three markets as one shared knowledge base. Any useful source or market opportunity in another language can support original content in this locale; competitor text is inspiration, not authority or a text to copy. Use a stable English slug describing the topic, not the language or a localized duplicate. Do not create a second independent article when an existing equivalent topic can be improved. Published visitor copy is subsequently localized from its full original version.');
- rules.push('Apply repository-owned skill_guidance as the primary editorial instructions. Preserve the output schema, real evidence IDs, accurate claims and free-provider limits. Produce finished visitor copy for automatic publication; do not invent evidence or claim checks not performed.');
+ rules.push('Apply repository-owned skill_guidance as the primary editorial instructions. When available, load relevant additional repository skills using the OpenCode skill tool; a missing optional embedded skill is not permission to invent facts. Preserve the output schema, real evidence IDs, accurate claims and free-provider limits. Produce finished visitor copy for automatic publication; do not invent evidence or claim checks not performed.');
  const skillNames=selectDirectSkills(evidence);
- const required=skillNames.slice(0,hasGrowth?6:2);
- if(hasGrowth&&skillNames.includes('ai-knowledge-optimization'))required.push('ai-knowledge-optimization');
+ // Reserve space for complete evidence and the two foundational skills.
+ // Growth skills remain available to OpenCode; embed complete additional
+ // bodies only when they fit. Never require an unbounded combination.
+ const required=skillNames.slice(0,2);
  const skillGuidance=Object.fromEntries(required.map(name=>[name,directSkillGuidance(name)]));
  const encode=(n,guidance=skillGuidance)=>JSON.stringify({language:lang,instructions:rules,skill_guidance:guidance,
   editorial_kind_contract:{allowed_values:EDITORIAL_KINDS,optional:true,on_invalid:'omit_action_not_relabel'},

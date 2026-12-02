@@ -59,3 +59,6 @@ console.log('PASS central source labels, latest failure, stale, pending and meas
 
 assert(route.includes("Number(req.headers.get('x-w02-cron-ts'))*1000"),'signed original timestamp rather than arrival minute');
 assert(route.includes('radar_result_readback_unverified'),'verify actual saved Radar row');
+
+assert(route.includes('const since=slot||'),'Radar deduplication starts at the authenticated central slot');
+assert(route.includes('await callRadar(slot)'),'Current scheduled slot passed to Radar');

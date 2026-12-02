@@ -102,9 +102,33 @@ for(const lang of langs){
  const sample=require('./geo-opencode-planner.cjs').selectLocaleEvidence(contextual,lang,8);
  const raw=promptForDirectLocale(lang,sample),p=JSON.parse(raw);
  assert(raw.length<=15500);
- for(const name of ['growth-decision','statistical-analysis','human-behavior-communication','growth-learning','ai-knowledge-optimization'])assert(p.skill_guidance[name],name+' delivered');
+ for(const name of ['evidence-verification','content-strategy'])assert.equal(p.skill_guidance[name],directSkillGuidance(name),name+' delivered in full');
+ for(const [name,body] of Object.entries(p.skill_guidance))assert.equal(body,directSkillGuidance(name),'Never truncate optional skill '+name);
  for(const kind of ['goal','gsc','performance','inventory'])assert(p.research_evidence.some(e=>e.kind===kind),'Stored context '+kind+' delivered');
  assert(p.research_evidence.some(e=>e.kind==='competitor_candidate'),'Retain real research evidence');
  assert(p.instructions.some(x=>x.includes('Operational records guide priority')));
 }
-console.log('PASS bounded growth data and behavior/statistics/goal/learning skills in all three direct prompts');
+// Reproduce the production combination of official, goal, learning and
+// performance records with long metadata and both initial and repair requests.
+for(const lang of langs){
+ const evidence=[
+  {type:'official_candidate',source:'official_live_html'},
+  {type:'official_candidate',source:'official_live_html'},
+  {type:'goal',source:'agent_goals'},
+  {type:'gsc',source:'gsc_daily_metrics'},
+  {type:'performance',source:'stored_impact_summary'},
+  {type:'learning',source:'stored_processing_outcomes'},
+  {type:'inventory',source:'content_store'},
+  {type:'competitor_candidate',source:'search'}
+ ].map((e,i)=>({...e,id:'production-evidence-'+i,language:lang,name:'Grounded source '.repeat(20),url:'https://example.org/'+('a'.repeat(280))+i,snippet:'Recorded evidence '.repeat(30)}));
+ for(const repair of [undefined,{editorial_actions:[{index:0,reason:'unknown_kind'}],drafts:[]}]){
+  const raw=promptForDirectLocale(lang,evidence,repair,true),p=JSON.parse(raw);
+  assert(raw.length<=15500,'Production prompt overflow');
+  assert(p.research_evidence.length>0);
+  assert(p.research_evidence.some(e=>e.id===evidence[0].id));
+  for(const e of p.research_evidence)assert(evidence.some(r=>r.id===e.id));
+  for(const [name,body] of Object.entries(p.skill_guidance))assert.equal(body,directSkillGuidance(name));
+  assert(p.skill_guidance['evidence-verification']&&p.skill_guidance['content-strategy']);
+ }
+}
+console.log('PASS bounded growth context and production mixed evidence with full optional skills under the existing prompt budget');

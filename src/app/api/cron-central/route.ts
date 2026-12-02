@@ -68,11 +68,12 @@ async function saveWeeklyReport():Promise<{task:'weekly';status:string;week_key:
   if(!result.saved?.week_key||!result.saved?.verified_at)throw new Error('weekly_report_readback_unverified');
   return {task:'weekly',status:'verified',week_key:result.saved.week_key};
 }
-async function recentRadarCompleted():Promise<boolean>{
+async function recentRadarCompleted(slot?:string):Promise<boolean>{
   const base=process.env.SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!base||!key)throw new Error('radar_readback_credentials_missing');
-  const since=new Date(Date.now()-3*3600_000).toISOString();
+  // A prior slot's run must not suppress this slot merely because it started seconds late.
+  const since=slot||new Date(Date.now()-3*3600_000).toISOString();
   const url=base.replace(/\/$/,'')+'/rest/v1/analysis_runs?select=id&run_type=eq.radar&status=eq.success&started_at=gte.'+
     encodeURIComponent(since)+'&limit=1';
   const r=await fetch(url,{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000),cache:'no-store'});
@@ -81,8 +82,8 @@ async function recentRadarCompleted():Promise<boolean>{
   if(!Array.isArray(json))throw new Error('radar_readback_malformed');
   return json.length>0;
 }
-async function callRadar():Promise<{task:'W02';status:string;run_id?:string}>{
-  if(await recentRadarCompleted())return {task:'W02',status:'skipped_recent_success'};
+async function callRadar(slot?:string):Promise<{task:'W02';status:string;run_id?:string}>{
+  if(await recentRadarCompleted(slot))return {task:'W02',status:'skipped_recent_success'};
   const secret=process.env.CRON_SECRET;
   if(!secret)throw new Error('radar_bearer_secret_missing');
   const base=process.env.NEXT_PUBLIC_SITE_URL||'https://free-llm-api-1-didl.onrender.com';
@@ -133,7 +134,7 @@ export async function POST(req:NextRequest){
   for(const task of tasks){
     // Review and Radar may run concurrently, but W01 must not overwrite the content snapshot under review.
     if(task==='master')await review;
-    try{results.push(task==='W02'?await callRadar():task==='weekly'?await saveWeeklyReport():await dispatchGitHub(task,token,slot));}
+    try{results.push(task==='W02'?await callRadar(slot):task==='weekly'?await saveWeeklyReport():await dispatchGitHub(task,token,slot));}
     catch(e){results.push({task,status:'error',reason:e instanceof Error?e.message:'failed'});}
   }
   const failed=results.some(x=>(x as {status?:string}).status==='error');
