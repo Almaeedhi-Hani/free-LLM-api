@@ -229,16 +229,16 @@ test('semantic shadow contract binds trilingual claim coverage to source passage
  assert.equal(prepare({...base,fields:Array.from({length:21},(_,i)=>'Claim '+i)}),null);
 });
 
- test('publication diagnostics share the production version gate and avoid stale sensitive permission claims',()=>{
+ test('publication diagnostics distinguish skill-first publishing from independent evidence review',()=>{
  const fs=require('node:fs');
  const runner=fs.readFileSync('src/lib/geo/publication/runner.ts','utf8');
  const gate=fs.readFileSync('src/lib/telegram-ops-advanced-evidence.ts','utf8');
  const dry=runner.slice(runner.indexOf(' if(dryRun){'),runner.indexOf(' // A legacy RPC'));
- assert(dry.includes('autoPublicationBlockReason')&&dry.includes('ready_for_live_probe:readyForProbe'));
+ assert(dry.includes("source_requirement:'skill_first'")&&dry.includes('dry_run_only:true'));
  assert(!dry.includes('liveAutoPublicationReceipt')&&!dry.includes('restCall('));
  assert(gate.includes("if(x.item.risk_level!=='low'&&!allowHighRisk)return 'sensitive_publication_disabled'"));
  assert(gate.includes('return autoPublicationBlockReason(x,allowHighRisk)===null'));
- assert(runner.includes('verifier.canProbeAutoPublication')&&runner.includes('verifier.liveAutoPublicationReceipt'));
+ assert(runner.includes('rpc/geo_skill_publication_contract_version')&&runner.includes('rpc/geo_commit_skill_publication')&&runner.includes('rpc/geo_commit_skill_faq'));
  const ui=fs.readFileSync('src/components/admin/impact/PublicationControls.tsx','utf8');
  assert(!ui.includes('دون اشتراط مصدرين')&&!ui.includes('لا يلزم مصدران'));
  assert(ui.includes('الكتالوج المعتمد')&&ui.includes('changeSensitive(!autoStatus?.allow_high_risk)'));
@@ -318,7 +318,7 @@ test('routed exact proof: catalog scope, one official authority, mixed sources, 
 });
 
 test('backlog repair preserves default cap and adds bounded balanced batch',()=>{const e=require('../src/lib/telegram-ops-advanced-evidence.cjs');const rows=Array.from({length:24},(_,i)=>({kind:i<12?'faq':'editorial',item:{id:'i'+i}}));assert.equal(e.selectReviewBatch(rows,12).length,12);assert.equal(e.selectReviewBatch(rows,99).length,12);assert.equal(e.selectReviewBatch(rows,12).filter(x=>x.kind==='faq').length,6);});
-test('model repairs are proposals only, bounded and source anchored',()=>{const r=require('../src/lib/geo-backlog-repair.cjs');assert.equal(r.snippets('investment registration',[{url:'https://example.gov.sa',sentences:['Investment registration information','x'.repeat(451)]}]).length,1);assert.equal(r.proposals([{data:{goals:[{slot:0,q:'valid'},{slot:0,q:'duplicate'},{slot:8,q:'invalid'}]}}],1).length,1);assert(r.prompt([]).includes('exact sentence'));});
+test('model repairs are proposals only, bounded and source anchored',()=>{const r=require('../src/lib/geo-backlog-repair.cjs');assert.equal(r.snippets('investment registration',[{url:'https://example.gov.sa',sentences:['Investment registration information','x'.repeat(451)]}]).length,1);assert.equal(r.proposals([{data:{goals:[{slot:0,q:'valid'},{slot:0,q:'duplicate'},{slot:8,q:'invalid'}]}}],1).length,1);const task=JSON.parse(r.prompt([])).task;assert(task.includes('Paraphrase and translate supported facts accurately')&&task.includes('never invent facts')&&task.includes('Do not publish directly.'));});
 
 test('backlog reserves blocked capacity, prioritizes catalog repair, keeps fresh work and cooldown',()=>{
  const e=require('../src/lib/telegram-ops-advanced-evidence.cjs'),r=require('../src/lib/geo-backlog-repair.cjs');
@@ -328,8 +328,9 @@ test('backlog reserves blocked capacity, prioritizes catalog repair, keeps fresh
  const chosen=r.selectBacklogBatch([...fresh,...blocked],e.selectReviewBatch,x=>r.repairDue(x.item.review_preflight,now),x=>x.item.id==='old3');
  assert.equal(chosen.length,12);assert(chosen.includes(blocked[3]));assert.equal(chosen.slice(0,4).filter(x=>blocked.includes(x)).length,4);assert(chosen.some(x=>fresh.includes(x)));
  assert(!r.repairDue({...blocked[0].item.review_preflight,checked_at:new Date(now-1000).toISOString()},now));
- assert(!r.repairDue({...blocked[0].item.review_preflight,repair_version:r.VERSION},now));
- assert(!r.repairDue({...blocked[0].item.review_preflight,archived:true},now));
+ assert(r.repairDue({...blocked[0].item.review_preflight,repair_version:r.VERSION},now));
+ assert(!r.repairDue({...blocked[0].item.review_preflight,repair_version:r.VERSION,repair_attempted_at:new Date(now-1000).toISOString()},now));
+ assert(r.repairDue({...blocked[0].item.review_preflight,archived:true},now));
  assert(!r.repairDue({...blocked[0].item.review_preflight,reason:'policy_unavailable_or_excluded'},now));
 });
 test('known fee-boundary FAQ uses actual deployed disclosure and remains exact-proof gated',async()=>{
@@ -354,11 +355,12 @@ test('known fee-boundary FAQ uses actual deployed disclosure and remains exact-p
  const master=fs.readFileSync('.github/workflows/v3-production-orchestrator.yml','utf8');assert(master.includes('publication_owned_by_master: true'));
  assert(fs.readFileSync('.github/workflows/geo-analysis.yml','utf8').includes('!inputs.publication_owned_by_master'));
 });
-test('backlog priority keeps research but prevents new visitor proposals above capacity',()=>{
+test('backlog priority preserves useful visitor output and bounded validation repairs',()=>{
  const fs=require('node:fs');
  const worker=fs.readFileSync('scripts/opencode-geo-analysis.js','utf8');
- assert(worker.includes('backlog_pending>=12')&&worker.includes('result.deferred_backlog')&&worker.includes('result.drafts=[];result.editorial_actions=technical'));
- assert(worker.includes('const repair=direct&&!backlogPriority'));
+ assert(worker.includes('backlog_pending>=12')&&worker.includes('process existing topics first')&&worker.includes('retain validated visitor output'));
+ const planner=fs.readFileSync('scripts/geo-opencode-planner.cjs','utf8');assert(planner.includes('Prioritize existing goals and backlog improvement'));
+ assert(worker.includes('const repair=direct&&actualCalls<10'));
 });
 
 test('official topic recovery recognizes observed register-a-company and foreign investment questions',()=>{
