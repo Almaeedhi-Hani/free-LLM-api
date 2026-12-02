@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {revisionCoverage,finalizedWindows,rankableWindows}=require('../.market-handoff-test-build/gsc-revision-coverage.js');
+const event={id:'p',target_path:'/en/services/company-formation',published_at:'2026-11-20T13:00:00Z'};
+const rows=[{metric_date:'2026-11-18'},{metric_date:'2026-11-18'},{metric_date:'2026-11-21'}];
+const dates=['2026-11-18','2026-11-19','2026-11-21','2026-11-22'];
+const days=dates.map(metric_date=>({metric_date,status:'success_with_data'}));
+const context={dayOutcomes:days,revisions:[event,{id:'p2',target_path:event.target_path,published_at:'2026-11-22T03:00:00Z'},{id:'p3',target_path:'/faq',published_at:'2026-11-21T00:00:00Z'}]};
+const partial=revisionCoverage(event,rows,2,context);
+assert.deepEqual(partial,{before:{expected:2,observed:1,finalized:2},after:{expected:2,observed:1,finalized:2},overlapping_revisions:1});
+assert(finalizedWindows(partial));assert(!rankableWindows(partial));
+const full=dates.map(metric_date=>({metric_date}));
+assert(!rankableWindows(revisionCoverage(event,full,2,context)));
+assert(rankableWindows(revisionCoverage(event,full,2,{dayOutcomes:days,revisions:[event]})));
+assert(!rankableWindows(revisionCoverage(event,full,2,{dayOutcomes:days})));
+assert(!finalizedWindows(revisionCoverage(event,full,2,{})));
+console.log('PASS GSC revision coverage: missing page days remain unknown, finalized days separate, overlap excluded from ranking');

@@ -79,7 +79,7 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   read('gsc',()=>readRows<QueryRow>('gsc_daily_metrics',{select:'property,metric_date,dimension,dimension_value,clicks,impressions,position,captured_at',property:'eq.'+property,dimension:'in.(page,query)',and:'(metric_date.gte.'+start+',metric_date.lte.'+until+')',order:'metric_date.desc'})),
   read('gsc_coverage',()=>readRows<DayOutcome>('gsc_sync_day_outcomes',{select:'metric_date,status',property:'eq.'+property,and:'(metric_date.gte.'+start+',metric_date.lte.'+until+')'})),
   read('leads',()=>readRows<ConfirmedLeadEvent>('impact_lead_events',{select:'source_path,attribution,occurred_at,locale',occurred_at:'gte.'+new Date(now.getTime()-28*day).toISOString()})),
-  read('revisions',()=>readRows<PublicationRevision>('geo_publication_events',{select:'id,item_id,target_path,language,status,published_at',status:'eq.published',published_at:'gte.'+start+'T00:00:00Z',order:'published_at.desc'})),
+  read('revisions',()=>readRows<PublicationRevision>('geo_publication_events',{select:'id,item_id,target_path,language,status,published_at',published_at:'gte.'+start+'T00:00:00Z',order:'published_at.desc'})),
   read('ai',()=>readRows<AIObservation>('impact_ai_observations',{select:'provider,page_path,result,verification_status,observed_at',observed_at:'gte.'+new Date(now.getTime()-28*day).toISOString()})),
   read('content',()=>getContent()),
   read('feedback',()=>getGeoFeedbackIndex())
@@ -101,8 +101,8 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
  const oldCoverage=new Set((coverage||[]).filter(r=>r.metric_date>=start&&r.metric_date<currentFrom&&['success_with_data','success_no_data'].includes(r.status)).map(r=>r.metric_date)).size;
  let leadTotals:ReturnType<typeof summarizeConfirmedLeads>|null=null;
  if(leads)try{leadTotals=summarizeConfirmedLeads(leads)}catch{sources.leads='invalid'};
- const activeRevisions=(revisions||[]).filter(r=>published.some(e=>e.id===r.item_id&&editorialPath(e)===r.target_path));
- const effects=rankObservedRevisions(activeRevisions.map(r=>compareRevisionImpact(r,gscRows,7,property,now)));
+ const activeRevisions=(revisions||[]).filter(r=>r.status==='published'&&published.some(e=>e.id===r.item_id&&editorialPath(e)===r.target_path));
+ const effects=rankObservedRevisions(activeRevisions.map(r=>compareRevisionImpact(r,gscRows,7,property,now,{dayOutcomes:coverage||undefined,revisions:revisions||undefined})));
  const feedStats=knowledgeMetrics();
  const knownKeywords=new Set(keywords.filter(k=>clean(k.term||k.keyword)).map(k=>norm((k.term||k.keyword)!)));
  for(const lang of LANGS){
@@ -111,9 +111,13 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   for(const g of focusGoals(localeGoals,now.getTime(),3)){
    const linked=oppById.get(g.related_opportunity_id||'');
    const criteria=Array.isArray(g.success_metrics)?g.success_metrics.length:0;
+   const target=g.success_metrics?.find(m=>m.metric===publicationMetric&&m.target==='1')?.measurement;
+   const measuredPath=canonicalImpactOrigin(target);
+   const observed=measuredPath?pageSummary.pages[measuredPath]:undefined;
+   const targetSignal=measuredPath?'target='+measuredPath+'; '+(observed?'gsc_observed_days='+observed.observedDays+'; impressions='+observed.impressions+'; clicks='+observed.clicks+'; ':'gsc_page_rows=unknown; '):'';
    const linkedItems=pending.filter(e=>e.evidence_ids?.includes(goalEvidenceId(g.id))).length;
    const linkedPublished=published.filter(e=>e.evidence_ids?.includes(goalEvidenceId(g.id))).length;
-   push({id:goalEvidenceId(g.id),type:'goal',source:'agent_goals',language:lang,name:short(g.title,145),snippet:short('status='+g.status+'; priority='+g.priority+'; measurable_criteria='+criteria+'; linked_pending='+linkedItems+'; linked_published='+linkedPublished+'; '+(linked?'opportunity='+short(linked.title,80)+'; ':'')+(clean(g.description)?short(g.description,100):''),280),observed_at:safeDate(g.updated_at)});
+   push({id:goalEvidenceId(g.id),type:'goal',source:'agent_goals',language:lang,name:short(g.title,145),snippet:short('status='+g.status+'; priority='+g.priority+'; measurable_criteria='+criteria+'; linked_pending='+linkedItems+'; linked_published='+linkedPublished+'; '+targetSignal+(linked?'opportunity='+short(linked.title,80)+'; ':'')+(clean(g.description)?short(g.description,100):''),280),observed_at:safeDate(g.updated_at)});
   }
   for(const o of localeOpps.slice(0,2))
    push({id:'opp_'+o.id,type:'opportunity',source:'opportunities',language:lang,name:short(o.title,145),snippet:'priority='+o.priority+'; heuristic_score='+o.score+'; confidence='+o.confidence+'; status='+o.status});
@@ -142,11 +146,11 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   const liveTitles=published.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const pendingTitles=pending.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const liveFaq=(content?.faqs||[]).filter(f=>inferFeedbackLanguage(f.q)===lang&&!excludesFaq(memory,f.q)&&clean(f.q)).slice(-1).map(f=>short(f.q,65));
-  const impact=effects.find(e=>pathLanguage(e.targetPath)===lang);
+  const impact=effects.find(e=>pathLanguage(e.targetPath)===lang&&e.score!==null)||effects.find(e=>pathLanguage(e.targetPath)===lang);
   const samples=(ai||[]).filter(e=>canonicalImpactOrigin(e.page_path)&&pathLanguage(e.page_path)===lang&&e.verification_status==='manual_documented'&&['cited','mentioned','not_observed'].includes(e.result));
   const leadsForLang=leadTotals?Object.entries(leadTotals.byPage).filter(([p])=>pathLanguage(p)===lang).reduce((n,[,m])=>n+m.total,0):null;
   const countFeedback=Array.from(memory.values()).filter(f=>f.decision!=='valid'&&(f.language===lang||f.language===null)).length;
-  push({id:'performance_'+lang,type:'performance',source:'stored_impact_summary',language:lang,name:'Observed outcomes (not causal or legal proof)',snippet:short(JSON.stringify({gsc_days:coverage?currentCoverage:null,gsc_rows:gsc?pages.length:null,requests_28d:leadsForLang,ai_manual_samples:ai?samples.length:null,ai_cited:ai?samples.filter(e=>e.result==='cited').length:null,revision:impact?{path:impact.targetPath,status:impact.status,click_delta:impact.change?.clicks??null}:null}),285)});
+  push({id:'performance_'+lang,type:'performance',source:'stored_impact_summary',language:lang,name:'Observed outcomes (not causal or legal proof)',snippet:short(JSON.stringify({gsc_days:coverage?currentCoverage:null,gsc_rows:gsc?pages.length:null,requests_28d:leadsForLang,ai_manual_samples:ai?samples.length:null,ai_cited:ai?samples.filter(e=>e.result==='cited').length:null,revision:impact?{path:impact.targetPath,status:impact.status,click_delta:impact.score!==null?impact.change?.clicks??null:null}:null}),285)});
   push({id:'inventory_'+lang,type:'inventory',source:'content_store',language:lang,name:'Existing content / reviewer learning',snippet:short(JSON.stringify({feed_scope:'sitewide_process_24h',feed_bot_requests:feedStats.botRequests,top_feed:feedStats.byFeed[0]?.path||null,ai_referral_views:feedStats.aiReferrals,available:!!content,excluded:countFeedback,live:liveTitles,pending:pendingTitles,faq:liveFaq}),285)});
  }
  const backlog_pending=content?content.drafts.filter(d=>d.status==='pending'&&!d.review_preflight?.archived&&!excludesFaq(memory,d.q)).length+pending.filter(e=>!e.review_preflight?.archived&&!['technical_seo','internal_link'].includes(e.kind)).length:undefined;

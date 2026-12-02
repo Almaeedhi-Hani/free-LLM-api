@@ -25,7 +25,7 @@ export async function GET(req:NextRequest){
   const v=await fetch(base+path,{headers,cache:'no-store',signal:AbortSignal.timeout(14000)});
   if(!v.ok)throw Error('storage_'+v.status);
   const data:unknown=await v.json();
-  if(!Array.isArray(data)||data.length>=5000)throw Error('truncated_or_invalid_analytics');
+  if(!Array.isArray(data)||data.length>=1000)throw Error('truncated_or_invalid_analytics');
   return data;
  }
  try{
@@ -49,27 +49,28 @@ export async function GET(req:NextRequest){
   catch{return NextResponse.json({status:'gsc_unavailable',days,revisions:[],source:'geo_publication_events',
    publishedCount:published.length,message:'تعذر جلب قياسات GSC الكاملة؛ لا يمكن ترتيب الفرص ببيانات ناقصة.'},
    {status:503,headers:{'Cache-Control':'no-store'}});}
-  const [epochs,leadEvents]=await Promise.allSettled([
+  const [epochs,leadEvents,dayOutcomes]=await Promise.allSettled([
    read('impact_measurement_epochs?select=lead_tracking_started_at&id=eq.1&limit=1'),
    read('impact_lead_events?'+new URLSearchParams({
     select:'source_path,attribution,occurred_at,locale',
     occurred_at:'gte.'+new Date(oldest).toISOString(),limit:'5000'
-   }))
+   })),
+   read('gsc_sync_day_outcomes?'+new URLSearchParams({select:'metric_date,status',property:'eq.'+property,metric_date:'gte.'+startDate,order:'metric_date.asc',limit:'1000'}))
   ]);
   const trackingStarted=epochs.status==='fulfilled'?
    ((epochs.value[0] as {lead_tracking_started_at?:string}|undefined)?.lead_tracking_started_at||null):null;
   const leadRows=leadEvents.status==='fulfilled'?leadEvents.value as ConfirmedLeadEvent[]:null;
-  const ranked=rankObservedRevisions(published.map(event=>
-   compareRevisionImpact(event,metrics,days,property)));
+  const ranked=rankObservedRevisions(published.filter(event=>event.status==='published').map(event=>
+   compareRevisionImpact(event,metrics,days,property,new Date(),{dayOutcomes:dayOutcomes.status==='fulfilled'?dayOutcomes.value as {metric_date:string;status:string}[]:undefined,revisions:published})));
   const revisions=ranked.map(item=>({
    ...item,
    leads:leadRows?compareRevisionLeads(published.find(e=>e.id===item.eventId)!,leadRows,days,trackingStarted):
     {status:'unavailable',before:null,after:null,change:null,
      message:'لم يمكن قراءة بيانات الطلبات الفعلية.'}
   }));
-  return NextResponse.json({status:ranked.some(x=>x.status==='measured')?'partial_or_measured':'insufficient_data',
+  return NextResponse.json({status:ranked.some(x=>x.score!==null)?'partial_or_measured':'insufficient_data',
    days,source:'geo_publication_events_and_gsc',property,publications:published.length,
-   measured:ranked.filter(x=>x.status==='measured').length,
+   measured:ranked.filter(x=>x.score!==null).length,
    revisions,message:'الترتيب يعتمد على التغير المرصود في النقرات للنسخ ذات فترتين مكتملتين فقط؛ لا يثبت السببية ولا يقيس ظهور AI تلقائيًا.'},
    {headers:{'Cache-Control':'no-store'}});
  }catch(e){

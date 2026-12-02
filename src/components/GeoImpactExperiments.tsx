@@ -7,7 +7,7 @@ type Revision={
  after:{clicks:number;impressions:number;ctr:number|null;position:number|null}|null;
  change:{clicks:number;impressions:number;ctr:number|null;position:number|null}|null;
  leads:{status:string;before:number|null;after:number|null;change:number|null;message:string}|null;
- message:string;
+ message:string;score?:number|null;coverage?:{before:{expected:number;observed:number;finalized:number|null};after:{expected:number;observed:number;finalized:number|null};overlapping_revisions:number|null};
 };
 const n=(x:number|null|undefined)=>typeof x==='number'?x.toLocaleString('ar-SA'):'—';
 export default function GeoImpactExperiments({adminSecret,days}:{adminSecret:string;days:7|28|90}){
@@ -77,11 +77,13 @@ export default function GeoImpactExperiments({adminSecret,days}:{adminSecret:str
      <td className="p-2">{e.leads?.status==='measured'?
       n(e.leads.before)+' ← '+n(e.leads.after):'—'}
       <p className="text-xs text-slate-500">إسناد من المتصفح فقط</p></td>
-     <td className="p-2">{e.status==='measured'?
+     <td className="p-2">{e.status==='measured'&&e.score!==null?
       'تغير النقرات: '+(e.change!.clicks>=0?'+':'')+n(e.change!.clicks)+
       (e.change!.clicks<0?' · راجع العنوان والوصف':' · واصل المراقبة'):
       e.status==='awaiting_post_window'?'بانتظار اكتمال فترة ما بعد النشر':
-      'بيانات GSC غير كافية؛ لا يمكن ترتيب هذا التحسين'}
+      e.status==='measured'?'تغير مرصود دون ترتيب التعديل منفردًا':'بيانات GSC غير كافية؛ لا يمكن ترتيب هذا التحسين'}
+      {e.coverage&&<p className="text-xs text-slate-500">أيام الصفحة المرصودة قبل: {e.coverage.before.observed}/{e.coverage.before.expected} · بعد: {e.coverage.after.observed}/{e.coverage.after.expected} · أيام المزامنة المؤكدة: {n(e.coverage.before.finalized)} / {n(e.coverage.after.finalized)}</p>}
+      {e.coverage&&e.coverage.overlapping_revisions!==null&&e.coverage.overlapping_revisions>0&&<p className="text-xs text-amber-700">تعديلات متداخلة: {e.coverage.overlapping_revisions} — لا يمكن عزل أثر تعديل واحد.</p>}
      </td>
     </tr>)}</tbody>
    </table>

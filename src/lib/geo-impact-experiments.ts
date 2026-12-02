@@ -4,6 +4,8 @@
 import type {GscPageRecord} from './content-impact-metrics';
 import {canonicalImpactOrigin} from './impact-attribution';
 import type {ConfirmedLeadEvent} from './impact-attribution';
+import {revisionCoverage,finalizedWindows,rankableWindows} from './gsc-revision-coverage';
+import type {RevisionCoverage,RevisionCoverageContext} from './gsc-revision-coverage';
 export type ImpactDays=7|28|90;
 export type PublicationRevision={
  id:string;item_id:string;target_path:string;published_at:string;
@@ -18,7 +20,7 @@ export type ImpactDelta={
  days:ImpactDays;status:'measured'|'insufficient_data'|'awaiting_post_window'|'invalid_revision';
  before:WindowMetrics|null;after:WindowMetrics|null;
  change:{clicks:number;impressions:number;ctr:number|null;position:number|null}|null;
- message:string;score:number|null;reviewOnly:boolean;
+ message:string;score:number|null;reviewOnly:boolean;coverage?:RevisionCoverage;
 };
 const DAY=86400000;
 function utcDay(v:string):number|null {
@@ -49,7 +51,7 @@ function metrics(rows:readonly GscPageRecord[],lo:number,hi:number):WindowMetric
 }
 export function compareRevisionImpact(
  event:PublicationRevision,allRows:readonly GscPageRecord[],days:ImpactDays,
- property:string,asOf=new Date()
+ property:string,asOf=new Date(),context?:RevisionCoverageContext
 ):ImpactDelta{
  const base={eventId:event.id,targetPath:event.target_path,itemId:event.item_id,
   publishedAt:event.published_at,days,reviewOnly:true as const};
@@ -76,9 +78,12 @@ export function compareRevisionImpact(
    return u.origin===site.origin&&(u.pathname.replace(/\/$/,'')||'/')===path&&!u.search&&!u.hash;
   }catch{return false;}
  });
+ const coverage=context?revisionCoverage(event,samePage,days,context):undefined;
+ const observedBase={...base,...(coverage?{coverage}:{})};
  const before=metrics(samePage,firstDay-days*DAY,firstDay-DAY);
  const after=metrics(samePage,firstDay+DAY,firstDay+days*DAY);
- if(!before||!after)return {...base,status:'insufficient_data',before,after,change:null,score:null,
+ if(coverage&&!finalizedWindows(coverage))return {...observedBase,status:'insufficient_data',before,after,change:null,score:null,message:'لم تكتمل سجلات المزامنة المؤكدة للفترتين؛ لا يمكن احتساب تغير الأداء.'};
+ if(!before||!after)return {...observedBase,status:'insufficient_data',before,after,change:null,score:null,
   message:'أيام GSC للصفحة غير مكتملة في إحدى الفترتين؛ لا يجوز افتراض أن الأيام المفقودة تساوي صفرًا.'};
  const change={
   clicks:after.clicks-before.clicks,
@@ -86,9 +91,9 @@ export function compareRevisionImpact(
   ctr:before.ctr===null||after.ctr===null?null:after.ctr-before.ctr,
   position:before.position===null||after.position===null?null:after.position-before.position
  };
- return {...base,status:'measured',before,after,change,
+ return {...observedBase,status:'measured',before,after,change,
   // Rank only observed deltas; a score is NOT an estimated or caused conversion.
-  score:change.clicks,message:'تغير مرصود في نقرات وظهور الصفحة، وليس إثباتًا بأن التعديل هو السبب.'};
+  score:coverage&&!rankableWindows(coverage)?null:change.clicks,message:coverage&&!rankableWindows(coverage)?'تغير مرصود للصفحة، لكن تعذر عزل الإصدارات المتداخلة أو تأكيد سجلها؛ لا يُرتّب كتعديل منفرد.':'تغير مرصود في نقرات وظهور الصفحة، وليس إثباتًا بأن التعديل هو السبب.'};
 }
 export function rankObservedRevisions(revisions:readonly ImpactDelta[]):ImpactDelta[]{
  return [...revisions].sort((a,b)=>{
