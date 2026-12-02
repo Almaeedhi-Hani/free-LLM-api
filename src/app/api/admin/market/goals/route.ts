@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { listGoals, createGoal, updateGoal } from '@/lib/market-intelligence';
+import {loadGoalProgress} from '@/lib/geo-growth-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get('status') as any;
   const priority = searchParams.get('priority') as any;
   const goals = await listGoals({ status, priority });
-  return NextResponse.json({ goals });
+  const progress=await loadGoalProgress(goals).catch(()=>null);
+  return NextResponse.json({goals:goals.map(g=>({...g,publication_progress:progress?.[g.id]??null})),progress_status:progress?'available':'unavailable'},{headers:{'Cache-Control':'no-store'}});
 }
 
 export async function POST(req: NextRequest) {

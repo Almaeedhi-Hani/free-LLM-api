@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import {runTelegramTick} from '@/lib/telegram-ops-notifier';
 import {runReviewEvidenceBatch} from '@/lib/telegram-ops-advanced-evidence';
 import {runGeoTranslations} from '@/lib/geo-content-translations';
+import {reconcileGrowthGoals} from '@/lib/geo-growth-context';
+import {getGeoFeedbackIndex} from '@/lib/geo-agent-feedback';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -124,7 +126,7 @@ export async function POST(req:NextRequest){
   if(!tasks.length)return NextResponse.json({status:'idle',due:[],now:new Date().toISOString()});
   // No retries: uncertain 204 responses cannot be dispatched twice safely.
   // Optional notification sidecar; no new cron or production dispatch dependency.
-  const review=mode==='tick'?runReviewEvidenceBatch().catch(()=>({status:'unverified',processed:0,ready:0})).then(async result=>({...result,translation:await runGeoTranslations(tick.toISOString()).catch(()=>({status:'translation_unavailable'}))})):Promise.resolve({status:'not_requested'});
+  const review=mode==='tick'?runReviewEvidenceBatch().catch(()=>({status:'unverified',processed:0,ready:0})).then(async result=>({...result,translation:await runGeoTranslations(tick.toISOString()).catch(()=>({status:'translation_unavailable'})),goal_progress:await getGeoFeedbackIndex().then(reconcileGrowthGoals).catch(()=>({status:'unavailable',closed:0}))})):Promise.resolve({status:'not_requested'});
   const telegram=mode==='tick'?review.then(result=>runTelegramTick(new Date().toISOString(),result)).catch(()=>({status:'monitor_unavailable'})):Promise.resolve({status:'not_requested'});
   const results:unknown[]=[];
   const slot=mode==='tick'?tick.toISOString().slice(0,13)+':00:00Z':undefined;

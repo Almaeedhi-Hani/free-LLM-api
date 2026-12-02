@@ -36,6 +36,21 @@ const activeOpp=(o:Opportunity)=>['new','triaged','planned'].includes(o.status);
 const goalEvidenceId=(id:string)=>'goal_'+id;
 const validGoalId=(id:unknown):id is string=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
 export const publicationMetric='publish_linked_content';
+type GoalEvent=PublicationRevision&{rolled_back_at?:string|null;after_item?:{id:string;lang:string;status:string;evidence_ids?:string[]}};
+type GoalProgress={linked_pending:number;linked_published:number;publication_events:number;paths:string[];measurable:boolean;completion_event:GoalEvent|null};
+const {linkedMilestones}=require('./geo-goal-progress.cjs') as {linkedMilestones:(goal:AgentGoal,items:unknown[],events:readonly GoalEvent[])=>GoalProgress};
+function eligibleGoalItems(content:Awaited<ReturnType<typeof getContent>>,memory?:FeedbackIndex){
+ const live=LANGS.flatMap(l=>approvedEditorial(content.editorialItems,l));
+ return [...live,...content.editorialItems.filter(e=>e.status==='pending')].filter(e=>!memory||!excludesEditorial(memory,e,editorialPath(e)||undefined)).map(e=>({...e,path:editorialPath(e)})).filter(e=>e.path);
+}
+async function readGoalEvents(){
+ return readRows<GoalEvent>('geo_publication_events',{select:'id,item_id,target_path,language,status,published_at,rolled_back_at,after_item',status:'eq.published',rolled_back_at:'is.null',order:'published_at.desc'});
+}
+export async function loadGoalProgress(goals:AgentGoal[]){
+ const [content,events,memory]=await Promise.all([getContent(),readGoalEvents(),getGeoFeedbackIndex()]);
+ const items=eligibleGoalItems(content,memory);
+ return Object.fromEntries(goals.map(g=>{const {completion_event,...progress}=linkedMilestones(g,items,events);return [g.id,progress]}));
+}
 
 /** Only existing stored aggregates/operational records. No contact details,
  * raw private event IDs, customer messages, or external calls to models. */
@@ -141,32 +156,32 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
 /** A goal can be closed only with an explicit machine-verifiable metric, an
  * exact stored goal reference on current visitor copy, and a post-goal
  * publication event. Legacy/free-text goals are never closed by a model. */
-export function verifiedGoalPublication(goal:AgentGoal,content:Awaited<ReturnType<typeof getContent>>,events:readonly PublicationRevision[]):PublicationRevision|null{
- const metrics=goal.success_metrics;
- if(!activeGoal(goal)||!validGoalId(goal.id)||!Array.isArray(metrics)||metrics.length!==1||metrics[0].metric!==publicationMetric||metrics[0].target!=='1')return null;
- const target=canonicalImpactOrigin(metrics[0].measurement);
- const created=Date.parse(goal.created_at);if(!target||!Number.isFinite(created))return null;
- const live=LANGS.flatMap(l=>approvedEditorial(content.editorialItems,l)).filter(e=>editorialPath(e)===target&&e.evidence_ids?.includes(goalEvidenceId(goal.id)));
- return events.find(e=>e.status==='published'&&e.target_path===target&&Date.parse(e.published_at)>=created&&live.some(item=>item.id===e.item_id&&item.lang===e.language))||null;
+export function verifiedGoalPublication(goal:AgentGoal,content:Awaited<ReturnType<typeof getContent>>,events:readonly GoalEvent[]):GoalEvent|null{
+ if(!activeGoal(goal)||!validGoalId(goal.id))return null;
+ return linkedMilestones(goal,eligibleGoalItems(content),events).completion_event;
 }
-export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed:number;status:string}>{
+export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed:number;status:string;active?:number;measurable?:number;linked?:number;legacyLinked?:number;pendingLinked?:number}>{
  const cfg=getSupabaseCredentials();if(!cfg)return {closed:0,status:'unavailable'};
  let closed=0;
  try{
   const goals=await readRows<AgentGoal>('agent_goals',{select:'*',status:'in.(open,in_progress)',order:'created_at.asc'});
-  const candidates=goals.filter(g=>Array.isArray(g.success_metrics)&&g.success_metrics.length===1&&g.success_metrics[0].metric===publicationMetric&&!isExcluded(memory,'opportunity',g.title,inferFeedbackLanguage(g.title))&&!containsRejectedKeyword(memory,[g.title,g.description||''])).slice(0,10);
-  if(!candidates.length)return {closed:0,status:'no_measurable_linked_goals'};
-  const [content,events]=await Promise.all([getContent(),readRows<PublicationRevision>('geo_publication_events',{select:'id,item_id,target_path,language,status,published_at',status:'eq.published',order:'published_at.desc'})]);
-  for(const goal of candidates){
-   const event=verifiedGoalPublication(goal,content,events);
-   if(!event)continue;
+  const [content,events]=await Promise.all([getContent(),readGoalEvents()]);
+  const items=eligibleGoalItems(content,memory);
+  const eligible=goals.filter(g=>!isExcluded(memory,'opportunity',g.title,inferFeedbackLanguage(g.title))&&!containsRejectedKeyword(memory,[g.title,g.description||'']));
+  const progress=eligible.map(goal=>({goal,milestone:linkedMilestones(goal,items,events)}));
+  const summary={active:goals.length,measurable:progress.filter(p=>p.milestone.measurable).length,linked:progress.filter(p=>p.milestone.linked_published>0).length,legacyLinked:progress.filter(p=>!p.milestone.measurable&&p.milestone.linked_published>0).length,pendingLinked:progress.filter(p=>p.milestone.linked_pending>0).length};
+  // Scan all eligible goals first, then bound actual writes. No first-ten
+  // starvation; never change an old research goal's meaning.
+  for(const {goal,milestone} of progress.filter(p=>p.milestone.completion_event).slice(0,10)){
+   const event=milestone.completion_event!;
+   if(!validGoalId(goal.id))continue;
    const item=content.editorialItems.find(e=>e.id===event.item_id);
    if(!item||excludesEditorial(memory,item,event.target_path))continue;
    const params=new URLSearchParams({id:'eq.'+goal.id,updated_at:'eq.'+goal.updated_at,status:'in.(open,in_progress)',select:'id,status,completed_at'});
    const r=await fetch(cfg.url+'/rest/v1/agent_goals?'+params,{method:'PATCH',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json',Prefer:'return=representation'},cache:'no-store',signal:AbortSignal.timeout(8000),body:JSON.stringify({status:'done',completed_at:new Date().toISOString(),updated_at:new Date().toISOString()})});
-   if(!r.ok)return {closed,status:'partial'};
+   if(!r.ok)return {closed,status:'partial',...summary};
    const rows=await r.json();if(Array.isArray(rows)&&rows.length===1&&rows[0].id===goal.id&&rows[0].status==='done')closed++;
   }
-  return {closed,status:'checked'};
+  return {closed,status:'checked',...summary};
  }catch{return {closed,status:'unavailable'}}
 }

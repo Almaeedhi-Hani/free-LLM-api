@@ -50,7 +50,13 @@ export default function DashboardGoals({newGoal,setNewGoal,editingGoal,setEditin
                             <td>{readable(g.priority)}</td>
                             <td>{readable(g.status)}</td>
                             <td>{g.confidence}</td>
-                            <td className="text-xs">{(g.success_metrics || []).map((m: any) => m.metric).join(', ')}</td>
+                            <td className="text-xs">
+                              <div>{(g.success_metrics || []).map((m:any)=>m.metric==='publish_linked_content'?'نشر محتوى مرتبط':m.metric).join(', ')||'لا يوجد معيار إغلاق'}</div>
+                              {g.publication_progress?<div className="mt-1 text-slate-500">منشور موثق: {g.publication_progress.linked_published} | معلق: {g.publication_progress.linked_pending}
+                                {g.publication_progress.paths?.slice(0,3).map((p:string)=><div key={p}><a className="text-blue-700 underline" href={p} target="_blank" rel="noopener noreferrer">{p}</a></div>)}
+                                {!g.publication_progress.measurable&&g.publication_progress.linked_published>0&&<div>تقدم مثبت، وليس إغلاقًا للهدف.</div>}
+                              </div>:<div className="mt-1 text-slate-400">تعذر تأكيد التقدم</div>}
+                            </td>
                             <td><div className="flex gap-2 flex-wrap items-center">
                               <button className="text-xs text-blue-700 underline" disabled={saving} onClick={()=>setEditingGoal({id:g.id,title:g.title,description:g.description||'',priority:g.priority})}>تعديل</button>
                               <select disabled={saving} className="border border-slate-300 rounded text-xs" value={g.status} onChange={async (e) => {
