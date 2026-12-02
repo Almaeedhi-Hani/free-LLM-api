@@ -9,6 +9,19 @@ async function readJson(r,max){
  try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>max){await reader.cancel();return null}out+=dec.decode(value,{stream:true})}return JSON.parse(out+dec.decode());}
  finally{reader.releaseLock();}
 }
+// Metadata calls are read-only and must never become paid inference probes.
+async function readMetadata(getResponse,scope,max){
+ if(!['key','models'].includes(scope))return {error:'openrouter_metadata_scope_invalid'};
+ const prefix='openrouter_'+scope+'_';
+ try{
+  const response=await getResponse();
+  if(!response.ok)return {error:prefix+([400,401,402,403,404,429,500,502,503,504].includes(response.status)?'http_'+response.status:'unavailable')};
+  const payload=await readJson(response,max);
+  const data=payload?.data;
+  if(scope==='models'?!Array.isArray(data):!data||typeof data!=='object'||Array.isArray(data))return {error:prefix+'invalid_response'};
+  return {data};
+ }catch(e){return {error:prefix+(['AbortError','TimeoutError'].includes(e?.name)?'timeout':'unavailable')};}
+}
 function account(data,needed=1){
  const q=data?.free_model_daily_requests;
  if(data?.is_free_tier!==true||data?.is_management_key===true||data?.is_provisioning_key===true)return {status:'free_account_unverified'};
@@ -19,15 +32,17 @@ function account(data,needed=1){
 async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResults,deadlineMs=180000,maxModels=3}={},requiredResults=2){
  const out={status:'blocked',publicationAuthorized:false,independentGatewayVerified:false,requests:0,reviewers:[],attempts:[]};
  if(typeof prompt!=='string'||!prompt||prompt.length>75000||typeof assessResults!=='function')return {...out,reason:'invalid_review_input'};
- const key=env.OPENROUTER_API_KEY;
+ const key=typeof env.OPENROUTER_API_KEY==='string'?env.OPENROUTER_API_KEY.trim():'';
  if(!key||typeof key!=='string')return {...out,reason:'missing_credential'};
  const deadline=AbortSignal.timeout(deadlineMs);
  const raw=async(path,body)=>fetchFn(ROOT+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.any([deadline,AbortSignal.timeout(body?45000:15000)]),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
- const req=async(path,body,max=150000)=>readJson(await raw(path,body),max);
  try{
-  out.account=account((await req('/key'))?.data,requiredResults);
+  const initial=await readMetadata(()=>raw('/key'),'key',150000);
+  if(initial.error)return {...out,reason:initial.error};
+  out.account=account(initial.data,requiredResults);
   if(out.account.status!=='verified')return {...out,reason:out.account.status};
-  const cat=await req('/models',null,8000000);
+  const cat=await readMetadata(()=>raw('/models'),'models',8000000);
+  if(cat.error)return {...out,reason:cat.error};
   // Require explicitly zero priced, text-only request candidates, not a paid
   // fallback alias; select different model authors to diversify the review.
   const ids=freeOpenRouterModels(cat?.data,100).filter(s=>safeId(s)&&s.endsWith(':free'));
@@ -36,7 +51,9 @@ async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResult
   const results=[];
   for(const model of distinct){
    if(results.length===requiredResults)break;
-   const fresh=account((await req('/key'))?.data,1);
+   const current=await readMetadata(()=>raw('/key'),'key',150000);
+   if(current.error)return {...out,reason:current.error};
+   const fresh=account(current.data,1);
    if(fresh.status!=='verified')return {...out,reason:fresh.status};
    out.requests++;
    const attempt={model,http_status:null,status:'request_started'};
@@ -91,4 +108,4 @@ async function reviewCandidate(packet,{env=process.env,fetchFn=fetch}={}){
   return {status:r.status==='shadow_consensus'?'openrouter_shadow_pass':'blocked',reason:r.reason||r.status,reviewedClaims:r.reviewedClaims||0};
  }});
 }
-module.exports={account,runReviews,runProposalReview,reviewCandidate};
+module.exports={account,readMetadata,runReviews,runProposalReview,reviewCandidate};
