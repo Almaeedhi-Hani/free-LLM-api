@@ -298,7 +298,7 @@ export async function runReviewEvidenceBatch(){
  let repairAttempts:{provider:string;result:string}[]=[];
  let repairRequests=0,repaired=checked.filter((x,i)=>x.kind==='faq'&&selected[i].kind==='faq'&&x.item.a!==(selected[i].item as ContentDraft).a&&readyForHuman(x)).length,repairStatus=repaired&&!inputs.length?'catalog_exact_repair':repair.repairInputStatus(inputs,repairConfigured);
  if(inputs.length&&repairConfigured){
-  const trial=await repairProvider.runBatches({entries:inputs.map((x,slot)=>({...x.entry,slot})),deadlineMs:35000,maxRequests:3,batchSize:2})
+  const trial=await repairProvider.runBatches({entries:inputs.map((x,slot)=>({...x.entry,slot})),deadlineMs:65000,maxRequests:3,batchSize:2})
    .catch(()=>({requests:0,status:'blocked',reason:'provider_unavailable',proposals:[],reviewed:false,configured:repairConfig.configured,eligible:repairConfig.eligible,attempts:[]} as RepairGatewayResult));
   const proposals=trial.proposals;
   repairRequests=trial.requests;repairStatus=trial.status+':'+trial.reason;repairAttempts=trial.attempts;
@@ -426,7 +426,7 @@ export async function runPostPublicationAudit(now:string){
  for(let i=0;i<selected.length;i++)if(!packets[i])audits.push({key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]});
  const faqs=[...c.faqs],drafts=[...c.drafts],editorialItems=[...c.editorialItems];
  if(ready.length){
-  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:1,maxRequests:4,deadlineMs:40000,providerOrder:['groq','gemini','openrouter']}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[]}));
+  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:1,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter']}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[]}));
   out.requests=result.requests;
   out.providerAttempts=result.attempts;
   const failure=result.reason;

@@ -70,7 +70,7 @@ function buildAuditPrompt(entries,loadSkill=name=>planner.directSkillGuidance(na
 function usableAudit(results,entries){
  return repair.proposals(results,entries.length).filter(p=>['no_issue_found','rewrite','uncertain'].includes(p.verdict)&&typeof p.reason==='string'&&p.reason.trim()&&(p.verdict!=='rewrite'||usableProposals([{data:{goals:[p]}}],entries).length));
 }
-async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation}={}){
+async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation,allowAgent=true}={}){
  const translate=mode==='translation';
  const rejected=[];
  const readProposals=(results,rows)=>{
@@ -92,7 +92,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
  if(!cfg.eligible.length)return {...out,reason:'free_account_confirmation_missing'};
  let prompt;
  try{prompt=(mode==='audit'?buildAuditPrompt:translate?buildTranslationPrompt:buildPrompt)(entries,loadSkill)}catch(e){return {...out,reason:translate&&e?.message==='translation_prompt_budget'?'translation_prompt_budget':'repair_skill_or_prompt_unavailable'};}
- const stop=Date.now()+Math.min(45000,Math.max(1000,deadlineMs));
+ const stop=Date.now()+Math.min(80000,Math.max(1000,deadlineMs));
  const providers=direct.PROVIDERS.slice().sort((a,b)=>(providerOrder.includes(a.id)?providerOrder.indexOf(a.id):99)-(providerOrder.includes(b.id)?providerOrder.indexOf(b.id):99));
  for(const p of providers){
   if(!cfg.eligible.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
@@ -101,9 +101,9 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
    // Only the real production transport uses the CLI. Injected fixture
    // transports remain deterministic. A verified runtime may use up to two
    // actual inference calls, charged against the existing per-batch budget.
-   if(generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2&&stop-Date.now()>=25000){
+   if(allowAgent&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2&&stop-Date.now()>=40000){
     const time=stop-Date.now();
-    const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-15000),startupMs:Math.min(22000,time-17000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
+    const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-12000),startupMs:Math.min(40000,time-22000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
     if(attempt.data){
      out.reviewed=true;out.proposals=readProposals([attempt],entries);
      out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
@@ -149,7 +149,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
 async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,batchSize=2,providerOrder=['groq','gemini','openrouter'],...options}={}){
  const cfg=configuration(options.env),out={status:'blocked',reason:'provider_unavailable',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false,rejected:[]};
  if(!Array.isArray(entries)||!entries.length)return {...out,reason:'nothing_due'};
- const budget=Math.max(0,Math.min(4,Math.floor(maxRequests)||0)),stop=Date.now()+Math.min(60000,Math.max(1000,deadlineMs));
+ const budget=Math.max(0,Math.min(4,Math.floor(maxRequests)||0)),stop=Date.now()+Math.min(85000,Math.max(1000,deadlineMs));
  const size=Math.max(1,Math.min(2,Math.floor(batchSize)||1));
  const queue=[];
  // Never discard a whole pair because its combined source exceeds the prompt
@@ -163,13 +163,15 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   if(split)for(const row of rows)queue.push({rows:[row],retry:false});
   else queue.push({rows,retry:false});
  }
- const done=new Set(),visited=new Set(),unhealthy=new Set();let iteration=0;
+ const done=new Set(),visited=new Set(),unhealthy=new Set();let iteration=0,agentAttempted=false;
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
-  const result=await runRepairs({...options,entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate))?2:1,budget-out.requests),deadlineMs:Math.min(agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)?45000:20000,stop-Date.now())});
+  const allowAgent=!agentAttempted&&agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)&&stop-Date.now()>=40000;
+  const result=await runRepairs({...options,allowAgent,entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:20000,stop-Date.now())});
+  if(result.attempts.some(a=>a.engine==='opencode_agent'))agentAttempted=true;
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
   if(mode==='translation'&&result.reason==='translation_prompt_budget')for(const row of rows)out.rejected.push({slot:row.slot,reason:'translation_prompt_budget'});

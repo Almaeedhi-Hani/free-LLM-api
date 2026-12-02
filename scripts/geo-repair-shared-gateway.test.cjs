@@ -131,17 +131,17 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   let starts=0,directCalls=0;
   oc.ready=()=>true;
   oc.runAgent=async(_prompt,_model,opts)=>{
-   starts++;assert(opts.timeoutMs<=30000);assert(opts.startupMs<opts.timeoutMs);
+   starts++;assert(opts.timeoutMs<=58000);assert(opts.startupMs<=40000);assert(opts.startupMs<opts.timeoutMs);
    return {error:'opencode_startup_timeout',requests:0,skillCalls:0};
   };
   direct.generate=async(_prompt,_model,opts)=>{directCalls++;assert(opts.strictQuota);opts.onRequest();return {data:fixture}};
-  const recovered=await g.runRepairs({entries:[rows[0]],env:keyEnv,deadlineMs:40000,maxRequests:2,loadSkill:()=> 'Fixture skill guidance'});
+  const recovered=await g.runRepairs({entries:[rows[0]],env:keyEnv,deadlineMs:65000,maxRequests:2,loadSkill:()=> 'Fixture skill guidance'});
   assert.equal(starts,1);assert.equal(directCalls,1);assert.equal(recovered.requests,1);assert.equal(recovered.proposals.length,1);
   assert(recovered.attempts.some(a=>a.engine==='opencode_agent'&&a.result==='opencode_startup_timeout'));
   assert(recovered.attempts.some(a=>a.engine==='direct_api'&&a.result==='proposed'));
   starts=0;directCalls=0;
   oc.runAgent=async()=>{starts++;return {error:'verified_daily_budget_missing',requests:0}};
-  const protectedResult=await g.runRepairs({entries:[rows[0]],env:{GROQ_API_KEY:'fixture',GEO_REPAIR_GROQ_FREE_ONLY:'true'},deadlineMs:40000,maxRequests:2,loadSkill:()=> 'Fixture skill guidance'});
+  const protectedResult=await g.runRepairs({entries:[rows[0]],env:{GROQ_API_KEY:'fixture',GEO_REPAIR_GROQ_FREE_ONLY:'true'},deadlineMs:65000,maxRequests:2,loadSkill:()=> 'Fixture skill guidance'});
   assert.equal(starts,1);assert.equal(directCalls,0);assert.equal(protectedResult.requests,0);
   assert(!oc.isLocalFailure('verified_daily_budget_missing'));
   assert(!oc.isLocalFailure('provider_preflight_timeout'));
