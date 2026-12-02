@@ -18,11 +18,11 @@ type SemanticPacket={packetDigest:string;versionDigest:string;claims:unknown[]};
 const semantic=require('./geo-semantic-review.cjs') as {prepare:(input:{kind:Kind;locale:string;versionDigest:string;context:string;fields:string[];pages:{url:string;sentences:string[]}[]})=>SemanticPacket|null};
 const shadow=require('./geo-openrouter-review.cjs') as {reviewCandidate:(packet:SemanticPacket)=>Promise<{status:'openrouter_shadow_pass'|'blocked';reason:string;reviewedClaims?:number;requests:number;reviewers:Array<{model:string;provider:string;cost:0}>}>};
 type Result={total:number;matched:number;proofs:EditorialClaimEvidence[];complete:boolean};
-type RepairProposal={slot:number;q?:unknown;a?:unknown;title?:unknown;summary?:unknown;body?:unknown};
+type RepairProposal={slot:number;q?:unknown;a?:unknown;title?:unknown;summary?:unknown;body?:unknown;fields?:unknown;verdict?:unknown;reason?:unknown;provider?:string};
 const repair=require('./geo-backlog-repair.cjs') as {VERSION:string;snippets:(text:string,pages:SourcePage[])=>{url:string;text:string}[];prompt:(entries:unknown[])=>string;proposals:(results:unknown[],n:number)=>RepairProposal[];selectBacklogBatch:(items:Candidate[],select:(items:Candidate[],limit?:number)=>Candidate[],canRepair:(x:Candidate)=>boolean,priority:(x:Candidate)=>boolean)=>Candidate[];repairDue:(meta:ReviewPreflight|undefined)=>boolean;sourceReadySlots:<T extends {entry:{kind:Kind;excerpts:unknown[]}}>(inputs:(T|null)[],limit?:number)=>T[];repairInputStatus:(inputs:unknown[],configured:boolean)=>string};
 const REPAIR_VERSION=repair.VERSION;
-type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[]};
-const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[]})=>Promise<RepairGatewayResult>};
+type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[];rejected?:{slot:number;reason:string}[]};
+const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null})=>Promise<RepairGatewayResult>};
 const safeRepairText=(s:unknown,max:number):s is string=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/<[^>]+>|https?:\/\//i.test(s);
 function localeFor(x:Candidate){return x.kind==='faq'?(x.item.lang||detectGeoDraftLocale(x.item.q)):x.item.lang}
 function replaceCopy(x:Candidate,p:RepairProposal):Candidate|null{
@@ -69,6 +69,20 @@ function identityFields(x:Candidate):string[]{
 export function reviewCopyQuality(x:Candidate):boolean{
  if(x.kind==='faq')return faqLocale(x.item)!==null&&!splitGeoDraftReviewText(x.item.a).note&&assessGeoDraftCopy(x.item.q,x.item.a).publishable&&!editorialPublicationIssues({kind:'guide',title:x.item.q,body:x.item.a}).length;
  try{return !editorialPublicationIssues(x.item).length&&!!editorialPath(x.item)&&!!validateEditorialItem(x.item)}catch{return false}
+}
+// Unlike draft repair, a post-publication repair must not discard the live
+// heading structure, navigation links or substantive subsections.
+function replaceAuditCopy(x:Candidate,p:RepairProposal):Candidate|null{
+ if(x.kind==='faq')return replaceCopy(x,p);
+ const f=p.fields;
+ if(!Array.isArray(f)||f.length!==fields(x).length||!f.every(v=>safeRepairText(v,12000)))return null;
+ let i=3;
+ const h1_suggestion=x.item.h1_suggestion?f[i++]:undefined;
+ const sections=x.item.sections?.map(s=>({...s,h2:f[i++],body:f[i++],subsections:s.subsections?.map(h=>({...h,h3:f[i++],body:f[i++]}))}));
+ const internal_links=x.item.internal_links?.map(l=>({...l,anchor:f[i++]}));
+ const item={...x.item,title:f[0],summary:f[1],body:f[2],h1_suggestion,sections,internal_links,review_preflight:undefined,claim_evidence:undefined};
+ const candidate:Candidate={kind:'editorial',item};
+ try{return detectGeoDraftLocale(item.title)===item.lang&&assessGeoDraftCopy(item.title,item.body).publishable&&reviewCopyQuality(candidate)?candidate:null}catch{return null}
 }
 function catalogFor(x:Candidate){return catalogProofPage(localeFor(x))}
 function riskFor(x:Candidate,result:Result):'low'|'medium'|'high'{
@@ -418,7 +432,7 @@ export async function runPostPublicationAudit(now:string){
   const text=x.kind==='faq'?x.item.q+' '+x.item.a:fields(x).join('\n');
   const excerpts=repair.snippets(text,pages);
   if(!excerpts.length||text.length>12000)return null;
-  return {slot,kind:x.kind,locale:localeFor(x),lane,copy_quality:reviewCopyQuality(x),text,excerpts,route_improvements:(improvements.get(entry.key)||[]).slice(0,2).map(i=>({id:i.id,topic:i.title,proposal:i.summary.slice(0,300)}))};
+  return {slot,kind:x.kind,locale:localeFor(x),lane,copy_quality:reviewCopyQuality(x),text,...(x.kind==='editorial'?{copy_fields:fields(x)}:{}),excerpts,route_improvements:(improvements.get(entry.key)||[]).slice(0,2).map(i=>({id:i.id,topic:i.title,proposal:i.summary.slice(0,300)}))};
  }));
  out.searchRequests=searchContext.requests;out.searchProviders=Array.from(searchContext.providers);out.searchConfigured=searchContext.configured;
  const ready=packets.filter((p):p is NonNullable<typeof p>=>p!==null);
@@ -426,18 +440,29 @@ export async function runPostPublicationAudit(now:string){
  for(let i=0;i<selected.length;i++)if(!packets[i])audits.push({key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]});
  const faqs=[...c.faqs],drafts=[...c.drafts],editorialItems=[...c.editorialItems];
  if(ready.length){
-  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:1,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter']}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[]}));
+  const validateAudit=(entry:{slot:number},p:RepairProposal):string|null=>{
+   const packet=packets[entry.slot],x=selected[entry.slot]?.candidate;
+   if(!packet||!x)return 'audit_slot_invalid';
+   if(p.verdict==='no_issue_found'&&!packet.copy_quality)return 'audit_copy_quality_requires_rewrite';
+   if(p.verdict!=='rewrite')return null;
+   if(packet.lane==='commercial'||packet.lane==='mixed')return 'audit_commercial_rewrite_not_supported';
+   const next=replaceAuditCopy(x,p);
+   if(!next||!reviewCopyQuality(next)||evidenceLane(next)==='implementation')return 'audit_rewrite_invalid';
+   if(JSON.stringify(identityFields(next))===JSON.stringify(identityFields(x)))return 'audit_rewrite_unchanged';
+   return null;
+  };
+  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:2,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
   out.requests=result.requests;
   out.providerAttempts=result.attempts;
   const failure=result.reason;
   const answers=result.proposals as Array<RepairProposal&{verdict?:unknown;reason?:unknown;provider?:string}>;
   for(const packet of ready){
    const entry=selected[packet.slot],x=entry.candidate,p=answers.find(z=>z.slot===packet.slot);
-   const audit:PostAuditRecord={key:entry.key,digest:digestOf(entry),checked_at:now,status:'uncertain',reason:typeof p?.reason==='string'?p.reason.slice(0,400):(failure||'missing_model_verdict'),provider:p?.provider,urls:Array.from(new Set(packet.excerpts.map(e=>e.url))),route_improvement_ids:packet.route_improvements.map(i=>i.id)};
+   const audit:PostAuditRecord={key:entry.key,digest:digestOf(entry),checked_at:now,status:'uncertain',reason:typeof p?.reason==='string'?p.reason.slice(0,400):(result.rejected?.filter(r=>r.slot===packet.slot).at(-1)?.reason||failure||'missing_model_verdict'),provider:p?.provider,urls:Array.from(new Set(packet.excerpts.map(e=>e.url))),route_improvement_ids:packet.route_improvements.map(i=>i.id)};
    if(p&&['no_issue_found','rewrite','uncertain'].includes(String(p.verdict)))out.reviewed++;
    if(p?.verdict==='no_issue_found'&&packet.copy_quality)audit.status='no_issue_found';
    if(p?.verdict==='rewrite'){
-    const next=replaceCopy(x,p);
+    const next=replaceAuditCopy(x,p);
     // Commercial scope and price claims are not rewritten by this audit.
     // Any unsupported commercial copy remains flagged instead of changing prices.
     if(next&&packet.lane!=='commercial'&&packet.lane!=='mixed'&&evidenceLane(next)!=='implementation'&&reviewCopyQuality(next)&&await reviewContentPolicy(next).catch(()=>false)){

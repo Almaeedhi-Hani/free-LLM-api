@@ -153,6 +153,25 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(batchCalls.slice(2).every(c=>c.entries.length===1));
  assert(batch.attempts.some(a=>a.result==='http_413'&&a.slots.join(',')==='0,1'));
  console.log('PASS: bounded batches, smaller retries, provider failover, complete audit slot mapping');
+ // Preserve every structured field in a live editorial rewrite. Oversized
+ // pairs split before inference, and an invalid verdict retries only its slot.
+ const structured=[{...auditRows[0],kind:'editorial',copy_fields:['Title','Summary','Body','Heading','Section','Link label']}];
+ assert(!Object.hasOwn(JSON.parse(g.buildAuditPrompt(structured,()=> 'Fixture')).entries[0],'text'));
+ assert.deepEqual(g.usableAudit([{data:{goals:[{slot:0,verdict:'rewrite',reason:'Fixture',fields:['Title','Summary','Body']}]}}],structured),[]);
+ assert.equal(g.usableAudit([{data:{goals:[{slot:0,verdict:'rewrite',reason:'Fixture',fields:structured[0].copy_fields}]}}],structured).length,1);
+ const largeAudit=auditRows.slice(0,2).map(e=>({...e,text:'a'.repeat(7900)}));
+ const auditPacked=[];
+ const packedAudit=await g.runBatches({entries:largeAudit,mode:'audit',batchSize:2,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture',generate:async(prompt,model,opts)=>{
+  opts.onRequest();const entries=JSON.parse(prompt).entries;auditPacked.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,verdict:'uncertain',reason:'Fixture'}))}};
+ },proposalReview:assert.fail});
+ assert.deepEqual(auditPacked,[1,1]);assert.equal(packedAudit.requests,2);
+ let validationCalls=0;
+ const validAudit=await g.runBatches({entries:auditRows.slice(0,2),mode:'audit',batchSize:2,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture',
+  validateAudit:(entry,p)=>entry.slot===1&&p.verdict==='no_issue_found'?'audit_copy_quality_requires_rewrite':null,
+  generate:async(prompt,model,opts)=>{opts.onRequest();validationCalls++;const entries=JSON.parse(prompt).entries;return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,verdict:validationCalls===1?'no_issue_found':'uncertain',reason:'Fixture'}))}}},proposalReview:assert.fail});
+ assert.equal(validAudit.requests,2);assert.deepEqual(validAudit.proposals.map(p=>p.slot).sort(),[0,1]);assert(validAudit.rejected.some(r=>r.slot===1&&r.reason==='audit_copy_quality_requires_rewrite'));
+ console.log('PASS: structured audit field preservation, prompt splitting and targeted verdict validation');
+
  // Regression: zero-call CLI startup faults must not starve real inference.
  const oc=require('./geo-opencode-agent.cjs');
  const skillCalls=oc.normalizeSkillCalls([{id:'call_valid',type:'function',index:0,function:{name:'skill',arguments:'{"name":"content-strategy"}'}},{id:'call_second',function:{name:'skill',arguments:'{"name":"evidence-verification"}'}}]);

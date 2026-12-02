@@ -129,10 +129,10 @@ export async function runGeoTranslations(now:string){
  // each lane, oldest attempted work wins (no infinite retry priority).
  const selected:Job[]=[];
  const addFamily=(first:Job|undefined,cap:number)=>{
-  if(!first)return;
+  if(!first||selected.length>=cap)return;
   for(const j of [first,...ranked.filter(x=>x.source.key===first.source.key)]){
-   if(!selected.includes(j))selected.push(j);
    if(selected.length>=cap)return;
+   if(!selected.includes(j))selected.push(j);
   }
  };
  addFamily(ranked.find(j=>j.lane==='guide'),2);
@@ -206,11 +206,15 @@ export async function runGeoTranslations(now:string){
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const intended=created+updated;
  const rejected:Record<string,number>={};
+ // Distinguish model acceptance from actual persistence (including conflicts
+ // within the same batch, e.g. two sources producing an identical FAQ). 
+ const skippedAfterValidation=Math.max(0,trial.proposals.length-intended);
+ if(skippedAfterValidation)rejected.translation_not_saved=skippedAfterValidation;
  for(const x of (Array.isArray(trial.rejected)?trial.rejected:[])){
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
  }
  const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
- const last={...report,created,updated,accepted:trial.proposals.length,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,created,updated,accepted:intended,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
