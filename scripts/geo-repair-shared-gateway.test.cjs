@@ -88,6 +88,16 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
  assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
+ // A failed account/catalog read is not a successful quota check or inference.
+ for(const [status,reason] of [[401,'openrouter_key_http_401'],[429,'openrouter_key_http_429'],[503,'openrouter_key_http_503']]){
+  const denied=await router.runProposalReview({env:keyEnv,prompt:'fixture',assessResults:assert.fail,fetchFn:async(url,opts)=>{assert(url.endsWith('/key'));assert.equal(opts.method,'GET');return {ok:false,status};}});
+  assert.equal(denied.requests,0);assert.equal(denied.reason,reason);
+ }
+ const catalogTimeout=await router.runProposalReview({env:keyEnv,prompt:'fixture',assessResults:assert.fail,fetchFn:async(url,opts)=>{if(url.endsWith('/key'))return fakeFetch(url,opts);assert(url.endsWith('/models'));throw Object.assign(Error('fixture'),{name:'TimeoutError'});}});
+ assert.equal(catalogTimeout.requests,0);assert.equal(catalogTimeout.reason,'openrouter_models_timeout');
+ const blockedCatalog=await router.runProposalReview({env:keyEnv,prompt:'fixture',assessResults:assert.fail,fetchFn:async(url,opts)=>url.endsWith('/key')?fakeFetch(url,opts):{ok:false,status:503}});
+ assert.equal(blockedCatalog.requests,0);assert.equal(blockedCatalog.reason,'openrouter_models_http_503');
+ console.log('PASS: OpenRouter read-only metadata failures are explicit and never spend inference quota');
  // Translation shares the same free gateway and requires full structured output.
  const translations=[{slot:0,kind:'editorial',sourceLocale:'en',locale:'ar',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']},{slot:1,kind:'editorial',sourceLocale:'en',locale:'zh',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']}];
  const tp=JSON.parse(g.buildTranslationPrompt(translations));
