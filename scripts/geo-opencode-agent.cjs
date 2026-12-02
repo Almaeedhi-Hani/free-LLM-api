@@ -57,7 +57,23 @@ async function routerModel(env,signal,fetchFn){
  const model=freeOpenRouterModels(models,1)[0];
  return model?{model}:{error:'free_tool_model_unavailable'};
 }
-async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest}){
+// An agent task can load one repository-owned skill, then must finish.
+// Normalize upstream tool calls to the OpenAI-compatible wire contract.
+function normalizeSkillCalls(calls,allow=true){
+ if(!Array.isArray(calls)||!calls.length)return [];
+ if(!allow)return null;
+ for(const t of calls){
+  try{
+   if(t?.function?.name!=='skill')return null;
+   const args=JSON.parse(t.function.arguments);
+   if(!skills.includes(args?.name))return null;
+  }catch{return null}
+ }
+ const t=calls[0],name=JSON.parse(t.function.arguments).name;
+ const id=typeof t.id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(t.id)?t.id:'call_geo_'+crypto.randomUUID().replace(/-/g,'');
+ return [{id,type:'function',function:{name:'skill',arguments:JSON.stringify({name})}}];
+}
+async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,remainingRequests=2}){
  const p=direct.PROVIDERS.find(x=>x.id===provider);
  if(!p||!env[p.key])return {error:'provider_not_configured'};
  if(provider!=='openrouter'&&env['GEO_REPAIR_'+provider.toUpperCase()+'_FREE_ONLY']!=='true')return {error:'free_account_confirmation_missing'};
@@ -71,7 +87,12 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest}){
   if(check.blocked)return {error:check.reason||'provider_quota_cooldown'};
   if(provider==='gemini'){url='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';}
  }
- const tools=toolSpec(body.tools);
+ const mayUseSkill=remainingRequests>=2&&!messages.some(m=>m.role==='tool');
+ const tools=mayUseSkill?toolSpec(body.tools):[];
+ // The full primary skill instructions are already embedded in the task.
+ // Do not spend the final allowed provider call requesting another skill.
+ if(!tools.length)messages.unshift({role:'system',content:'Return the requested complete JSON now. The supplied skill guidance remains authoritative. Do not request additional tools.'});
+ else messages.unshift({role:'system',content:'If an additional skill is necessary, call skill at most once, then return the requested JSON on the next turn.'});
  const payload={model,messages,stream:false,temperature:.2,max_tokens:4500,...(tools.length?{tools,tool_choice:'auto'}:{})};
  if(provider==='groq'){delete payload.max_tokens;payload.max_completion_tokens=4500;payload.reasoning_effort='low';payload.reasoning_format='hidden';}
  if(provider==='openrouter')payload.provider={allow_fallbacks:false,max_price:{prompt:0,completion:0},require_parameters:true};
@@ -85,8 +106,9 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest}){
   if(provider==='openrouter'&&(data.model!==model||data.usage?.cost!==0))return {error:'free_response_unverified'};
   const choice=data?.choices?.[0],m=choice?.message;
   if(!m||(!m.content&&!m.tool_calls?.length))return {error:'invalid_agent_response'};
-  if(m.tool_calls?.some(t=>{try{return t.function?.name!=='skill'||!skills.includes(JSON.parse(t.function.arguments).name)}catch{return true}}))return {error:'tool_not_allowed'};
-  return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:m.content||null,...(m.tool_calls?.length?{tool_calls:m.tool_calls}: {})},finish_reason:m.tool_calls?.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
+  const calls=normalizeSkillCalls(m.tool_calls,tools.length>0);
+  if(calls===null)return {error:tools.length?'tool_not_allowed':'agent_tool_budget'};
+  return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:typeof m.content==='string'?m.content:null,...(calls.length?{tool_calls:calls}: {})},finish_reason:calls.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
  }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
 }
 function respond(res,data,stream){
@@ -95,7 +117,9 @@ function respond(res,data,stream){
  const m=data.choices[0].message;
  res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});
  const chunk=(delta,finish_reason=null)=>res.write('data: '+JSON.stringify({...base,choices:[{index:0,delta,finish_reason}]})+'\n\n');
- chunk({role:'assistant',...(m.content?{content:m.content}:{}),...(m.tool_calls?{tool_calls:m.tool_calls.map((t,index)=>({...t,index}))}:{})});
+ chunk({role:'assistant'});
+ if(m.content)chunk({content:m.content});
+ for(const [index,t] of (m.tool_calls||[]).entries())chunk({tool_calls:[{index,id:t.id,type:'function',function:{name:t.function.name,arguments:t.function.arguments}}]});
  chunk({},data.choices[0].finish_reason);
  if(data.usage)res.write('data: '+JSON.stringify({...base,choices:[],usage:data.usage})+'\n\n');
  res.end('data: [DONE]\n\n');
@@ -105,8 +129,9 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
  if(!smoke&&!ready(env))return {error:'opencode_runtime_unverified',engine:'direct_fallback',requests:0};
  const provider=String(selected).split(':')[0];
  if(!direct.PROVIDERS.some(p=>p.id===provider))return {error:'model_not_allowlisted',requests:0};
- const limit=Math.max(1,Math.min(2,maxRequests)),deadline=AbortSignal.timeout(Math.max(1000,Math.min(90000,timeoutMs)));
+ const limit=Math.max(1,Math.min(2,maxRequests)),deadline=AbortSignal.timeout(Math.max(1000,Math.min(150000,timeoutMs)));
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
+ const requestedSkills=new Set(),completedSkills=new Set(),turnTimings=[];
  const token=crypto.randomBytes(24).toString('hex');
  const workspace=createIsolatedGeoWorkspace(prompt,root);
  let child,exitCode=null,diagnosticText='',gatewayHits=0,startupTimer,startupExpired=false;
@@ -122,10 +147,13 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
    const body=JSON.parse(raw);gatewayHits++;
    if(firstGatewayMs===null){firstGatewayMs=Date.now()-startedAt;clearTimeout(startupTimer);}
    if(body.model!=='worker')return fail(403,'model_not_allowlisted');
-   const result=await turn({provider,body,env,signal:deadline,onRequest:()=>{requests++;onRequest(provider)}});
+   for(const message of (Array.isArray(body.messages)?body.messages:[]))if(message?.role==='tool'&&requestedSkills.has(message.tool_call_id)&&typeof message.content==='string'&&message.content.length>100)completedSkills.add(message.tool_call_id);
+   const turnStarted=Date.now();
+   const result=await turn({provider,body,env,signal:deadline,remainingRequests:limit-requests,onRequest:()=>{requests++;onRequest(provider)}});
+   turnTimings.push({elapsedMs:Date.now()-turnStarted,status:result?.data?'response':result?.error||'provider_unavailable'});
    if(!result?.data){lastError=result?.error||'provider_unavailable';return fail(400,lastError)}
    successful++;
-   if(result.data.choices?.[0]?.message?.tool_calls?.some(t=>t.function?.name==='skill'))skillCalls++;
+   for(const t of result.data.choices?.[0]?.message?.tool_calls||[])if(t.function?.name==='skill'){skillCalls++;requestedSkills.add(t.id);}
    respond(res,result.data,body.stream);
   }catch{lastError='agent_gateway_error';if(!res.headersSent)fail(400,lastError)}finally{active=false}
  });
@@ -160,15 +188,15 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
   const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
   // Classify diagnostics without emitting raw CLI output, prompts, tokens or URLs.
   const diagnostic=(s)=>/file not found|no such file|ENOENT/i.test(s)?'cli_file_not_found':/invalid config|configuration is invalid|unrecognized key/i.test(s)?'cli_config_invalid':/provider.*not found|model.*not found/i.test(s)?'cli_model_not_found':/permission.*denied/i.test(s)?'cli_permission_denied':/error.*(install|package)|failed to install/i.test(s)?'cli_dependency_unavailable':null;
-  const diagnostics={exitCode,gatewayHits,successful,skillCalls,toolUsed,textEvents:texts.length,firstGatewayMs,elapsedMs:Date.now()-startedAt,cliError:diagnostic(diagnosticText+'\n'+output)};
+  const diagnostics={exitCode,gatewayHits,successful,skillRequests:skillCalls,skillCalls:completedSkills.size,toolUsed:toolUsed||completedSkills.size>0,textEvents:texts.length,firstGatewayMs,elapsedMs:Date.now()-startedAt,turnTimings,cliError:diagnostic(diagnosticText+'\n'+output)};
   if(!smoke)console.log('[GEO_OPENCODE_SESSION] '+JSON.stringify({...diagnostics,provider,requests}));
-  if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls,toolUsed,diagnostics};
+  if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
   const error=(startupExpired||(deadline.aborted&&gatewayHits===0))?'opencode_startup_timeout':deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'provider_preflight_timeout':lastError):lastError;
   // A startup fault is independent of the provider. Try the CLI at most once
   // before the next existing three-hour cycle; retain strict API quota checks.
   if(!smoke&&requests===0&&gatewayHits===0&&isLocalFailure(error))retryAfter=Date.now()+150*60000;
-  return {error,model:selected,engine:'opencode_agent',requests,skillCalls,toolUsed,diagnostics};
+  return {error,model:selected,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
  }catch{if(!smoke&&requests===0)retryAfter=Date.now()+150*60000;return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
  finally{clearTimeout(startupTimer);agentBusy=false;server.closeAllConnections?.();server.close();workspace.cleanup()}
 }
-module.exports={runAgent,ready,isLocalFailure,version,installed,marker,packageCache,config,providerTurn,sanitizeMessages,toolSpec};
+module.exports={runAgent,ready,isLocalFailure,version,installed,marker,packageCache,config,providerTurn,sanitizeMessages,toolSpec,normalizeSkillCalls};

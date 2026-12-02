@@ -412,10 +412,13 @@ async function stageEvidence() {
 
 // Prefer a verified actual CLI session. Direct inference is the continuity
 // fallback when the local runtime is not available, not a second paid attempt.
-async function generateResearch(direct,prompt,model,timeoutMs){
+async function generateResearch(direct,prompt,model,timeoutMs,remainingCalls=2){
  const agent=require('./geo-opencode-agent.cjs');
+ if(remainingCalls<1)return {error:'agent_request_budget',model,requests:0};
  if(agent.ready()){
-  const trial=await agent.runAgent(prompt,model,{timeoutMs:Math.min(90000,timeoutMs),startupMs:30000,maxRequests:2}).catch(()=>({error:'opencode_runtime_error',requests:0}));
+  // GitHub's existing job has enough wall time for two bounded model turns.
+  // A larger elapsed-time window does not increase the inference-call cap.
+  const trial=await agent.runAgent(prompt,model,{timeoutMs:remainingCalls>=2?Math.max(120000,Math.min(150000,timeoutMs+60000)):Math.max(45000,Math.min(75000,timeoutMs)),startupMs:30000,maxRequests:Math.min(2,remainingCalls)}).catch(()=>({error:'opencode_runtime_error',requests:0}));
   logStage('GEO_ENGINE',JSON.stringify({engine:'opencode_agent',provider:model.split(':')[0],requests:trial.requests||0,skill_calls:trial.skillCalls||0,status:trial.data?'result':trial.error||'unavailable'}));
   if(trial.data||trial.requests>0||!agent.isLocalFailure(trial.error))return trial;
  }
@@ -424,10 +427,10 @@ async function generateResearch(direct,prompt,model,timeoutMs){
  if(provider==='openrouter'){
   const router=require('../src/lib/geo-openrouter-review.cjs');
   const trial=await router.runProposalReview({prompt,deadlineMs:Math.min(45000,timeoutMs),assessResults:rows=>({status:'research_proposal',data:rows[0]?.data})});
-  result=trial.data?{data:trial.data,model,provider}:{error:trial.reason||'provider_unavailable',model};
+  result=trial.data?{data:trial.data,model,provider,requests:trial.requests||0}:{error:trial.reason||'provider_unavailable',model,requests:trial.requests||0};
  }else if(process.env['GEO_REPAIR_'+provider.toUpperCase()+'_FREE_ONLY']!=='true'){
-  result={error:'free_account_confirmation_missing',model};
- }else result=await direct.generate(prompt,model,{timeoutMs,strictQuota:true});
+  result={error:'free_account_confirmation_missing',model,requests:0};
+ }else {let used=0;const r=await direct.generate(prompt,model,{timeoutMs,strictQuota:true,onRequest:()=>used++});result={...r,requests:used};}
  logStage('GEO_ENGINE',JSON.stringify({engine:'direct_api_fallback',provider:model.split(':')[0],status:result.data?'result':result.error||'unavailable'}));
  return result;
 }
@@ -441,7 +444,7 @@ async function stageGeoAnalysis() {
   const all=stageResults.evidence?.items||[];
   if(!all.length)return {records_processed:0,status:'partial',error:'No verified research inputs'};
   const result={opportunities:[],goals:[],drafts:[],editorial_actions:[],languages:{},models_used:[],tokens_used:null};
-  let failed=0,calls=0;
+  let failed=0,calls=0,actualCalls=0;
   const unavailableModels=new Set();
   const quotaLimitedModels=new Set();
   const modelCalls=new Map();
@@ -479,7 +482,7 @@ async function stageGeoAnalysis() {
     if(!sample.length){result.languages[lang]={status:'missing_evidence'};failed++;continue}
     let response=null;
     let responseEvidence;
-    const attempts=[];
+    const attempts=[];let localeCalls=0;
     // Three free-model calls per locale at most. A model which timed out
     // or failed to start earlier in this same run is *not* a healthy first
     // choice for every subsequent language. Explore the remaining allowlist
@@ -490,6 +493,7 @@ async function stageGeoAnalysis() {
     const recovery=candidateModels.find(model=>!quotaLimitedModels.has(model));
     const fallbackOrder=(direct?[...freshModels,...candidateModels.filter(model=>!quotaLimitedModels.has(model)&&unavailableModels.has(model))]:freshModels.length?freshModels:recovery?[recovery]:[]).slice(0,3);
     for(const [index,model] of fallbackOrder.entries()){
+      if(direct&&(localeCalls>=3||actualCalls>=9))break;
       calls++;
       modelCalls.set(model,(modelCalls.get(model)||0)+1);
       const recovered=direct?unavailableModels.has(model):freshModels.length===0;
@@ -498,23 +502,25 @@ async function stageGeoAnalysis() {
       const prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence);
       if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
       const trial=direct
-        ?await generateResearch(direct,prompt,model,timeoutMs).catch(()=>({error:'provider_unavailable',model}))
+        ?await generateResearch(direct,prompt,model,timeoutMs,Math.min(3-localeCalls,9-actualCalls)).catch(()=>({error:'provider_unavailable',model,requests:0}))
         :runOpenCode(prompt,model,timeoutMs);
+      const used=direct?(Number.isSafeInteger(trial.requests)?Math.max(0,trial.requests):1):0;
+      localeCalls+=used;actualCalls+=used;
       const data=trial.data;
       const valid=data&&['opportunities','goals','drafts','editorial_actions'].every(field=>Array.isArray(data[field]));
       if(valid){unavailableModels.delete(model);response=trial;responseEvidence=evidence;break}
       const reason=String(trial.error||(data?'invalid_model_response':'unparseable JSON')).slice(0,70);
-      attempts.push({model,reason});
+      attempts.push({model,reason,...(direct?{requests:used}:{})});
       if(['rate_limited','quota_exhausted','provider_quota_cooldown','free_account_confirmation_missing','verified_daily_budget_missing','reserve_protected','free_account_unverified','daily_quota_unverified'].includes(reason))quotaLimitedModels.add(model);
       if(direct||reason==='timeout'||reason==='rate_limited'||reason.startsWith('Command failed'))
         unavailableModels.add(model);
       logStage('GEO_ANALYSIS',lang+' free model unavailable: '+model+' '+reason);
     }
-    if(!response){result.languages[lang]={status:'model_unavailable',evidence_sampled:sample.length,attempts};failed++;continue}
+    if(!response){result.languages[lang]={status:'model_unavailable',evidence_sampled:sample.length,attempts,...(direct?{requests:localeCalls}:{})};failed++;continue}
     const data=response.data||{};
     for(const field of ['opportunities','goals'])result[field].push(...data[field].slice(0,3));
     result.models_used.push(response.model);
-    result.languages[lang]={status:'analyzed',evidence_sampled:sample.length,model:response.model,
+    result.languages[lang]={status:'analyzed',evidence_sampled:sample.length,model:response.model,...(direct?{requests:localeCalls,engine:response.engine||'direct_api',skill_calls:response.skillCalls||0}:{}),
       generated:{opportunities:data.opportunities?.length||0,goals:data.goals?.length||0,drafts:data.drafts?.length||0,editorial_actions:data.editorial_actions?.length||0}};
     const checks=checkOutputs(data,lang,{drafts:2,editorial_actions:5});
     repairable.push({lang,checks,model:response.model,evidence:responseEvidence,hasBudget:attempts.length<2});
@@ -522,7 +528,7 @@ async function stageGeoAnalysis() {
   // Give every locale its normal analysis before spending one unused direct-model
   // attempt for format repair. A repair never gets its own fallback chain.
   const eligibleRepairModels=candidateModels.filter(m=>!unavailableModels.has(m)&&!quotaLimitedModels.has(m));
-  const repair=direct&&eligibleRepairModels.length&&repairable.find(item=>item.hasBudget&&
+  const repair=direct&&actualCalls<10&&eligibleRepairModels.length&&repairable.find(item=>item.hasBudget&&
     outputFields.some(field=>item.checks[field].rejected.length));
   if(repair){
     const errors=Object.fromEntries(outputFields.map(field=>[field,repair.checks[field].rejected]));
@@ -536,7 +542,8 @@ async function stageGeoAnalysis() {
     try{
       const prompt=promptForDirectLocale(repair.lang,repair.evidence,errors);
       calls++;
-      const trial=await generateResearch(direct,prompt,repairModel,45000);
+      const trial=await generateResearch(direct,prompt,repairModel,45000,1);
+      actualCalls+=Number.isSafeInteger(trial.requests)?Math.max(0,trial.requests):1;
       if(!trial.data){
         report.outcome=['rate_limited','quota_exhausted','provider_quota_cooldown'].includes(trial.error)?'quota_reached':'model_unavailable';
       }else{
@@ -579,9 +586,9 @@ async function stageGeoAnalysis() {
   if(backlogPriority)logStage('GEO_ANALYSIS','Backlog present; retain validated visitor output from successful locales for independent W03 publication.');
   // Generated claims must never be confused with independently verified outcomes.
   stageResults.geo_analysis=result;
-  logStage('GEO_ANALYSIS',(direct?'Direct HTTP':'OpenCode')+' calls='+calls+', languages='+JSON.stringify(result.languages)+', editorial proposals='+result.editorial_actions.length);
+  logStage('GEO_ANALYSIS',(direct?'GEO model':'OpenCode')+' attempts='+calls+(direct?', actual_provider_requests='+actualCalls:'')+', languages='+JSON.stringify(result.languages)+', editorial proposals='+result.editorial_actions.length);
   const count=result.opportunities.length+result.goals.length+result.drafts.length+result.editorial_actions.length;
-  return {records_processed:count,status:failed?'partial':'success',languages_analyzed:LANGS.length-failed,models_used:result.models_used,
+  return {records_processed:count,status:failed?'partial':'success',languages_analyzed:LANGS.length-failed,models_used:result.models_used,...(direct?{provider_requests:actualCalls}:{}),
     error:failed?(failed+' language analysis segment(s) unavailable') : undefined};
 }
 

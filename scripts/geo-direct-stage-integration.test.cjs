@@ -26,6 +26,7 @@ const vm=require('node:vm');
  };
  const scope={
   Date:{now:()=>0},
+  generateResearch:async(d,p,m,t,_budget)=>({...await d.generate(p,m,{timeoutMs:t}),requests:1}),
   process:{env:{GEO_LLM_MODE:'direct'}},
   stageResults:{evidence:{items:evidence}},
   logStage:()=>{},
@@ -135,5 +136,19 @@ const vm=require('node:vm');
  const normalQuota=await analyzeRepair(null,{exhaustFirst:true});
  assert.equal(normalQuota.calls.length,1,'a quota-limited provider is not called again by a later locale');
  assert.equal(normalQuota.outcome.status,'partial');
+ // A CLI invocation can contain two real inference calls. The existing
+ // per-locale cap counts actual calls, not merely the number of sessions.
+ const budgets=[];
+ const limited={...scope,stageResults:{evidence:{items:evidence}},
+  generateResearch:async(_d,_p,m,_t,budget)=>{
+   budgets.push(budget);
+   return {model:m,error:'timeout',requests:Math.min(budget,2)};
+  }};
+ vm.runInNewContext(runner.slice(start,end)+'\nthis.analyze=stageGeoAnalysis;',limited);
+ const limitedResult=await limited.analyze();
+ assert.equal(limitedResult.provider_requests,9);
+ assert.deepEqual(budgets,[3,1,3,1,3,1]);
+ assert.equal(limitedResult.status,'partial');
+ console.log('PASS W01 counts real agent turns inside the existing per-language request cap');
  console.log('PASS GEO four-provider failover across AR/EN/ZH, bounded requests, honest no-provider partial');
 })().catch(e=>{console.error(e);process.exitCode=1});

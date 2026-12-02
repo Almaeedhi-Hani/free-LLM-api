@@ -97,6 +97,12 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  console.log('PASS: bounded batches, smaller retries, provider failover, complete audit slot mapping');
  // Regression: zero-call CLI startup faults must not starve real inference.
  const oc=require('./geo-opencode-agent.cjs');
+ const skillCalls=oc.normalizeSkillCalls([{id:'call_valid',type:'function',index:0,function:{name:'skill',arguments:'{"name":"content-strategy"}'}},{id:'call_second',function:{name:'skill',arguments:'{"name":"evidence-verification"}'}}]);
+ assert.deepEqual(skillCalls,[{id:'call_valid',type:'function',function:{name:'skill',arguments:'{"name":"content-strategy"}'}}]);
+ assert.equal(oc.normalizeSkillCalls([{function:{name:'skill',arguments:'{"name":"../private"}'}}]),null);
+ assert.equal(oc.normalizeSkillCalls([{function:{name:'skill',arguments:'{"name":"content-strategy"}'}}],false),null);
+ console.log('PASS OpenCode normalizes one allowlisted skill and disallows extra tool turns');
+
  const savedReady=oc.ready,savedRun=oc.runAgent,savedGenerate=direct.generate;
  try{
   let starts=0,directCalls=0;
