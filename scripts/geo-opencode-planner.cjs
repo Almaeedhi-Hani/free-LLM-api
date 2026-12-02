@@ -78,6 +78,13 @@ function selectLocaleEvidence(items,lang,max=8){
    if(e&&picked.length<cap&&result.length<max-1){result.push(e);seen.add(e.id);picked.push(e)}
   }
  }
+ // When no official or operational context occupies the first slot, keep
+ // the first research signal local. Cross-market evidence remains useful,
+ // but it must not displace the locale's own first candidate.
+ if(!result.length&&max>0){
+  const first=own.find(e=>e.id&&!seen.has(e.id));
+  if(first){result.push(first);seen.add(first.id)}
+ }
  // Every language can benefit from research discovered in another market.
  // Reserve a cross-locale market signal when capacity remains.
  if(max>=4&&result.length<max){

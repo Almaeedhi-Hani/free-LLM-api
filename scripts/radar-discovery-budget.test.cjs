@@ -11,7 +11,7 @@ const keys = ['EXA_API_KEY','TAVILY_API_KEY','PARALLEL_API_KEY','FIRECRAWL_API_K
 const oldKeys = Object.fromEntries(keys.map(k => [k, process.env[k]]));
 const originalFetch = global.fetch;
 const calls = [];
-let suggestions = 0;
+let suggestions = 0, usageChecks = 0;
 for (const key of keys) process.env[key] = key === 'FIRECRAWL_API_KEY' ? '' : 'fake-fixture';
 fs.rmSync(root, {recursive: true, force: true});
 global.fetch = async (url, options = {}) => {
@@ -19,6 +19,10 @@ global.fetch = async (url, options = {}) => {
   if (target.includes('suggestqueries.google.com')) {
     suggestions++;
     return {ok:true,status:200,json:async()=>['search',[]]};
+  }
+  if (target === 'https://api.tavily.com/usage') {
+    usageChecks++;
+    return {ok:true,status:200,json:async()=>({account:{current_plan:'Researcher',plan_limit:1000,plan_usage:12,paygo_usage:0},key:{limit:1000,usage:12}})};
   }
   calls.push(target);
   if (target.includes('api.exa.ai')) {
@@ -39,6 +43,7 @@ global.fetch = async (url, options = {}) => {
   assert.equal(first.suggestion_requests_used,3);
   assert.equal(first.suggestion_requests_limit,3);
   assert.equal(first.search_requests_limit,6);
+  assert.equal(usageChecks,2,'Free plan checked before each Tavily search');
   assert.equal(calls.length,4,'AR fallback (2 calls), EN Tavily, ZH Parallel');
   assert.ok(calls[0].includes('exa.ai') && calls[1].includes('tavily') && calls[2].includes('tavily') && calls[3].includes('parallel.ai'),'Providers must rotate per language');
   assert.ok(first.search_requests_used <= 6,'Actual paid-provider calls are capped at 6');
