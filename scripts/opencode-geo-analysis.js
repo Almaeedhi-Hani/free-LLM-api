@@ -331,7 +331,7 @@ async function stageEvidence() {
         if (data.observations) evidenceItems.push(...data.observations.map((o, i) => ({ id: `obs_${o.id || i}`, type: 'observation', source: 'supabase', name: o.title || o.content?.substring(0, 50), language: o.language || 'ar' })));
         if(data.growth_context?.sources?.content==='available'&&Number.isSafeInteger(data.growth_context.backlog_pending)&&data.growth_context.backlog_pending>=0)backlogPending=data.growth_context.backlog_pending;
         if(data.growth_context&&Array.isArray(data.growth_context.items)){
-          const context=data.growth_context.items.filter(e=>e&&typeof e.id==='string'&&typeof e.name==='string'&&['goal','opportunity','gsc','performance','inventory'].includes(e.type)&&['ar','en','zh'].includes(e.language)).slice(0,40);
+          const context=data.growth_context.items.filter(e=>e&&typeof e.id==='string'&&typeof e.name==='string'&&['goal','opportunity','gsc','performance','inventory','learning'].includes(e.type)&&['ar','en','zh'].includes(e.language)).slice(0,40);
           evidenceItems.push(...context);
           logStage('EVIDENCE','Stored growth context: '+JSON.stringify({status:data.growth_context.status,types:Object.fromEntries([...new Set(context.map(e=>e.type))].map(type=>[type,context.filter(e=>e.type===type).length])),sources:data.growth_context.sources||{}}));
         }
@@ -402,7 +402,7 @@ async function stageEvidence() {
     language: e.language || 'ar',
     url: e.url || null,
     observed_at: e.collected_at || e.observed_at || null,
-    ...(((e.type==='official_candidate'&&e.source==='official_live_html')||['goal','opportunity','gsc','performance','inventory'].includes(e.type))&&typeof e.snippet==='string'?{snippet:e.snippet}:{}),
+    ...(((e.type==='official_candidate'&&e.source==='official_live_html')||['goal','opportunity','gsc','performance','inventory','learning'].includes(e.type))&&typeof e.snippet==='string'?{snippet:e.snippet}:{}),
   }));
   logStage('EVIDENCE', `Built bundle: ${evidenceItems.length} items`);
   const {chooseResearchEvidence}=require('./geo-opencode-planner.cjs');
@@ -500,7 +500,7 @@ async function stageGeoAnalysis() {
       const evidence=selectLocaleEvidence(all,lang,recovered?2:index===0?8:index===1?4:2);
       const timeoutMs=recovered?45000:index===0?90000:index===1?60000:45000;
       const prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence);
-      if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
+      if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory','learning'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
       const trial=direct
         ?await generateResearch(direct,prompt,model,timeoutMs,Math.min(3-localeCalls,9-actualCalls)).catch(()=>({error:'provider_unavailable',model,requests:0}))
         :runOpenCode(prompt,model,timeoutMs);

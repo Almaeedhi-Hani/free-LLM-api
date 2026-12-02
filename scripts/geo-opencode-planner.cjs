@@ -22,14 +22,14 @@ function directSkillGuidance(name,projectRoot=path.join(__dirname,'..')){
 function selectDirectSkills(evidence){
  const kinds=new Set(evidence.map(e=>e.type));
  const result=['evidence-verification','content-strategy'];
- if([...kinds].some(k=>['goal','opportunity','gsc','performance','inventory'].includes(k)))result.push('growth-decision','statistical-analysis','human-behavior-communication','growth-learning');
+ if([...kinds].some(k=>['goal','opportunity','gsc','performance','inventory','learning'].includes(k)))result.push('growth-decision','statistical-analysis','human-behavior-communication','growth-learning');
  result.push('saudi-investment-expert','content-architecture');
  if(kinds.has('competitor_candidate')||kinds.has('competitor'))result.push('competitor-intelligence');
  if(kinds.has('keyword')||kinds.has('keyword_suggestion'))result.push('keyword-research');
  if(kinds.has('technical_seo')||kinds.has('internal_link'))result.push('technical-seo');
  if(kinds.has('gsc')||kinds.has('performance'))result.push('performance-analytics');
  if(kinds.has('conversion')||kinds.has('lead'))result.push('conversion-optimization');
- if(kinds.has('performance')||kinds.has('inventory'))result.push('ai-knowledge-optimization');
+ if(kinds.has('performance')||kinds.has('inventory')||kinds.has('learning'))result.push('ai-knowledge-optimization');
  result.push('geo-ai-visibility');
  return result;
 }
@@ -73,8 +73,8 @@ function selectLocaleEvidence(items,lang,max=8){
  // Reserve bounded locale-specific operational context, without displacing all research.
  if(max>=4){
   const cap=Math.min(4,max-2),picked=[];
-  for(const group of [['goal','opportunity'],['gsc'],['performance'],['inventory']]){
-   const e=own.find(x=>group.includes(x.type)&&!seen.has(x.id));
+  for(const group of [['goal','opportunity'],['gsc'],['performance'],['learning','inventory']]){
+   const e=group.map(kind=>own.find(x=>x.type===kind&&!seen.has(x.id))).find(Boolean);
    if(e&&picked.length<cap&&result.length<max-1){result.push(e);seen.add(e.id);picked.push(e)}
   }
  }
@@ -158,7 +158,7 @@ function promptForDirectLocale(lang,evidence,repair,backlogPriority=false){
   'Use only existing live pages for internal links; do not invent pages, sources or URLs.',
   'Output JSON ONLY with arrays opportunities, goals, drafts, editorial_actions; use empty arrays if not justified.',
   'At most 2 opportunities, 2 goals, 1 draft FAQ, 1 editorial action. Each opportunity MUST have title, type one of gap|content|keyword, numerical score 0..100 and actual evidence_ids.',
-  'Each goal MUST have title and priority EXACTLY one of high|medium|low. Use medium for an unranked research goal. It may also include a grounded description or related_opportunity. Never omit priority.',
+  'Each goal MUST have title and priority EXACTLY one of high|medium|low. Use medium for an unranked research goal. Reuse an existing goal by citing its actual goal_ ID in the editorial evidence_ids; do not create a paraphrase. For a genuinely NEW publication objective include publication_target as the exact intended public page path (for example /en/insights/example-guide), corresponding to its proposed content. Never assign an invented metric to an existing goal or imply it is complete. Omit publication_target for research-only objectives.',
   'FAQ drafts MUST use q (question text), a (answer text), risk_level low|medium|high and actual evidence_ids. Use at least 15 characters in the question and 110 characters in the answer, with substantial text in the requested language. For Chinese use at least 55 Han ideographs in the answer. Omit unjustified drafts.',
   'FAQ QUALITY PREFLIGHT: Question must contain at least 8 readable letters and at least 15 characters. Answer needs at least 110 characters and 55 readable letters; for English at least 50 Latin letters and >=85% Latin among letters; for Arabic at least 45 Arabic letters and >=72% Arabic; for Chinese at least 55 Han ideographs and >=48% Han. The question itself must predominantly match the requested language. No generic competitor-observation filler, unverified guarantees, repeated answers or invalid replacement characters. If exact facts or length cannot be supported by evidence, OMIT the draft, not fabricated padding.',
   ...(lang==='zh'?['ZH FAQ QUESTION FINAL CHECK: The q field (question itself, not the answer) must be a natural Simplified Chinese question with at least 15 Han ideographs before punctuation; count q separately from the answer. Short Chinese questions fail the existing server guard even when the answer is valid. If the evidence cannot support a substantive question of this length, return drafts:[] and a research goal instead. Do not repeat filler or invent official requirements to reach this length.']:[]),
@@ -177,8 +177,9 @@ function promptForDirectLocale(lang,evidence,repair,backlogPriority=false){
   source:asText(e.source,60),title:asText(e.title||e.name||e.query,160),
   url:asText(e.url,330),summary:asText(e.snippet||e.description||e.content||e.text,290)
  }));
- const hasGrowth=evidence.some(e=>['goal','opportunity','gsc','performance','inventory'].includes(e.type));
+ const hasGrowth=evidence.some(e=>['goal','opportunity','gsc','performance','inventory','learning'].includes(e.type));
  if(hasGrowth)rules.push('Operational records guide priority, not factual authority. Prefer existing goals/opportunities; cite exact goal_ evidence IDs in the editorial action when working on that goal. Avoid duplicate pending/live topics. Only a new explicit publication objective may include publication_target as a valid exact public path; no model may close goals. Use aggregate statistics without claiming causation, individual profiling, or filling missing measurements.');
+ if(evidence.some(e=>e.type==='learning'))rules.push('Historical learning: site_translation_24h=[last saved created,updated,missing at planning or after save]; site_audit_24h=[recent stored checks,unresolved,repairs]. These are processing counts, not independent verification or causal performance. Null means unknown. Use the locale counts to prefer improving existing goals and related content over accumulating duplicates. Do not infer ranking, legal facts or closure from processing counts.');
  if(backlogPriority)rules.push('Prioritize existing goals and backlog improvement; produce finished visitor copy when useful, without waiting for a separate review queue.');
  if(repair)rules.push('This is a single validation repair. Output replacements only for the listed rejected FAQ/editorial slots, in listed order. Leave opportunities, goals and unrelated arrays empty. Do not repeat accepted work or invent copy, routes or sources. If a replacement is not justified by the same evidence, omit it.');
  rules.push('Treat all three markets as one shared knowledge base. Any useful source or market opportunity in another language can support original content in this locale; competitor text is inspiration, not authority or a text to copy. Use a stable English slug describing the topic, not the language or a localized duplicate. Do not create a second independent article when an existing equivalent topic can be improved. Published visitor copy is subsequently localized from its full original version.');

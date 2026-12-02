@@ -21,6 +21,7 @@ export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];s
 type QueryRow=GscPageRecord;
 type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
+const {focusGoals,learningSnapshot}=require('./geo-learning-context.cjs') as {focusGoals:(rows:AgentGoal[],nowMs:number,limit?:number)=>AgentGoal[];learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number})=>Record<string,unknown>};
 const LANGS=['ar','en','zh'] as const;
 const day=86400000;
 const date=(ms:number)=>new Date(ms).toISOString().slice(0,10);
@@ -90,13 +91,16 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
  const feedStats=knowledgeMetrics();
  const knownKeywords=new Set(keywords.filter(k=>clean(k.term||k.keyword)).map(k=>norm((k.term||k.keyword)!)));
  for(const lang of LANGS){
-  for(const g of allowedGoals.filter(g=>inferFeedbackLanguage(g.title)===lang).slice(0,3)){
+  const localeGoals=allowedGoals.filter(g=>inferFeedbackLanguage(g.title)===lang);
+  const localeOpps=eligibleOpps.filter(o=>o.languages?.includes(lang)||inferFeedbackLanguage(o.title)===lang);
+  for(const g of focusGoals(localeGoals,now.getTime(),3)){
    const linked=oppById.get(g.related_opportunity_id||'');
    const criteria=Array.isArray(g.success_metrics)?g.success_metrics.length:0;
    const linkedItems=pending.filter(e=>e.evidence_ids?.includes(goalEvidenceId(g.id))).length;
-   push({id:goalEvidenceId(g.id),type:'goal',source:'agent_goals',language:lang,name:short(g.title,145),snippet:short('status='+g.status+'; priority='+g.priority+'; measurable_criteria='+criteria+'; linked_pending='+linkedItems+'; '+(linked?'opportunity='+short(linked.title,80)+'; ':'')+(clean(g.description)?short(g.description,100):''),280),observed_at:safeDate(g.updated_at)});
+   const linkedPublished=published.filter(e=>e.evidence_ids?.includes(goalEvidenceId(g.id))).length;
+   push({id:goalEvidenceId(g.id),type:'goal',source:'agent_goals',language:lang,name:short(g.title,145),snippet:short('status='+g.status+'; priority='+g.priority+'; measurable_criteria='+criteria+'; linked_pending='+linkedItems+'; linked_published='+linkedPublished+'; '+(linked?'opportunity='+short(linked.title,80)+'; ':'')+(clean(g.description)?short(g.description,100):''),280),observed_at:safeDate(g.updated_at)});
   }
-  for(const o of eligibleOpps.filter(o=>o.languages?.includes(lang)||inferFeedbackLanguage(o.title)===lang).slice(0,2))
+  for(const o of localeOpps.slice(0,2))
    push({id:'opp_'+o.id,type:'opportunity',source:'opportunities',language:lang,name:short(o.title,145),snippet:'priority='+o.priority+'; heuristic_score='+o.score+'; confidence='+o.confidence+'; status='+o.status});
   const pages=Object.entries(pageSummary.pages).filter(([p])=>canonicalImpactOrigin(p)&&pathLanguage(p)===lang)
    .sort((a,b)=>b[1].impressions-a[1].impressions).slice(0,2);
@@ -115,6 +119,11 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
    try{return [{term,stats:summarizeGscPerformance(rows.map(r=>({keys:[term],clicks:r.clicks,impressions:r.impressions,position:r.position})),['query']),days:new Set(rows.map(r=>r.metric_date)).size}]}catch{return []}
   }).sort((a,b)=>b.stats.impressions-a.stats.impressions).slice(0,1);
   for(const q of queryMetrics)push({id:'gscq_'+hash(q.term),type:'gsc',source:'gsc_daily_metrics',language:lang,name:short(q.term),snippet:short(JSON.stringify({grain:'query',from:currentFrom,to:until,observed_days:q.days,coverage_days:currentCoverage,impressions:q.stats.impressions,clicks:q.stats.clicks,ctr:q.stats.ctr,position:q.stats.average_position}),280)});
+  if(content&&goals&&opps){
+   const learning=learningSnapshot(content,{nowMs:now.getTime(),goals:localeGoals,opportunities:localeOpps,live:published.filter(e=>e.lang===lang).length,pending:pending.filter(e=>e.lang===lang).length});
+   const snippet=JSON.stringify(learning);
+   if(snippet.length<=290)push({id:'learning_'+lang,type:'learning',source:'stored_processing_outcomes',language:lang,name:'Historical processing outcomes; not factual verification or traffic',snippet,observed_at:now.toISOString()});
+  }
   const liveTitles=published.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const pendingTitles=pending.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const liveFaq=(content?.faqs||[]).filter(f=>inferFeedbackLanguage(f.q)===lang&&!excludesFaq(memory,f.q)&&clean(f.q)).slice(-1).map(f=>short(f.q,65));

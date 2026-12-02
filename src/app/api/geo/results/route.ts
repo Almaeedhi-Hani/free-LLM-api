@@ -9,7 +9,8 @@ import { getGeoFeedbackIndex,isExcluded,containsRejectedKeyword,excludesOpportun
 import {editorialPath} from '@/lib/content-impact';
 import {canonicalImpactOrigin} from '@/lib/impact-attribution';
 import {publicationMetric,reconcileGrowthGoals} from '@/lib/geo-growth-context';
-import {listOpportunities} from '@/lib/market-intelligence';
+import {listOpportunities,listGoals,type AgentGoal} from '@/lib/market-intelligence';
+const {sameGoal}=require('@/lib/geo-learning-context.cjs') as {sameGoal:(a:{title:string;related_opportunity_id?:string|null},b:{title:string;related_opportunity_id?:string|null})=>boolean};
 
 export const dynamic = "force-dynamic";
 // This route is authenticated separately from admin APIs; GEO_API_KEY is never sent to a browser.
@@ -48,6 +49,7 @@ export async function POST(req:NextRequest) {
   drafts:previous.drafts-(batch.drafts?.length||0),
   editorial_actions:previous.editorial_actions-(batch.editorial_actions?.length||0)
  };
+ let storedGoals:AgentGoal[]|null=null,goalsReused=0;
  const outcome=await persistGeoBatch(batch,{
   saveOpportunity:async o=>{
    await createOpportunity({
@@ -60,11 +62,17 @@ export async function POST(req:NextRequest) {
   saveGoal:async g=>{
    const target=canonicalImpactOrigin(g.publication_target);
    const related=g.related_opportunity? (await listOpportunities()).filter(o=>o.title===g.related_opportunity&&['new','triaged','planned'].includes(o.status)&&!excludesOpportunity(memory,o)):[];
-   await createGoal({
-    title:g.title,priority:g.priority,description:g.description||"OpenCode candidate; human and evidence review required",
+   const relatedId=related.length===1?related[0].id:null;
+   // Reuse exact normalized goals, never overwrite their existing metrics.
+   if(storedGoals===null)storedGoals=await listGoals();
+   if(storedGoals.some(x=>sameGoal(x,{title:g.title,related_opportunity_id:relatedId}))){goalsReused++;return}
+   const saved=await createGoal({
+    title:g.title,priority:g.priority,description:g.description||"OpenCode candidate; evidence review required",
     evidence:[],success_metrics:target?[{metric:publicationMetric,target:'1',measurement:target}]:[],confidence:"low",
-    ...(related.length===1?{related_opportunity_id:related[0].id}:{})
+    ...(relatedId?{related_opportunity_id:relatedId}:{})
    });
+   if(!saved?.id)throw Error('Goal persistence unconfirmed');
+   storedGoals.push(saved);
   },
   saveDrafts:async drafts=>{
    validateGeoDrafts(drafts);
@@ -96,5 +104,5 @@ export async function POST(req:NextRequest) {
  if(!outcome.ok)console.error("GEO ingestion was partial",outcome.errors);
  const goal_reconciliation=batch.run_report&&outcome.ok?await reconcileGrowthGoals(memory):null;
  if(goal_reconciliation)console.info('GEO goal reconciliation',JSON.stringify(goal_reconciliation));
- return NextResponse.json({...outcome,reviewer_excluded:excluded,...(goal_reconciliation?{goal_reconciliation}:{})},{status:outcome.ok?200:502});
+ return NextResponse.json({...outcome,goals_reused:goalsReused,reviewer_excluded:excluded,...(goal_reconciliation?{goal_reconciliation}:{})},{status:outcome.ok?200:502});
 }
