@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getContent, setContent, type ContentDraft } from "@/lib/content-store";
 import { createOpportunity, createGoal, detectLanguage } from "@/lib/market-intelligence";
-import { normalizeGeoBatch, persistGeoBatch } from "@/lib/geo-ingest";
+import { normalizeGeoBatch, persistGeoBatch, type GeoGoal } from "@/lib/geo-ingest";
 import { validateGeoDrafts,detectGeoDraftLocale } from "@/lib/geo-draft-quality";
 import {validateEditorialItem} from "@/lib/editorial-workflow";
 import { getSupabaseCredentials } from "@/lib/storage-mode";
@@ -10,7 +10,7 @@ import {editorialPath} from '@/lib/content-impact';
 import {canonicalImpactOrigin} from '@/lib/impact-attribution';
 import {publicationMetric,reconcileGrowthGoals} from '@/lib/geo-growth-context';
 import {listOpportunities,listGoals,type AgentGoal} from '@/lib/market-intelligence';
-const {sameGoal}=require('@/lib/geo-learning-context.cjs') as {sameGoal:(a:{title:string;related_opportunity_id?:string|null},b:{title:string;related_opportunity_id?:string|null})=>boolean};
+const {sameGoal,planGoalIntake}=require('@/lib/geo-learning-context.cjs') as {sameGoal:(a:{title:string;related_opportunity_id?:string|null},b:{title:string;related_opportunity_id?:string|null})=>boolean;planGoalIntake:(proposals:GeoGoal[],stored:AgentGoal[],canonical:(p:unknown)=>string|null)=>{accepted:GeoGoal[];deferred:{missing_target:number;active_target:number;duplicate_title:number}}};
 
 export const dynamic = "force-dynamic";
 // This route is authenticated separately from admin APIs; GEO_API_KEY is never sent to a browser.
@@ -50,6 +50,14 @@ export async function POST(req:NextRequest) {
   editorial_actions:previous.editorial_actions-(batch.editorial_actions?.length||0)
  };
  let storedGoals:AgentGoal[]|null=null,goalsReused=0;
+ let goalsDeferred={missing_target:0,active_target:0,duplicate_title:0};
+ if(batch.goals?.length){
+  try{
+   storedGoals=await listGoals();
+   const plan=planGoalIntake(batch.goals,storedGoals,canonicalImpactOrigin);
+   batch.goals=plan.accepted;goalsDeferred=plan.deferred;
+  }catch{return NextResponse.json({ok:false,error:'Goal inventory unavailable'},{status:503})}
+ }
  const outcome=await persistGeoBatch(batch,{
   saveOpportunity:async o=>{
    await createOpportunity({
@@ -104,5 +112,5 @@ export async function POST(req:NextRequest) {
  if(!outcome.ok)console.error("GEO ingestion was partial",outcome.errors);
  const goal_reconciliation=batch.run_report&&outcome.ok?await reconcileGrowthGoals(memory):null;
  if(goal_reconciliation)console.info('GEO goal reconciliation',JSON.stringify(goal_reconciliation));
- return NextResponse.json({...outcome,goals_reused:goalsReused,reviewer_excluded:excluded,...(goal_reconciliation?{goal_reconciliation}:{})},{status:outcome.ok?200:502});
+ return NextResponse.json({...outcome,goals_reused:goalsReused,goals_deferred:goalsDeferred,reviewer_excluded:excluded,...(goal_reconciliation?{goal_reconciliation}:{})},{status:outcome.ok?200:502});
 }
