@@ -134,6 +134,21 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;packed.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:['translated fixture']}))}}},proposalReview:assert.fail});
  assert.deepEqual(packed,[1,1]);assert.equal(split.requests,2);assert.equal(split.proposals.length,2);
  console.log('PASS translation validation retries only rejected slots and splits oversized pairs before inference');
+ // A definitive account hold cannot consume the remaining slot budget.
+ // The next batch may verify the account again.
+ const holdChecks={groq:0,gemini:0,openrouter:0};
+ const heldBatch=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',providerOrder:['gemini','openrouter','groq'],
+  generate:async(prompt,model,opts)=>{
+   if(model.startsWith('gemini:')){holdChecks.gemini++;return {error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'}}
+   holdChecks.groq++;opts.onRequest();const entries=JSON.parse(prompt).entries;return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:e.fields}))}};
+  },proposalReview:async()=>{holdChecks.openrouter++;return {status:'blocked',reason:'daily_quota_unverified',requests:0}}});
+ assert.deepEqual(holdChecks,{groq:2,gemini:1,openrouter:1});
+ assert.equal(heldBatch.requests,2);assert.equal(heldBatch.proposals.length,2);
+ const allHeld=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
+  generate:async()=>({error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'}),
+  proposalReview:async()=>({status:'blocked',reason:'daily_quota_unverified',requests:0})});
+ assert.equal(allHeld.requests,0);assert.equal(allHeld.attempts.length,3);assert.equal(allHeld.proposals.length,0);
+ console.log('PASS: definite provider holds are not rechecked within the same bounded batch');
 
  // Independent slots survive a malformed or oversized response, and only
  // missing slots are retried. Mock providers never touch live quotas.
