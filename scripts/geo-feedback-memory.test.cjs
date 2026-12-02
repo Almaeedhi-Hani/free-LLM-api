@@ -85,12 +85,17 @@ const paths={
 };
 assert(paths.discovery.includes('reviewer_excluded:excluded')&&paths.discovery.includes('getGeoFeedbackIndex()'));
 assert(paths.results.includes('reviewer_excluded:excluded')&&paths.results.includes('excludesFaq(memory,d.q)'));
-assert(paths.publisher.includes('excludesEditorial(feedback,candidate,path)')&&paths.publisher.includes('excludesFaq(feedback,draft.q)'));
+// Owner-approved skill-first publication (63180e42) deliberately removed
+// legacy reviewer preflight from publishing. Keep learned corrections at
+// discovery/ingestion and ensure the active atomic publication contract.
+assert(paths.results.includes('excludesEditorial(memory,e,editorialPath(e)||undefined)'));
+assert(paths.publisher.includes("rpc/geo_skill_publication_contract_version")&&paths.publisher.includes("rpc/geo_commit_skill_publication")&&paths.publisher.includes("rpc/geo_commit_skill_faq"));
+assert(!paths.publisher.includes('excludesEditorial(feedback,candidate,path)')&&!paths.publisher.includes('excludesFaq(feedback,draft.q)'));
 assert(paths.market.includes('isExcluded(feedback,\'keyword\',term,lang)')&&
  paths.market.includes('excludesOpportunity(feedback,o)'));
 assert(paths.admin.includes('timingSafeEqual')&&paths.admin.includes('appendGeoFeedback'));
 assert(paths.ui.includes('GeoFeedbackMemory')&&paths.ui.includes('تعليم الوكيل'));
-console.log('PASS feedback memory: exact match, undo, domain block, opportunity triage, publication gates, audit RLS and UI wiring');
+console.log('PASS feedback memory: exact match, undo, domain block, opportunity triage, skill-first publication contract, audit RLS and UI wiring');
 
 const titleMemory=effectiveFeedback([{...a,subject_type:'editorial',subject_key:'title:deleted example',language:'en'}]);
 assert(excludesEditorial(titleMemory,{id:'new-id',title:'Deleted Example',lang:'en'},'/en/services/company-formation'));

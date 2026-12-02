@@ -62,3 +62,15 @@ assert(route.includes('radar_result_readback_unverified'),'verify actual saved R
 
 assert(route.includes('const since=slot||'),'Radar deduplication starts at the authenticated central slot');
 assert(route.includes('await callRadar(slot)'),'Current scheduled slot passed to Radar');
+
+const admission=route.indexOf('await claimCentralSlot(slot)');
+assert(admission>0&&admission<route.indexOf('runReviewEvidenceBatch().catch('),'Durable slot admission precedes model work');
+assert(admission<route.indexOf('await callRadar(slot)'),'Durable slot admission precedes Radar');
+assert(admission<route.indexOf('await dispatchGitHub(task,token,slot)'),'Durable slot admission precedes GitHub dispatch');
+assert(route.includes("status:'duplicate_or_unregistered_slot'")&&route.includes("reason:'central_claim_unconfirmed'"),'Refuse duplicate or uncertain admissions');
+const recoverySql=fs.readFileSync('supabase/migrations/20261202225929_central_slot_admission_and_bounded_recovery.sql','utf8');
+assert(recoverySql.includes('claimed_at IS NULL')&&recoverySql.includes('retry_request_id IS NULL'));
+assert(recoverySql.includes('FOR UPDATE OF t')&&recoverySql.includes('r.status_code IN (502,503,504)'));
+assert(recoverySql.includes('FROM PUBLIC, anon, authenticated, service_role')&&recoverySql.includes('TO service_role'));
+assert(!recoverySql.includes('cron.alter_job'),'Prepare only; retry activation must follow a verified admission-aware deploy');
+console.log('PASS central durable slot admission, bounded pre-admission recovery, service-only privileges and staged activation');

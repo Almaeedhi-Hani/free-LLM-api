@@ -102,6 +102,20 @@ async function callRadar(slot?:string):Promise<{task:'W02';status:string;run_id?
   if(!Array.isArray(saved)||saved.length!==1||saved[0].id!==json.run_id||saved[0].status!=='success'||!Number.isFinite(Date.parse(saved[0].finished_at)))throw Error('radar_result_readback_unverified');
   return {task:'W02',status:'completed',run_id:json.run_id};
 }
+// Claim the persisted central slot before starting any side effect. A second
+// transport attempt cannot launch another review, Radar or GitHub dispatch.
+async function claimCentralSlot(slot:string):Promise<boolean>{
+ const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!base||!key)throw Error('central_claim_credentials_missing');
+ const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/claim_v3_central_tick',{
+  method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  body:JSON.stringify({p_slot:slot}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)
+ });
+ if(!r.ok)throw Error('central_claim_http_'+r.status);
+ const claimed:unknown=await r.json();
+ if(typeof claimed!=='boolean')throw Error('central_claim_invalid_response');
+ return claimed;
+}
 export async function POST(req:NextRequest){
   if(!verifySignature(req))return NextResponse.json({error:'unauthorized'},{status:401});
   let body:{mode?:string}={};
@@ -125,12 +139,17 @@ export async function POST(req:NextRequest){
   const tasks:Task[]=mode==='one_test'?['W02','master','W04','safety','quality','weekly']:
     dueTasks(tick);
   if(!tasks.length)return NextResponse.json({status:'idle',due:[],now:new Date().toISOString()});
+  const slot=mode==='tick'?tick.toISOString().slice(0,13)+':00:00Z':undefined;
+  if(slot){
+    try{
+      if(!await claimCentralSlot(slot))return NextResponse.json({status:'duplicate_or_unregistered_slot',slot},{status:409});
+    }catch{return NextResponse.json({status:'blocked',reason:'central_claim_unconfirmed'},{status:503});}
+  }
   // No retries: uncertain 204 responses cannot be dispatched twice safely.
   // Optional notification sidecar; no new cron or production dispatch dependency.
   const review=mode==='tick'?runReviewEvidenceBatch().catch(()=>({status:'unverified',processed:0,ready:0})).then(async result=>({...result,translation:await runGeoTranslations(tick.toISOString()).catch(()=>({status:'translation_unavailable'})),goal_progress:await getGeoFeedbackIndex().then(reconcileGrowthGoals).catch(()=>({status:'unavailable',closed:0}))})):Promise.resolve({status:'not_requested'});
   const telegram=mode==='tick'?review.then(result=>runTelegramTick(new Date().toISOString(),result)).catch(()=>({status:'monitor_unavailable'})):Promise.resolve({status:'not_requested'});
   const results:unknown[]=[];
-  const slot=mode==='tick'?tick.toISOString().slice(0,13)+':00:00Z':undefined;
   for(const task of tasks){
     // Review and Radar may run concurrently, but W01 must not overwrite the content snapshot under review.
     if(task==='master')await review;
