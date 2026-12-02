@@ -8,7 +8,7 @@ const SITE=(process.env.SITE_URL||'https://free-llm-api-1-didl.onrender.com').re
 export async function serveKnowledge(req:Request,sel:KnowledgeSelection,path:string){
  const started=Date.now();
  const finish=(status:number,body:string|null,headers:Record<string,string>={})=>{
-  const bytes=body===null?0:Buffer.byteLength(body);recordFeed(path,req.headers.get('user-agent')||'',status,bytes,Date.now()-started);
+  const bytes=body===null?0:Buffer.byteLength(body);recordFeed(path,req.headers.get('user-agent')||'',status,bytes,Date.now()-started,req.method);
   return new Response(body,{status,headers:{'Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff',...headers}});
  };
  try{
