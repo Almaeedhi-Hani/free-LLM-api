@@ -9,6 +9,9 @@ const agent=require('../../scripts/geo-opencode-agent.cjs');
 const SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert']);
 const MAX_PROMPT=15500,MAX_REQUESTS=2;
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
+// These are definitive holds for the current bounded batch, not global
+// bans. Never cache transient network, prompt or content-quality failures.
+const batchHold=result=>['verified_daily_budget_missing','daily_quota_unverified','reserve_protected','free_account_unverified','free_account_confirmation_missing','provider_not_configured','auth_error','quota_exhausted','rate_limited','rate_limit_backoff','openrouter_key_http_401','openrouter_key_http_402','openrouter_key_http_403','openrouter_key_http_429'].includes(result);
 function configuration(env=process.env){
  const configured=direct.PROVIDERS.filter(p=>has(env,p.key));
  const eligible=configured.filter(p=>p.id==='openrouter'||env['GEO_REPAIR_'+p.id.toUpperCase()+'_FREE_ONLY']==='true');
@@ -79,7 +82,7 @@ function usableAudit(results,entries){
   return usableProposals([{data:{goals:[p]}}],entries).length>0;
  });
 }
-async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation,validateAudit,allowAgent=true}={}){
+async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation,validateAudit,allowAgent=true,heldProviders=[]}={}){
  const translate=mode==='translation';
  const rejected=[];
  const readProposals=(results,rows)=>{
@@ -111,7 +114,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
  const providers=direct.PROVIDERS.slice().sort((a,b)=>(providerOrder.includes(a.id)?providerOrder.indexOf(a.id):99)-(providerOrder.includes(b.id)?providerOrder.indexOf(b.id):99));
  let agentTried=false;
  for(const p of providers){
-  if(!cfg.eligible.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
+  if(!cfg.eligible.includes(p.id)||heldProviders.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
   let trial;
   try{
    // Only the real production transport uses the CLI. Injected fixture
@@ -180,20 +183,21 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   if(split)for(const row of rows)queue.push({rows:[row],retry:false});
   else queue.push({rows,retry:false});
  }
- const done=new Set(),visited=new Set(),unhealthy=new Set();let iteration=0,agentAttempted=false;
+ const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set();let iteration=0,agentAttempted=false;
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
+  if(cfg.eligible.length&&cfg.eligible.every(p=>held.has(p)))break;
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
   const allowAgent=!agentAttempted&&agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)&&stop-Date.now()>=40000;
-  const result=await runRepairs({...options,allowAgent,entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:20000,stop-Date.now())});
+  const result=await runRepairs({...options,allowAgent,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:20000,stop-Date.now())});
   if(result.attempts.some(a=>a.engine==='opencode_agent'))agentAttempted=true;
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
   if(['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of rows)out.rejected.push({slot:row.slot,reason:result.reason});
   out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot)})));
-  for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);}
+  for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
   if(!task.retry&&!['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of missing)queue.push({rows:[row],retry:true});

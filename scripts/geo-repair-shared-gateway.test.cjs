@@ -84,6 +84,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   const raw=JSON.stringify(body);let sent=false;
   return {status:200,ok:true,headers:{get:()=>null},body:{getReader:()=>({read:async()=>sent?{done:true}:(sent=true,{done:false,value:new TextEncoder().encode(raw)}),releaseLock(){},cancel:async()=>{}})}};
  };
+ const accountProbe=await router.inspectFreeAccount({env:keyEnv,fetchFn:fakeFetch});
+ assert.deepEqual(accountProbe,{status:'verified',free_tier:true,daily_quota_evidence:true,inference_requests:0});
+ assert.deepEqual(requests,['https://openrouter.ai/api/v1/key']);
+ requests.length=0;
  const proposal=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
@@ -134,6 +138,21 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;packed.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:['translated fixture']}))}}},proposalReview:assert.fail});
  assert.deepEqual(packed,[1,1]);assert.equal(split.requests,2);assert.equal(split.proposals.length,2);
  console.log('PASS translation validation retries only rejected slots and splits oversized pairs before inference');
+ // A definitive account hold cannot consume the remaining slot budget.
+ // The next batch may verify the account again.
+ const holdChecks={groq:0,gemini:0,openrouter:0};
+ const heldBatch=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',providerOrder:['gemini','openrouter','groq'],
+  generate:async(prompt,model,opts)=>{
+   if(model.startsWith('gemini:')){holdChecks.gemini++;return {error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'}}
+   holdChecks.groq++;opts.onRequest();const entries=JSON.parse(prompt).entries;return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:e.fields}))}};
+  },proposalReview:async()=>{holdChecks.openrouter++;return {status:'blocked',reason:'daily_quota_unverified',requests:0}}});
+ assert.deepEqual(holdChecks,{groq:2,gemini:1,openrouter:1});
+ assert.equal(heldBatch.requests,2);assert.equal(heldBatch.proposals.length,2);
+ const allHeld=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
+  generate:async()=>({error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'}),
+  proposalReview:async()=>({status:'blocked',reason:'daily_quota_unverified',requests:0})});
+ assert.equal(allHeld.requests,0);assert.equal(allHeld.attempts.length,3);assert.equal(allHeld.proposals.length,0);
+ console.log('PASS: definite provider holds are not rechecked within the same bounded batch');
 
  // Independent slots survive a malformed or oversized response, and only
  // missing slots are retried. Mock providers never touch live quotas.
@@ -255,4 +274,12 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  // Read-only balance check reuses production logic, without search requests.
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[FIRECRAWL_CREDIT_CHECK] '+JSON.stringify(await search.firecrawlCredits()));
  if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT)console.log('[TAVILY_CREDIT_CHECK] '+JSON.stringify(await search.tavilyCredits()));
+ if(process.argv.includes('--report-config')&&process.env.RENDER_GIT_COMMIT){
+  console.log('[OPENROUTER_FREE_ACCOUNT_CHECK] '+JSON.stringify(await router.inspectFreeAccount()));
+  const monitor=require('../src/lib/provider-usage-observer.cjs');
+  for(const provider of ['groq','gemini']){
+   const result=await monitor.preflight(provider,{strict:true});
+   console.log('[GEO_FREE_QUOTA_CHECK] '+JSON.stringify({provider,blocked:result.blocked,reason:/^[a-z0-9_]{1,80}$/.test(result.reason)?result.reason:'unverified',inference_requests:0}));
+  }
+ }
 })().catch(e=>{console.error(e);process.exitCode=1});
