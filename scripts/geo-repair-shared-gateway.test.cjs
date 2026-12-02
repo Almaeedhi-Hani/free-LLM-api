@@ -9,6 +9,31 @@ const rows=Array.from({length:4},(_,slot)=>({slot,kind:slot%2?'editorial':'faq',
 const keyEnv={GROQ_API_KEY:'synthetic',GEMINI_API_KEY:'synthetic',OPENROUTER_API_KEY:'synthetic',GEO_REPAIR_GROQ_FREE_ONLY:'true',GEO_REPAIR_GEMINI_FREE_ONLY:'true'};
 const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:'Test question',a:'Test answer from fixture only'}]};
 (async()=>{
+ // No provider requests: exercise real filesystem isolation and pinned dependency validation.
+ {
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const agent=require('./geo-opencode-agent.cjs'),{createIsolatedGeoWorkspace}=require('./geo-opencode-runtime.cjs');
+  const fixtureRoot=fs.mkdtempSync(path.join(os.tmpdir(),'geo-config-deps-test-'));
+  const workspace=createIsolatedGeoWorkspace('Synthetic fixture');
+  try{
+   const plugin=path.join(fixtureRoot,'node_modules','@opencode-ai','plugin');
+   fs.mkdirSync(plugin,{recursive:true});
+   fs.writeFileSync(path.join(plugin,'package.json'),JSON.stringify({version:agent.version}));
+   const manifest={dependencies:{'@opencode-ai/plugin':agent.version}};
+   fs.writeFileSync(path.join(fixtureRoot,'package.json'),JSON.stringify(manifest));
+   fs.writeFileSync(path.join(fixtureRoot,'package-lock.json'),JSON.stringify({packages:{'':manifest}}));
+   agent.seedConfigDependencies(workspace,fixtureRoot);
+   for(const dir of [path.join(workspace.runtimeEnv.XDG_CONFIG_HOME,'opencode'),path.join(workspace.workDir,'.opencode')]){
+    assert.equal(fs.realpathSync(path.join(dir,'node_modules')),fs.realpathSync(path.join(fixtureRoot,'node_modules')));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'package-lock.json'),'utf8')).packages[''],manifest);
+   }
+   assert(workspace.runtimeEnv.OPENCODE_DB.startsWith(workspace.workDir));
+   fs.writeFileSync(path.join(plugin,'package.json'),JSON.stringify({version:'wrong'}));
+   assert.throws(()=>agent.seedConfigDependencies(workspace,fixtureRoot),/config_dependencies_unverified/);
+   workspace.cleanup();assert(fs.existsSync(plugin));
+   console.log('PASS: pinned OpenCode config dependencies seeded in both isolated roots; session cleanup preserves build dependencies');
+  }finally{workspace.cleanup();fs.rmSync(fixtureRoot,{recursive:true,force:true});}
+ }
  assert.deepEqual(g.configuration({}),{configured:[],eligible:[],unconfirmed:[]});
  assert.deepEqual(g.configuration({GROQ_API_KEY:'test',NVIDIA_API_KEY:'test'}).eligible,[]);
  assert.deepEqual(g.configuration(keyEnv).eligible,['groq','gemini','openrouter']);
