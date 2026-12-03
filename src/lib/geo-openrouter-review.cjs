@@ -45,6 +45,7 @@ async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResult
  const key=typeof env.OPENROUTER_API_KEY==='string'?env.OPENROUTER_API_KEY.trim():'';
  if(!key||typeof key!=='string')return {...out,reason:'missing_credential'};
  const deadline=AbortSignal.timeout(deadlineMs);
+ let phase='preflight';
  const raw=async(path,body)=>fetchFn(ROOT+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.any([deadline,AbortSignal.timeout(body?45000:15000)]),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
  try{
   const initial=await readMetadata(()=>raw('/key'),'key',150000);
@@ -65,6 +66,8 @@ async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResult
    if(current.error)return {...out,reason:current.error};
    const fresh=account(current.data,1);
    if(fresh.status!=='verified')return {...out,reason:fresh.status};
+   if(deadline.aborted)return {...out,reason:'openrouter_deadline_before_inference'};
+   phase='completion';
    out.requests++;
    const attempt={model,http_status:null,status:'request_started'};
    out.attempts.push(attempt);
@@ -77,12 +80,18 @@ async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResult
     if([404,502,503].includes(response.status))continue;
     return {...out,reason:attempt.status};
    }
+   phase='response';
    const p=await readJson(response,150000);
    if(!p){attempt.status='invalid_response';return {...out,reason:attempt.status};}
    if(p.model!==model){attempt.status='model_identity_mismatch';return {...out,reason:attempt.status};}
    if(!safeId(p.provider)){attempt.status='provider_identity_missing';return {...out,reason:attempt.status};}
    if(p.usage?.cost!==0){attempt.status=p.usage?.cost==null?'cost_missing':'nonzero_or_invalid_cost';return {...out,reason:attempt.status};}
-   const data=parseAnswer(p.choices?.[0]?.message?.content);
+   const choice=p.choices?.[0];
+   if(typeof choice?.message?.content!=='string'||!choice.message.content.trim()){
+    attempt.status=choice?.finish_reason==='length'?'openrouter_output_truncated':choice?.finish_reason==='content_filter'?'openrouter_output_filtered':'openrouter_empty_completion';
+    return {...out,reason:attempt.status};
+   }
+   const data=parseAnswer(choice.message.content);
    out.reviewers.push({model,provider:p.provider,cost:0});
    if(!data){attempt.status='invalid_model_response';return {...out,reason:attempt.status};}
    const provider='openrouter/'+p.provider.toLowerCase();
@@ -93,7 +102,7 @@ async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResult
   if(results.length!==requiredResults)return {...out,reason:requiredResults===2?'two_distinct_reviewers_unavailable':'free_proposal_unavailable'};
   const result=assessResults(results);
   return {...out,...result,publicationAuthorized:false,independentGatewayVerified:false};
- }catch{return {...out,reason:'account_catalog_or_request_unavailable'};}
+ }catch(e){const timeout=deadline.aborted||['TimeoutError','AbortError'].includes(e?.name);return {...out,reason:'openrouter_'+phase+(timeout?'_timeout':'_unavailable')};}
 }
 
 // Keep the independent shadow review contract unchanged. A repair proposal
