@@ -42,9 +42,9 @@ function githubToken():string|undefined {
   return process.env.V3_GITHUB_DISPATCH_TOKEN ||
     process.env.AUTODEV_GITHUB_TOKEN || process.env.GITHUB_DISPATCH_TOKEN;
 }
-async function dispatchGitHub(task:Exclude<Task,'W02'|'weekly'>,token:string,slot?:string){
+async function dispatchGitHub(task:Exclude<Task,'W02'|'weekly'>,token:string,slot?:string,externalWorkers=false){
   const item=stages[task];
-  const inputs=slot&&(task==='master'||task==='W04')?{...item.inputs,source:'supabase',central_slot:slot}:item.inputs;
+  const inputs=slot&&(task==='master'||task==='W04')?{...item.inputs,source:'supabase',central_slot:slot,...(task==='master'&&externalWorkers?{external_workers:'true'}:{})}:item.inputs;
   const r=await fetch(GITHUB_ROOT+'/actions/workflows/'+item.workflow+'/dispatches',{
     method:'POST',
     headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',
@@ -126,6 +126,7 @@ export async function POST(req:NextRequest){
     githubDispatchConfigured:Boolean(token&&token.length>=24),
     radarConfigured:Boolean(process.env.CRON_SECRET&&process.env.SUPABASE_SERVICE_ROLE_KEY),
     geoScheduling:'ordered_github_master_workflow_dispatch',
+    externalWorkersEnabled:process.env.GEO_EXTERNAL_WORKERS_ENABLED==='true',
     cadence:'three_hours',weeklyScheduling:'Sunday 09:00 Asia/Riyadh',
     weeklyConfigured:Boolean(process.env.ADMIN_SECRET||process.env.REVALIDATION_SECRET),
     now:new Date().toISOString()
@@ -145,15 +146,17 @@ export async function POST(req:NextRequest){
       if(!await claimCentralSlot(slot))return NextResponse.json({status:'duplicate_or_unregistered_slot',slot},{status:409});
     }catch{return NextResponse.json({status:'blocked',reason:'central_claim_unconfirmed'},{status:503});}
   }
+  const externalWorkers=Boolean(slot)&&process.env.GEO_EXTERNAL_WORKERS_ENABLED==='true';
   // No retries: uncertain 204 responses cannot be dispatched twice safely.
   // Optional notification sidecar; no new cron or production dispatch dependency.
-  const review=mode==='tick'?runReviewEvidenceBatch().catch(()=>({status:'unverified',processed:0,ready:0})).then(async result=>({...result,translation:await runGeoTranslations(tick.toISOString()).catch(()=>({status:'translation_unavailable'})),goal_progress:await getGeoFeedbackIndex().then(reconcileGrowthGoals).catch(()=>({status:'unavailable',closed:0}))})):Promise.resolve({status:'not_requested'});
-  const telegram=mode==='tick'?review.then(result=>runTelegramTick(new Date().toISOString(),result)).catch(()=>({status:'monitor_unavailable'})):Promise.resolve({status:'not_requested'});
+  const review=mode==='tick'&&!externalWorkers?runReviewEvidenceBatch().catch(()=>({status:'unverified',processed:0,ready:0})).then(async result=>({...result,translation:await runGeoTranslations(tick.toISOString()).catch(()=>({status:'translation_unavailable'})),goal_progress:await getGeoFeedbackIndex().then(reconcileGrowthGoals).catch(()=>({status:'unavailable',closed:0}))})):Promise.resolve({status:'not_requested'});
+  const telegram=mode==='tick'&&!externalWorkers?review.then(result=>runTelegramTick(new Date().toISOString(),result)).catch(()=>({status:'monitor_unavailable'})):Promise.resolve({status:'not_requested'});
   const results:unknown[]=[];
   for(const task of tasks){
+    if(externalWorkers&&task==='W02'){results.push({task,status:'delegated_to_master_worker'});continue;}
     // Review and Radar may run concurrently, but W01 must not overwrite the content snapshot under review.
     if(task==='master')await review;
-    try{results.push(task==='W02'?await callRadar(slot):task==='weekly'?await saveWeeklyReport():await dispatchGitHub(task,token,slot));}
+    try{results.push(task==='W02'?await callRadar(slot):task==='weekly'?await saveWeeklyReport():await dispatchGitHub(task,token,slot,externalWorkers));}
     catch(e){results.push({task,status:'error',reason:e instanceof Error?e.message:'failed'});}
   }
   const failed=results.some(x=>(x as {status?:string}).status==='error');
