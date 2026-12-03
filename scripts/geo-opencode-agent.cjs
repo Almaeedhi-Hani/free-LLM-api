@@ -8,6 +8,7 @@ const direct=require('./geo-direct-model-providers.cjs');
 const quota=require('../src/lib/provider-usage-observer.cjs');
 const {account,readMetadata}=require('../src/lib/geo-openrouter-review.cjs');
 const {freeOpenRouterModels,parseAnswer}=require('../src/lib/geo-free-review-provider.cjs');
+const {taskKind,bindTask,localSkillTurn}=require('../src/lib/geo-task-contract.cjs');
 const root=process.cwd();
 const version='1.19.5';
 const skills=['evidence-verification','content-strategy','saudi-investment-expert','content-architecture','geo-ai-visibility','competitor-intelligence','keyword-research','technical-seo','conversion-optimization','performance-analytics','growth-decision','statistical-analysis','human-behavior-communication','growth-learning','ai-knowledge-optimization','skill-improvement'];
@@ -36,7 +37,7 @@ function seedConfigDependencies(workspace,depsRoot=configDeps){
 let agentBusy=false,retryAfter=0;
 // Next production compilation removes console.log; retain sanitized runtime diagnostics.
 const logSession=data=>process.stdout.write('[GEO_OPENCODE_SESSION] '+JSON.stringify(data)+'\n');
-const isLocalFailure=error=>['opencode_startup_timeout','opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error','opencode_busy'].includes(error);
+const isLocalFailure=error=>['opencode_startup_timeout','opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error','agent_task_binding_failed','agent_skill_result_missing','opencode_busy'].includes(error);
 // Render free runtime reached 511/512 MiB with a real CLI cold start.
 // Keep actual CLI sessions on the existing GitHub runner; the web server
 // uses the bounded gateway with the same embedded repository skill text.
@@ -125,7 +126,7 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
  if(!tools.length)messages.unshift({role:'system',content:'Return the requested complete JSON now. The supplied skill guidance remains authoritative. Do not request additional tools.'});
  else messages.unshift({role:'system',content:'If an additional skill is necessary, call skill at most once, then return the requested JSON on the next turn.'});
  const payload={model,messages,stream:false,temperature:.2,max_tokens:4500,...(tools.length?{tools,tool_choice:'auto'}:{})};
- if(provider==='groq'){delete payload.max_tokens;payload.max_completion_tokens=4500;payload.reasoning_effort='low';payload.reasoning_format='hidden';}
+ if(provider==='groq'){delete payload.max_tokens;payload.max_completion_tokens=4500;payload.reasoning_effort='low';payload.reasoning_format='hidden';if(!tools.length)payload.response_format={type:'json_object'};}
  if(provider==='openrouter')payload.provider={allow_fallbacks:false,max_price:{prompt:0,completion:0},require_parameters:true};
  if(signal.aborted)return {error:'timeout'};
  onRequest();
@@ -167,6 +168,8 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
  const requestedSkills=new Set(),completedSkills=new Set(),turnTimings=[];
  const token=crypto.randomBytes(24).toString('hex');
+ const kind=smoke?null:taskKind(prompt);
+ let taskBound=false,localSkillRouted=false;
  const workspace=createIsolatedGeoWorkspace(prompt,root);
  let child,exitCode=null,diagnosticText='',gatewayHits=0,startupTimer,startupExpired=false;
  const startedAt=Date.now();let firstGatewayMs=null,spawnMs=null,stdoutBytes=0,stderrBytes=0,spawnError=null,configDepsSeeded=false,lastStartupService=null;
@@ -178,10 +181,27 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
   active=true;
   try{
    let raw='';for await(const part of req){raw+=part.toString();if(raw.length>140000){lastError='http_413';return fail(413,lastError)}}
-   const body=JSON.parse(raw);gatewayHits++;
+   let body=JSON.parse(raw);gatewayHits++;
    if(firstGatewayMs===null){firstGatewayMs=Date.now()-startedAt;clearTimeout(startupTimer);}
    if(body.model!=='worker')return fail(403,'model_not_allowlisted');
    for(const message of (Array.isArray(body.messages)?body.messages:[]))if(message?.role==='tool'&&requestedSkills.has(message.tool_call_id)&&typeof message.content==='string'&&message.content.length>100)completedSkills.add(message.tool_call_id);
+   // Bind the complete task, even when --file is represented as an attachment.
+   if(kind){
+    const bound=bindTask(body,prompt);
+    if(!bound){lastError='agent_task_binding_failed';return fail(400,lastError);}
+    body=bound;taskBound=true;
+    if(gatewayHits===1){
+     const local=localSkillTurn(body,kind,'call_geo_'+crypto.randomUUID().replace(/-/g,''));
+     if(local){
+      localSkillRouted=true;
+      const call=local.data.choices[0].message.tool_calls[0];
+      requestedSkills.add(call.id);skillCalls++;
+      turnTimings.push({elapsedMs:0,status:'local_skill_dispatch'});
+      respond(res,local.data,body.stream);return;
+     }
+    }
+    if(localSkillRouted&&completedSkills.size===0){lastError='agent_skill_result_missing';return fail(400,lastError);}
+   }
    const turnStarted=Date.now();
    const result=await turn({provider,body,env,signal:deadline,remainingRequests:limit-requests,onRequest:()=>{requests++;onRequest(provider)}});
    turnTimings.push({elapsedMs:Date.now()-turnStarted,status:result?.data?'response':result?.error||'provider_unavailable'});
@@ -227,9 +247,9 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
   const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
   // Classify diagnostics without emitting raw CLI output, prompts, tokens or URLs.
   const diagnostic=(s)=>/file not found|no such file|ENOENT/i.test(s)?'cli_file_not_found':/invalid config|configuration is invalid|unrecognized key/i.test(s)?'cli_config_invalid':/provider.*not found|model.*not found/i.test(s)?'cli_model_not_found':/permission.*denied/i.test(s)?'cli_permission_denied':/error.*(install|package)|failed to install/i.test(s)?'cli_dependency_unavailable':null;
-  const diagnostics={exitCode,gatewayHits,successful,skillRequests:skillCalls,skillCalls:completedSkills.size,toolUsed:toolUsed||completedSkills.size>0,textEvents:texts.length,firstGatewayMs,spawnMs,spawnError,stdoutBytes,stderrBytes,configDepsSeeded,lastStartupService,startupExpired,startupLimitMs:startupMs,sessionLimitMs:timeoutMs,elapsedMs:Date.now()-startedAt,turnTimings,cliError:diagnostic(diagnosticText+'\n'+output)};
+  const diagnostics={exitCode,gatewayHits,successful,taskKind:kind,taskBound,localSkillRouted,skillRequests:skillCalls,skillCalls:completedSkills.size,toolUsed:toolUsed||completedSkills.size>0,textEvents:texts.length,firstGatewayMs,spawnMs,spawnError,stdoutBytes,stderrBytes,configDepsSeeded,lastStartupService,startupExpired,startupLimitMs:startupMs,sessionLimitMs:timeoutMs,elapsedMs:Date.now()-startedAt,turnTimings,cliError:diagnostic(diagnosticText+'\n'+output)};
   if(!smoke)logSession({...diagnostics,provider,requests,freeAccountFlags:{groq:env.GEO_REPAIR_GROQ_FREE_ONLY==='true',gemini:env.GEO_REPAIR_GEMINI_FREE_ONLY==='true'}});
-  if(data&&successful>0)return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
+  if(data&&successful>0&&requests>0&&(!kind||taskBound)&&(!localSkillRouted||completedSkills.size>0))return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
   const error=spawnError?'opencode_runtime_error':(startupExpired||(deadline.aborted&&gatewayHits===0))?'opencode_startup_timeout':deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'provider_preflight_timeout':lastError):lastError;
   // A startup fault is independent of the provider. Try the CLI at most once
   // before the next existing three-hour cycle; retain strict API quota checks.
