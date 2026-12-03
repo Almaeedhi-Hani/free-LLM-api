@@ -171,6 +171,18 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;packed.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:['translated fixture']}))}}},proposalReview:assert.fail});
  assert.deepEqual(packed,[1,1]);assert.equal(split.requests,2);assert.equal(split.proposals.length,2);
  console.log('PASS translation validation retries only rejected slots and splits oversized pairs before inference');
+ // Mix long guide/page jobs and short FAQ jobs. Preserve the first chosen
+ // job, pair compatible later jobs, and do not age untouched work.
+ const mixed=Array.from({length:6},(_,slot)=>({...translations[slot%2],slot,fields:['a'.repeat(slot<4?4000:100)]}));
+ const packedMixed=await g.runBatches({entries:mixed,mode:'translation',batchSize:2,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
+  generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:e.fields}))}}},proposalReview:assert.fail});
+ assert.equal(packedMixed.requests,4);
+ assert.deepEqual(packedMixed.proposals.map(p=>p.slot).sort((a,b)=>a-b),[0,1,2,4,5]);
+ assert.deepEqual(packedMixed.deferredSlots,[3]);
+ assert(!packedMixed.rejected.some(x=>x.slot===3));
+ assert.deepEqual([...packedMixed.inferredSlots].sort((a,b)=>a-b),[0,1,2,4,5]);
+ console.log('PASS translation packing completes five slots in four requests and distinguishes deferred work');
+
  // A definitive account hold cannot consume the remaining slot budget.
  // The next batch may verify the account again.
  const holdChecks={groq:0,gemini:0,openrouter:0};
