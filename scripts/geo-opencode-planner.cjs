@@ -4,6 +4,7 @@
  * site topology. The helper reads no API secrets and makes no paid calls.
  */
 const manifest=require("../src/data/content-tree.json");
+const {actionableTarget}=require('../src/lib/geo-task-contract.cjs');
 // Reuse repository-owned OpenCode instructions, not a second agent or model.
 // Only reviewed local skill names may be read. External evidence never selects
 // a path. Output specifications are skipped: the existing JSON contract wins.
@@ -184,6 +185,8 @@ function promptForDirectLocale(lang,evidence,repair,backlogPriority=false){
   source:asText(e.source,60),title:asText(e.title||e.name||e.query,160),
   url:asText(e.url,330),summary:asText(e.snippet||e.description||e.content||e.text,290)
  }));
+ const focus=actionableTarget(evidence,lang);
+ if(focus&&!repair)rules.push('FIRST decide whether the exact existing goal can be advanced using the supplied sources. If yes, propose one finished useful improvement on its exact target with its goal_id in evidence_ids. For a service use its service slug, for packages use /packages. Do not create a different goal or imply the goal has been completed. If not supported, return empty arrays; never fabricate.');
  const hasGrowth=evidence.some(e=>['goal','opportunity','gsc','performance','inventory','learning'].includes(e.type));
  if(hasGrowth)rules.push('Operational records guide priority, not factual authority. Prefer existing goals/opportunities; cite exact goal_ evidence IDs in the editorial action when working on that goal. Avoid duplicate pending/live topics. New automated goals require a valid exact publication_target and must not duplicate an existing active route. Prefer completing existing goals. When an existing goal is actionable and its exact target has no pending linked item, assess that page first and produce one grounded original improvement with that real goal_ evidence ID if useful and supported. A legacy_needs_scope record is not an executable target. If nothing is justified, return empty arrays rather than invent facts or duplicate content. No model may close goals. Use aggregate statistics without claiming causation, individual profiling, or filling missing measurements.');
  if(evidence.some(e=>e.type==='learning'))rules.push('Historical learning: site_translation_24h=[last saved created,updated,missing at planning or after save]; site_audit_24h=[recent stored checks,unresolved,repairs]. These are processing counts, not independent verification or causal performance. Null means unknown. Use the locale counts to prefer improving existing goals and related content over accumulating duplicates. Do not infer ranking, legal facts or closure from processing counts.');
@@ -203,7 +206,7 @@ function promptForDirectLocale(lang,evidence,repair,backlogPriority=false){
   technical_target_contract:{allowed_values:technicalTargets,on_invalid:'omit_action_not_infer_route'},
   guide_slug_contract:{example_only:{target:'example-investor-guide',slug:'example-investor-guide'},on_conflict:'omit_action',max_length:90},
   live_site_routes:liveRoutes,
-  ...(repair?{validation_errors:repair}:{}),
+  ...(repair?{validation_errors:repair}:focus&&sources.slice(0,n).some(e=>e.id===focus.goal_id)?{existing_goal_focus:focus}:{}),
   research_evidence:sources.slice(0,n),
   output_shape:{opportunities:[],goals:[],drafts:[],editorial_actions:[]}});
  for(let n=sources.length;n>=1;n--){
