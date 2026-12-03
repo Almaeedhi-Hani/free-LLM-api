@@ -34,6 +34,11 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
    console.log('PASS: pinned OpenCode config dependencies seeded in both isolated roots; session cleanup preserves build dependencies');
   }finally{workspace.cleanup();fs.rmSync(fixtureRoot,{recursive:true,force:true});}
  }
+ const runtimePolicy=require('./geo-opencode-agent.cjs').runtimeAllowsCli;
+ assert.equal(runtimePolicy({RENDER:'true'}),false);
+ assert.equal(runtimePolicy({RENDER_SERVICE_ID:'fixture'}),false);
+ assert.equal(runtimePolicy({GITHUB_ACTIONS:'true'}),true);
+ assert.equal(runtimePolicy({GEO_OPENCODE_DISABLED:'true',GITHUB_ACTIONS:'true'}),false);
  assert.deepEqual(g.configuration({}),{configured:[],eligible:[],unconfirmed:[]});
  assert.deepEqual(g.configuration({GROQ_API_KEY:'test',NVIDIA_API_KEY:'test'}).eligible,[]);
  assert.deepEqual(g.configuration(keyEnv).eligible,['groq','gemini','openrouter']);
@@ -101,6 +106,11 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(catalogTimeout.requests,0);assert.equal(catalogTimeout.reason,'openrouter_models_timeout');
  const blockedCatalog=await router.runProposalReview({env:keyEnv,prompt:'fixture',assessResults:assert.fail,fetchFn:async(url,opts)=>url.endsWith('/key')?fakeFetch(url,opts):{ok:false,status:503}});
  assert.equal(blockedCatalog.requests,0);assert.equal(blockedCatalog.reason,'openrouter_models_http_503');
+ const inferenceTimeout=await router.runProposalReview({env:keyEnv,prompt:'fixture',assessResults:assert.fail,fetchFn:async(url,opts)=>{
+  if(opts.method==='POST')throw Object.assign(Error('fixture'),{name:'TimeoutError'});
+  return fakeFetch(url,opts);
+ }});
+ assert.equal(inferenceTimeout.requests,1);assert.equal(inferenceTimeout.reason,'openrouter_completion_timeout');
  console.log('PASS: OpenRouter read-only metadata failures are explicit and never spend inference quota');
  // Translation shares the same free gateway and requires full structured output.
  const translations=[{slot:0,kind:'editorial',sourceLocale:'en',locale:'ar',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']},{slot:1,kind:'editorial',sourceLocale:'en',locale:'zh',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']}];
