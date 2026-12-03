@@ -205,6 +205,11 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   const missing=rows.filter(e=>!done.has(e.slot));
   if(!task.retry&&!['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of missing)queue.push({rows:[row],retry:true});
  }
+ // Report the slots which actually remain unresolved, not examples or
+ // a fabricated verdict. Keep the existing validation reasons when present.
+ if(mode==='translation'||mode==='audit')for(const row of entries){
+  if(!done.has(row.slot)&&!out.rejected.some(r=>r.slot===row.slot))out.rejected.push({slot:row.slot,reason:mode==='audit'?'audit_verdict_missing':'translation_slot_missing'});
+ }
  if(out.proposals.length)return {...out,status:'repair_proposals',reason:done.size===entries.length?'proposed':'partial_proposals'};
  return {...out,status:out.reviewed?'repair_proposals':'blocked',reason:out.reviewed?'no_usable_proposals':out.reason};
 }
