@@ -138,10 +138,16 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   "to service_role"
  ])assert(sql.includes(required),'Missing atomic publication security invariant: '+required);
  const worker=['runner','policy-store','citations','official-evidence','types'].map(name=>fs.readFileSync('src/lib/geo/publication/'+name+'.ts','utf8')).join('\n');
- assert(worker.includes("liveAutoPublicationReceipt")&&worker.includes("validateEditorialItem("));
- assert(worker.includes("p_expected_item:candidate")&&worker.includes("p_expected_draft:draft")&&worker.includes("p_claim_proofs:receipt.proofs"));
- assert(!worker.includes("p_claim_proofs:[]"),"legacy empty-proof RPC must never return");
- assert(worker.indexOf("rpc/geo_publication_contract_version")<worker.indexOf("rpc/geo_commit_auto_publication"),"version handshake must precede writes");
+ // Historical proof-based contracts remain tested above. The active
+ // owner-approved skill-first RPC deliberately labels source status as
+ // not independently checked and may use empty claim-proof arrays.
+ assert(worker.includes("validateEditorialItem(")&&worker.includes("source_verification:'not_independently_checked'"));
+ assert(worker.includes("p_expected_item:candidate")&&worker.includes("p_expected_draft:draft"));
+ assert(worker.includes("rpc/geo_commit_skill_publication")&&worker.includes("rpc/geo_commit_skill_faq"));
+ assert(worker.indexOf("rpc/geo_skill_publication_contract_version")<worker.indexOf("rpc/geo_commit_skill_publication"),"version handshake must precede writes");
+ assert(worker.includes("contract!=='skill-first-v1'"));
+ assert(!worker.includes("rpc/geo_commit_auto_publication")&&!worker.includes("rpc/geo_commit_auto_faq"),"no fallback to a legacy RPC");
+ assert(worker.includes("if(!faqLocale(draft))")&&worker.indexOf("if(!faqLocale(draft))")<worker.indexOf("rpc/geo_commit_skill_faq"),"wrong-language FAQs remain pending");
  assert(worker.includes("editorialPublicationIssues(x).length")||worker.includes("editorialPublicationIssues(candidate)"),"unfinished visitor-copy instructions must not be misrepresented as a finished public article");
  assert(!worker.includes("method:'DELETE'"),'autopublisher never destroys user content');
  const upgrade=fs.readFileSync('supabase/migrations/20261118_geo_source_optional_unattended_publish.sql','utf8');
@@ -167,7 +173,7 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
     'publisher standalone cron removed; unified master owns scheduled tests');
  assert(daily.includes('node scripts/scheduled-event-slot.cjs --kind=publication'),
    'publisher must select post-Nov22 slots from immutable GitHub event metadata, not runner clock');
- assert(worker.includes('daily_limit'),'increased checks must continue to use the existing DB rolling 24-hour quota');
+ assert(worker.includes('daily_limit'),'existing policy metadata remains available; the active skill-first contract does not impose a new cap');
  assert(daily.includes('/api/geo/auto-publication')&&!daily.includes('opencode-geo-analysis.js'),
   'publication polling should not invoke the GEO research provider');
  assert(daily.includes("curl --fail-with-body --retry 0"),'never retry ambiguous network publication');
@@ -261,7 +267,7 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
    kind+' must not blindly retry an ambiguous write');
  }
  const auditWorker=['runner','policy-store','citations','official-evidence','types'].map(name=>fs.readFileSync('src/lib/geo/publication/'+name+'.ts','utf8')).join('\n');
- for(const rpc of ['rpc/geo_commit_auto_publication','rpc/geo_commit_auto_faq']){
+ for(const rpc of ['rpc/geo_commit_skill_publication','rpc/geo_commit_skill_faq']){
   assert(auditWorker.includes(rpc));
   assert(auditWorker.includes("phase:'rpc_started'")||
    auditWorker.includes("'rpc_started'"),'audit must precede publication RPC');
@@ -270,7 +276,7 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   'a missing pre-attempt audit must fail closed before the RPC');
  assert(auditWorker.includes("'rpc_result','ambiguous'"),
   'ambiguous replies must be logged as ambiguous, never auto-retried');
- const liveSql=upgrade.toLowerCase();
+ const liveSql=upgrade.toLowerCase(); // historical policy regression, not active skill-first contract
  for(const functionName of ['geo_commit_auto_publication','geo_commit_auto_faq']){
   const start=liveSql.indexOf('create or replace function public.'+functionName+'(');
   const end=liveSql.indexOf('end '+String.fromCharCode(36,36)+';',start);
@@ -287,6 +293,23 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  assert(sql.includes('UNIQUE(item_id,content_fingerprint)')||
    sql.toLowerCase().includes('unique(item_id,content_fingerprint)'));
  assert(upgrade.toLowerCase().includes('unique(item_id,content_fingerprint)'));
+ const skillSql=fs.readFileSync('scripts/geo-skill-first-publication.sql','utf8').toLowerCase();
+ for(const [name,expected,event] of [['geo_commit_skill_publication','p_expected_item','public.geo_publication_events'],['geo_commit_skill_faq','p_expected_draft','public.geo_faq_publication_events']]){
+  const start=skillSql.indexOf('create or replace function public.'+name+'(');
+  const end=skillSql.indexOf('end $function$;',start);
+  assert(start>=0&&end>start);
+  const body=skillSql.slice(start,end);
+  const policyLock=body.indexOf('from public.geo_publication_settings where id=1 for update');
+  const contentLock=body.indexOf('from public.content_store where id=1 for update');
+  assert(policyLock>0&&contentLock>policyLock);
+  assert(body.includes("current_setting('role',true) is distinct from 'service_role'"));
+  assert(body.includes('is distinct from '+expected)&&body.includes("'version_changed'"));
+  assert(body.includes(event)&&body.includes('content_fingerprint')&&body.includes("'already_processed'"));
+  assert(body.includes("'source_verification','not_independently_checked'"));
+  assert(body.includes('returning id into')&&body.includes("'event_id'"));
+ }
+ assert(skillSql.includes('revoke all on function public.geo_commit_skill_publication')&&skillSql.includes('from public, anon, authenticated')&&skillSql.includes('to service_role'));
+ console.log('PASS active skill-first version binding, permission, locks, idempotency, source status and event receipts');
  console.log('PASS phase1.4 publisher origin, PII-safe audit, failure-to-audit response, shared lock and no blind retries');
  console.log('PASS GEO autopublishing: source-optional sensitive content, unrelated official quote helper, historical transaction audits, daily quota, FAQ publisher and admin rollback');
 })().catch(error=>{console.error(error);process.exitCode=1});
