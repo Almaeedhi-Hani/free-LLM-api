@@ -6,7 +6,7 @@ const planner=require('../../scripts/geo-opencode-planner.cjs');
 const router=require('./geo-openrouter-review.cjs');
 const repair=require('./geo-backlog-repair.cjs');
 const agent=require('../../scripts/geo-opencode-agent.cjs');
-const {shouldSplit}=require('./geo-task-contract.cjs');
+const {shouldSplit,packTranslationRows}=require('./geo-task-contract.cjs');
 const SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert']);
 const MAX_PROMPT=15500,MAX_REQUESTS=2;
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
@@ -121,7 +121,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
    // Only the real production transport uses the CLI. Injected fixture
    // transports remain deterministic. A verified runtime may use up to two
    // actual inference calls, charged against the existing per-batch budget.
-   if(allowAgent&&!agentTried&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=2&&stop-Date.now()>=40000){
+   if(allowAgent&&!agentTried&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=(translate?1:2)&&stop-Date.now()>=40000){
     agentTried=true;
     const time=stop-Date.now();
     const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-12000),startupMs:Math.min(40000,time-22000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
@@ -173,10 +173,11 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
  const budget=Math.max(0,Math.min(4,Math.floor(maxRequests)||0)),stop=Date.now()+Math.min(85000,Math.max(1000,deadlineMs));
  const size=Math.max(1,Math.min(2,Math.floor(batchSize)||1));
  const queue=[];
+ const translationGroups=mode==='translation'?packTranslationRows(entries,size,rows=>{try{buildTranslationPrompt(rows.map((e,slot)=>({...e,slot})),options.loadSkill);return true}catch{return false}}):null;
  // Never discard a whole pair because its combined source exceeds the prompt
  // budget. Split BEFORE spending any inference quota; never truncate copy.
- for(let i=0;i<entries.length;i+=size){
-  const rows=entries.slice(i,i+size);
+ const groups=translationGroups||Array.from({length:Math.ceil(entries.length/size)},(_,i)=>entries.slice(i*size,(i+1)*size));
+ for(const rows of groups){
   let split=shouldSplit(rows,mode);
   if((mode==='translation'||mode==='audit')&&rows.length>1){
    try{(mode==='audit'?buildAuditPrompt:buildTranslationPrompt)(rows.map((e,slot)=>({...e,slot})),options.loadSkill)}catch{split=true}
@@ -194,12 +195,12 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   // Real OpenRouter responses took over 30 seconds in the latest cycle.
   // Give a direct batch time to finish; keep the same total deadline and calls.
   const allowAgent=options.allowAgent!==false&&!agentAttempted&&agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)&&stop-Date.now()>=40000;
-  const result=await runRepairs({...options,allowAgent,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:45000,stop-Date.now())});
+  const result=await runRepairs({...options,allowAgent,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent&&mode!=='translation'?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:45000,stop-Date.now())});
   if(result.attempts.some(a=>a.engine==='opencode_agent'))agentAttempted=true;
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
   if(['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of rows)out.rejected.push({slot:row.slot,reason:result.reason});
-  out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot)})));
+  out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot),batch_inference_requests:result.requests})));
   for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
@@ -208,7 +209,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
  // Report the slots which actually remain unresolved, not examples or
  // a fabricated verdict. Keep the existing validation reasons when present.
  if(mode==='translation'||mode==='audit')for(const row of entries){
-  if(!done.has(row.slot)&&!out.rejected.some(r=>r.slot===row.slot))out.rejected.push({slot:row.slot,reason:mode==='audit'?'audit_verdict_missing':'translation_slot_missing'});
+  if(!done.has(row.slot)&&!out.rejected.some(r=>r.slot===row.slot))out.rejected.push({slot:row.slot,reason:out.attempts.some(a=>a.batch_inference_requests>0&&a.slots.includes(row.slot))?(mode==='audit'?'audit_verdict_missing':'translation_slot_missing'):'deferred_without_inference'});
  }
  if(out.proposals.length)return {...out,status:'repair_proposals',reason:done.size===entries.length?'proposed':'partial_proposals'};
  return {...out,status:out.reviewed?'repair_proposals':'blocked',reason:out.reviewed?'no_usable_proposals':out.reason};

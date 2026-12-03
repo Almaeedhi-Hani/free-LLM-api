@@ -45,7 +45,22 @@ function estimatedOutputChars(row,mode){
 function shouldSplit(rows,mode){
  return ['translation','audit'].includes(mode)&&rows.length>1&&rows.reduce((n,r)=>n+estimatedOutputChars(r,mode),0)>4200;
 }
+// Preserve the oldest selected job at the front. If its adjacent sibling
+// would exceed the output budget, pair it with the first compatible remaining
+// job instead; never reorder audit or repair, drop fields or skip a long job.
+function packTranslationRows(entries,size,canPair){
+ const remaining=entries.slice(),out=[];
+ while(remaining.length){
+  const first=remaining.shift(),rows=[first];
+  if(size>1){
+   const index=remaining.findIndex(other=>!shouldSplit([first,other],'translation')&&canPair([first,other]));
+   if(index>=0)rows.push(remaining.splice(index,1)[0]);
+  }
+  out.push(rows);
+ }
+ return out;
+}
 function emptyResearch(data){
  return !!data&&['opportunities','goals','drafts','editorial_actions'].every(k=>Array.isArray(data[k])&&data[k].length===0);
 }
-module.exports={taskKind,bindTask,localSkillTurn,actionableTarget,estimatedOutputChars,shouldSplit,emptyResearch,TASK_SKILLS};
+module.exports={taskKind,bindTask,localSkillTurn,actionableTarget,estimatedOutputChars,shouldSplit,packTranslationRows,emptyResearch,TASK_SKILLS};

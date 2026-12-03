@@ -3,7 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const insight=fs.readFileSync('src/app/insights/[slug]/page.tsx','utf8');
 const home=fs.readFileSync('src/components/home/SourcesSection.tsx','utf8');
-for(const [name,source] of [['insight',insight],['home FAQ',home]]){
+const explorer=fs.readFileSync('src/components/FaqExplorer.tsx','utf8');
+for(const [name,source] of [['insight',insight],['home FAQ',home],['FAQ explorer',explorer]]){
  for(const note of [
   'قد لا تكون مصادره متحققة استقلاليًا',
   'قد لا تكون مصادرها متحققة استقلاليًا',
@@ -21,7 +22,7 @@ assert(!insight.includes("page.approval_method===\"automated\"&&<p className=\"t
 assert(insight.includes('page.cited_sources||[]'),'existing optional research links preserved');
 assert(insight.includes('lang==="ar"?"المراجع"'),'source heading is neutral, not verified');
 assert(insight.includes('service-decision-disclaimer'),'general investment guidance remains');
-assert(home.includes('<p>{f.a}</p>'),'FAQ answer remains unchanged');
+assert(home.includes('<FaqExplorer')&&home.includes('entries={[...faqItems,...allFaqs.filter(')&&explorer.includes('<p>{e.a}</p>'),'FAQ answer remains unchanged in the shared explorer');
 const admin=fs.readFileSync('src/components/ContentImpactCenter.tsx','utf8');
 assert(admin.includes('autoStatus'),'admin publication data stays visible to administrators');
 console.log('PASS public source notes removed for articles and FAQs, neutral references and internal provenance retained');

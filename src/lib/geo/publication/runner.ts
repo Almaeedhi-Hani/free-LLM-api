@@ -4,6 +4,8 @@ import {editorialPublicationIssues,validateEditorialItem} from '../../editorial-
 import type {EditorialItem} from '../../editorial-types';
 import {getCompetitorDomains} from '../../source-policy-store';
 import {auditBody} from '../../source-policy';
+import {publicEditorialFields} from './preflight';
+import {assessGeoDraftCopy,faqLocale} from '../../geo-draft-quality';
 import {appendPublicationAudit,UNATTRIBUTED_PUBLICATION_ORIGIN} from '../../geo-publication-audit';
 import type {PublicationOrigin,AuditPhase} from '../../geo-publication-audit';
 import {getAutoPublicationStatus,restCall} from './policy-store';
@@ -25,8 +27,13 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  const editorial=(content.editorialItems||[]).filter(e=>e.status==='pending');
  const faqDrafts=(content.drafts||[]).filter(d=>d.status==='pending');
  report.examined=editorial.length+faqDrafts.length;
- const publishable=editorial.filter(e=>publishableKinds.has(e.kind));
+ // Publish completed language variants before older unrelated copy. No new
+ // publication quota or change to the owner's skill-first policy.
+ const translationFirst=(a:{translation_source?:unknown},b:{translation_source?:unknown})=>Number(Boolean(b.translation_source))-Number(Boolean(a.translation_source));
+ const publishable=editorial.filter(e=>publishableKinds.has(e.kind)).sort((a,b)=>translationFirst(a as typeof a&{translation_source?:unknown},b as typeof b&{translation_source?:unknown}));
+ faqDrafts.sort((a,b)=>translationFirst(a as typeof a&{translation_source?:unknown},b as typeof b&{translation_source?:unknown}));
  if(dryRun){return {...report,status:'dry_run',message:JSON.stringify({pending_editorial:editorial.length,pending_faq:faqDrafts.length,visitor_page_candidates:publishable.length,source_requirement:'skill_first',dry_run_only:true})};}
+ if(competitorDomains===null)return {...report,status:'storage_unavailable',message:'Competitor source policy unavailable; no publication attempted'};
  // A legacy RPC cannot receive an unversioned fallback. This read-only
  // handshake keeps deployment safe while the prepared DB migration is pending.
  try{
@@ -46,10 +53,8 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   report.events.push({item_id:id,result});
   return true;
  };
- // Existing DB quota governs the combined publication count, with strict
- // transactional locks. Never retry ambiguous writes.
- // At most two fresh probes per queue (four total) per invocation. The
- // shared rolling DB quota still caps successful publications at ten.
+ // Keep the owner-approved skill-first contract and transactional locks.
+ // Never retry ambiguous writes or introduce additional publication caps.
  for(const candidate of publishable){
   if(['guide','comparison'].includes(candidate.kind)&&candidate.slug&&candidate.slug===candidate.target&&content.editorialItems.some(x=>x.id!==candidate.id&&x.status==='approved'&&x.auto_published===true&&x.lang===candidate.lang&&['guide','comparison'].includes(x.kind)&&x.target===candidate.target&&x.slug===candidate.slug)){
    if(!(await recordSkip('editorial',candidate.id,'existing_route_improvement')))return storageAuditFailure();
@@ -61,7 +66,7 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
    continue;
   }
   const cited:string[]=[];
-  if(auditBody([candidate.title,candidate.summary,candidate.body,candidate.h1_suggestion||''].join('\n'),competitorDomains||[]).length){
+  if(auditBody(publicEditorialFields(candidate)+'\n'+(candidate.h1_suggestion||''),competitorDomains).length){
    if(!(await recordSkip('editorial',candidate.id,'competitor_link_in_public_copy')))return storageAuditFailure();continue;
   }
   try{
@@ -106,9 +111,12 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  }
  for(const draft of faqDrafts){
   if(typeof draft.q!=='string'||typeof draft.a!=='string'||
-    draft.q.trim().length<5||draft.a.trim().length<30){
+    draft.q.trim().length<5||draft.a.trim().length<30||!faqLocale(draft)||!assessGeoDraftCopy(draft.q,draft.a).publishable){
    if(!(await recordSkip('faq',String(draft.q||'unknown'),'invalid_faq_structure')))return storageAuditFailure();
    continue;
+  }
+  if(auditBody(draft.q+'\n'+draft.a,competitorDomains).length){
+   if(!(await recordSkip('faq',draft.q,'competitor_link_in_public_copy')))return storageAuditFailure();continue;
   }
   let startedAuditId:string;
   try{startedAuditId=await audit('faq',draft.q,'rpc_started')}

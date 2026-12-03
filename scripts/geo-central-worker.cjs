@@ -92,10 +92,10 @@ async function run(env,workers,slot){
  const notify=await stage('notification',async()=>{
   const r=await fetch(origins.site+'/api/geo/worker-notify',{method:'POST',headers:{'Content-Type':'application/json','x-geo-api-key':env.GEO_API_KEY},body:JSON.stringify({slot,run_id:runId}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000)});
   if(!r.ok)throw Error('notification_http_'+r.status);
-  const j=await r.json();return {status:j.status||'unconfirmed'};
+  const j=await r.json();return {status:['checked','no_alerts','disabled'].includes(j.status)?j.status:'failed'};
  },{status:'failed'});
  log('GEO_EXTERNAL_WORKER_RESULT',{slot,radar:radar.status,review:review.status,translation:translation.status,audit:audit.status,learning:goal_progress.status,notification:notify.status,summary_saved:true});
- if(radar.status==='failed'||review.status==='unverified'||translation.status==='translation_unavailable'||audit.status==='audit_unavailable'||goal_progress.status==='unavailable'||notify.status==='failed')process.exitCode=1;
+ if(radar.status==='failed'||review.status==='unverified'||translation.status==='translation_unavailable'||audit.status==='audit_unavailable'||goal_progress.status==='unavailable'||notify.status==='failed'||goal_progress.portfolio_saved===false||['save_conflict','save_unconfirmed','save_conflict_or_unavailable','source_policy_unavailable'].includes(translation.status))process.exitCode=1;
 }
 async function main(){
  const mode=process.argv[2],env=process.env;

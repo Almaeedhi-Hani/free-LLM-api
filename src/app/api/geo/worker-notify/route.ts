@@ -25,6 +25,7 @@ export async function POST(req:NextRequest){
   const report=Array.isArray(rows)&&rows.length===1?rows[0].metadata:null;
   if(!report||report.run_id!==body.run_id||!report.review||!report.audit)return response({error:'worker_summary_unverified'},409);
   const result=await runTelegramTick(body.slot,report.review,report.audit);
-  return response({status:result.status});
+  // A 200 must not disguise a configured Telegram delivery failure.
+  return response({status:result.status},['checked','no_alerts','disabled'].includes(result.status)?200:503);
  }catch{return response({error:'worker_notification_unavailable'},503);}
 }
