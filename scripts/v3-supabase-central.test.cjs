@@ -66,7 +66,7 @@ assert(route.includes('await callRadar(slot)'),'Current scheduled slot passed to
 const admission=route.indexOf('await claimCentralSlot(slot)');
 assert(admission>0&&admission<route.indexOf('runReviewEvidenceBatch().catch('),'Durable slot admission precedes model work');
 assert(admission<route.indexOf('await callRadar(slot)'),'Durable slot admission precedes Radar');
-assert(admission<route.indexOf('await dispatchGitHub(task,token,slot)'),'Durable slot admission precedes GitHub dispatch');
+assert(admission<route.indexOf('await dispatchGitHub(task,token,slot,externalWorkers)'),'Durable slot admission precedes GitHub dispatch');
 assert(route.includes("status:'duplicate_or_unregistered_slot'")&&route.includes("reason:'central_claim_unconfirmed'"),'Refuse duplicate or uncertain admissions');
 const recoverySql=fs.readFileSync('supabase/migrations/20261202225929_central_slot_admission_and_bounded_recovery.sql','utf8');
 assert(recoverySql.includes('claimed_at IS NULL')&&recoverySql.includes('retry_request_id IS NULL'));
@@ -74,3 +74,22 @@ assert(recoverySql.includes('FOR UPDATE OF t')&&recoverySql.includes('r.status_c
 assert(recoverySql.includes('FROM PUBLIC, anon, authenticated, service_role')&&recoverySql.includes('TO service_role'));
 assert(!recoverySql.includes('cron.alter_job'),'Prepare only; retry activation must follow a verified admission-aware deploy');
 console.log('PASS central durable slot admission, bounded pre-admission recovery, service-only privileges and staged activation');
+
+const worker=fs.readFileSync('scripts/geo-central-worker.cjs','utf8');
+const notification=fs.readFileSync('src/app/api/geo/worker-notify/route.ts','utf8');
+assert(route.includes("process.env.GEO_EXTERNAL_WORKERS_ENABLED==='true'")&&route.includes("mode==='tick'&&!externalWorkers?runReviewEvidenceBatch()")&&route.includes("mode==='tick'&&!externalWorkers?review.then"));
+assert(route.includes("if(externalWorkers&&task==='W02')")&&route.includes("{external_workers:'true'}"));
+assert(worker.includes("insertReceipt(origins,env,slot,'claim'")&&worker.includes("worker_slot_already_claimed")&&worker.includes("GITHUB_RUN_ATTEMPT!=='1'"));
+assert(worker.includes("runReviewEvidenceBatch()")&&worker.includes("runGeoTranslations(slot)")&&worker.includes("runPostPublicationAudit(slot)")&&worker.includes("reconcileGrowthGoals("));
+assert(worker.indexOf("await insertReceipt(origins,env,slot,'claim'")<worker.indexOf("workers.runRadar("));
+assert(notification.includes("receiptId(body.slot,'summary')")&&notification.includes("runTelegramTick(body.slot,report.review,report.audit)"));
+assert(fs.readFileSync('src/lib/telegram-ops-notifier.ts','utf8').includes('storedAudit??await runPostPublicationAudit(now)'));
+assert(master.includes('external_workers:')&&master.includes('--preflight')&&master.includes("if: github.event_name == 'push'"));
+const {validSlot,receiptId,readyCredentials}=require('../src/lib/geo-external-worker-contract.cjs');
+const slotTime='2026-12-03T18:00:00Z',slotNow=Date.parse('2026-12-03T18:10:00Z');
+assert(validSlot(slotTime,slotNow));assert(!validSlot('2026-12-03T19:00:00Z',slotNow));assert(!validSlot(slotTime,slotNow+10800000));
+assert.notEqual(receiptId(slotTime,'claim'),receiptId(slotTime,'summary'));
+assert.equal(receiptId(slotTime,'claim'),receiptId(slotTime,'claim'));
+assert.match(receiptId(slotTime,'claim'),/^[a-f0-9-]{36}$/);
+assert.deepEqual(readyCredentials({GEO_API_KEY:'fixture',GEO_API_URL:'fixture'}),['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY']);
+console.log('PASS staged external worker, durable receipts, no double review or Radar, no new schedule, notification reuses stored audit');
