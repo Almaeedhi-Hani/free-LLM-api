@@ -87,6 +87,8 @@ async function executeReviews({env=process.env,fetchFn=fetch,prompt,assessResult
    if(!safeId(p.provider)){attempt.status='provider_identity_missing';return {...out,reason:attempt.status};}
    if(p.usage?.cost!==0){attempt.status=p.usage?.cost==null?'cost_missing':'nonzero_or_invalid_cost';return {...out,reason:attempt.status};}
    const choice=p.choices?.[0];
+   // Do not accept a fragment even when it happens to parse as JSON.
+   if(choice?.finish_reason==='length'){attempt.status='openrouter_output_truncated';return {...out,reason:attempt.status};}
    if(typeof choice?.message?.content!=='string'||!choice.message.content.trim()){
     attempt.status=choice?.finish_reason==='length'?'openrouter_output_truncated':choice?.finish_reason==='content_filter'?'openrouter_output_filtered':'openrouter_empty_completion';
     return {...out,reason:attempt.status};
