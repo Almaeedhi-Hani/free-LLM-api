@@ -14,7 +14,7 @@ type LinkedDraft=ContentDraft&{translation_source?:SourceRef};
 type Source={key:string;locale:EditorialLocale;fields:string[];editorial?:LinkedEditorial;faq?:ContentFAQ;draft?:LinkedDraft};
 type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq';existingEditorial?:LinkedEditorial;existingDraft?:LinkedDraft;existingFaq?:ContentFAQ};
 type Revision={key:string;at:string;before:unknown;after:unknown};
-type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[];remainingMissing?:number;pendingAfter?:number;rejected?:Record<string,number>;accepted?:number}};
+type State={tick:string;attempted:Record<string,string>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[];remainingMissing?:number;pendingAfter?:number;rejected?:Record<string,number>;accepted?:number;deferred?:number;inferred?:number}};
 type TranslationContent=SiteContent&{geoTranslationProgress?:State};
 const isGuide=(e:EditorialItem)=>e.kind==='guide'||e.kind==='comparison';
 const guideKey=(e:EditorialItem)=>'guide:'+e.slug;
@@ -202,7 +202,10 @@ export async function runGeoTranslations(now:string){
  // Version-bound save. Never overwrite a newer publication or source revision.
  const latest=await getContent() as TranslationContent;
  if(latest.updatedAt!==c.updatedAt)return {...report,status:'save_conflict'};
- const triedSlots=new Set<number>(attempts.flatMap((a:{slots?:number[]})=>a.slots||[]));
+ // Only real inference (or a locally rejected input) ages a job. A free-account
+ // hold or exhausted batch must not push untouched jobs to the back of the queue.
+ const triedSlots=new Set<number>(Array.isArray(trial.inferredSlots)?trial.inferredSlots:attempts.flatMap((a:{slots?:number[]})=>a.slots||[]));
+ for(const r of trial.rejected||[])if(r.reason==='translation_prompt_budget')triedSlots.add(r.slot);
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const intended=created+updated;
  const rejected:Record<string,number>={};
@@ -214,7 +217,7 @@ export async function runGeoTranslations(now:string){
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
  }
  const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
- const last={...report,created,updated,accepted:intended,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,created,updated,accepted:intended,rejected,inferred:triedSlots.size,deferred:Array.isArray(trial.deferredSlots)?trial.deferredSlots.length:Math.max(0,selected.length-triedSlots.size),remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
