@@ -75,7 +75,7 @@ async function reconcileReviewSubscription(cfg:NonNullable<ReturnType<typeof cor
   return status;
  }catch{return 'subscription_unverified';}
 }
-export async function runTelegramTick(now:string,reviewEvidence:Record<string,unknown>={status:'owned_by_central_tick'}){
+export async function runTelegramTick(now:string,reviewEvidence:Record<string,unknown>={status:'owned_by_central_tick'},storedAudit?:Awaited<ReturnType<typeof runPostPublicationAudit>>){
  if(!telegramPhase2Enabled())return {status:'disabled'};
  const cfg=core.config(process.env);if(!cfg)return {status:'configuration_incomplete'};
  const subscription=reconcileReviewSubscription(cfg,now);
@@ -105,7 +105,7 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  const creditPromise=Promise.all([searchCredits.firecrawlCredits(),searchCredits.tavilyCredits()].map(p=>p.catch(():CreditBalance=>({status:'credit_check_unavailable',blocked:true}))));
  const goalProgress=reviewEvidence.goal_progress as {status?:string;active?:number;measurable?:number;linked?:number;legacyLinked?:number;pendingLinked?:number;closed?:number;upgraded?:number;portfolio_saved?:boolean;portfolio?:{reviewed?:number;actionable?:number;awaiting_publication?:number;duplicate_candidates?:number;needs_scope?:number}}|undefined;
  const translation=reviewEvidence.translation as {status?:string;missing?:number;selected?:number;created?:number;requests?:number;legacySameRoute?:number;updated?:number;pending?:number;divergent?:number;remainingMissing?:number;pendingAfter?:number;accepted?:number;rejected?:Record<string,number>;providerAttempts?:unknown}|undefined;
- const audit=await runPostPublicationAudit(now).catch(()=>({status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]}));
+ const audit=storedAudit??await runPostPublicationAudit(now).catch(()=>({status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]}));
  const [credit,tavily]=await creditPromise;
  const balance=(v:CreditBalance)=>typeof v.remaining==='number'?'متبقي '+v.remaining+' من حصة '+v.plan+' | احتياطي '+v.reserve+' | '+(v.blocked?'متوقف: '+v.status:'متاح'):'غير مؤكد ('+v.status+')';
  if(audit.status!=='already_checked'&&audit.status!=='nothing_due'){
