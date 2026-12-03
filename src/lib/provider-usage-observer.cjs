@@ -86,6 +86,26 @@ function makeObservation(provider,response,payload=null,now=new Date()){
   retry_after_seconds:retry
  };
 }
+// Groq's explicit RPD headers describe a provider window, not a UTC
+// calendar date. A recent observed remaining count is a conservative
+// lower estimate after subtracting EVERY later recorded attempt. Never
+// replenish on an assumed reset, estimate a new ceiling, or carry an
+// observation for more than 24 hours. Other providers keep their original
+// calendar-day evidence requirement until their window is documented.
+function observedDailyBudget(provider,entries,now=Date.now()){
+ const today=new Date(now).toISOString().slice(0,10);
+ const latestIndex=entries.findIndex(x=>{
+  const at=Date.parse(x.created_at),m=x.metadata;
+  return Number.isFinite(at)&&at<=now&&(provider==='groq'?now-at<86400000:new Date(at).toISOString().slice(0,10)===today)&&
+   Number.isSafeInteger(m?.daily_request_limit)&&m.daily_request_limit>0&&m.daily_request_limit<=MAX&&
+   Number.isSafeInteger(m?.daily_requests_remaining)&&m.daily_requests_remaining>=0&&m.daily_requests_remaining<=m.daily_request_limit;
+ });
+ if(latestIndex<0)return null;
+ const row=entries[latestIndex],m=row.metadata;
+ const subsequent=entries.slice(0,latestIndex).length;
+ return {ceiling:m.daily_request_limit,remaining:Math.max(0,m.daily_requests_remaining-subsequent),
+  observed_at:row.created_at,reset_seconds:m.daily_reset_seconds,basis:subsequent||String(row.created_at).slice(0,10)!==today?'conservative_observed_lower_bound':'explicit_header'};
+}
 function reporterUrl(env=process.env){
  if(!env?.GEO_API_KEY||typeof env.GEO_API_KEY!=='string')return null;
  const candidate=env.GEO_API_URL||ROOT;
@@ -129,4 +149,4 @@ async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false}={
  }catch{return {blocked:strict,reason:'monitor_unavailable'}}
 }
 module.exports={PROVIDERS,ROOT,integer,duration,retrySeconds,tokens,makeObservation,
- reporterUrl,saveObservation,preflight};
+ observedDailyBudget,reporterUrl,saveObservation,preflight};
