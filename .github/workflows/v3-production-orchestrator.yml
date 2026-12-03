@@ -65,6 +65,7 @@ jobs:
           fi
           node scripts/v3-production-ten-minute.test.cjs
           node scripts/scheduled-event-slot.test.cjs
+          node scripts/geo-central-worker.test.cjs
           echo "[V3_PRODUCTION] preflight=success production_paths_armed=$([ "$GITHUB_EVENT_NAME" = push ] && echo false || echo true)"
 
       # This runs only on the trusted main workflow-definition push. It
