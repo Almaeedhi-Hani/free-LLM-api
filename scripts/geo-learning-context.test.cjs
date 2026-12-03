@@ -21,3 +21,22 @@ console.log('PASS GEO learning rotates stored goals, reuses exact titles and exp
 const intake=planGoalIntake([{title:'Missing route'},{title:'Active route',publication_target:'/en/packages/'},{title:'New locale',publication_target:'/zh/packages'},{title:'Repeated route',publication_target:'/zh/packages'},{title:' REVIEW documentation ',publication_target:'/packages'}],[{...a,status:'open'},{...measured,status:'open',success_metrics:[{metric:'publish_linked_content',target:'1',measurement:'/en/packages'}]}],p=>typeof p==='string'?(p.endsWith('/')?p.slice(0,-1):p):null);
 assert.equal(intake.accepted.length,1);assert.equal(intake.accepted[0].publication_target,'/zh/packages');assert.deepEqual(intake.deferred,{missing_target:1,active_target:2,duplicate_title:1});
 console.log('PASS goal intake defers unmeasurable, duplicate and occupied routes');
+
+const {reviewGoalPortfolio,focusActionableGoals}=require('../src/lib/geo-learning-context.cjs');
+const scoped=goal('scoped','Draft original package scope explanation with fee separation');
+const chinese=goal('zh','完善沙特公司注册服务页面内容');
+const sameRoute=goal('zh2','完善公司注册服务页面');
+const unsafe=goal('research','Verify MISA official rules before publishing');
+const dup=goal('dup','  verify MISA official rules before publishing ');
+const milestone={linked_pending:0,linked_published:0,completion_event:null};
+const all=[scoped,chinese,sameRoute,unsafe,dup,measured];
+const portfolio=reviewGoalPortfolio(all,new Map(all.map(g=>[g.id,milestone])),['/en/packages','/zh/services/company-formation','/en/insights/fixture'],p=>p,3);
+assert.equal(portfolio.totals.reviewed,6);
+assert.equal(portfolio.totals.duplicate_candidates,1);
+assert.equal(portfolio.upgrades.length,2);
+assert(portfolio.upgrades.some(p=>p.id==='scoped'&&p.target==='/en/packages'));
+assert(!portfolio.upgrades.some(p=>p.id==='research'));
+assert.equal(portfolio.rows.filter(p=>p.target==='/zh/services/company-formation'&&p.state==='metric_candidate').length,1);
+assert.equal(focusActionableGoals([scoped,measured],[],0,3)[0].id,'m');
+assert.equal(focusActionableGoals([scoped,measured],[{evidence_ids:['goal_m']}],0,3)[0].id,'scoped');
+console.log('PASS complete goal classification, bounded exact route activation and actionable prioritization');
