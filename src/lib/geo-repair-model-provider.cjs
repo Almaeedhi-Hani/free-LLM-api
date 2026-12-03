@@ -190,8 +190,10 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
+  // Real OpenRouter responses took over 30 seconds in the latest cycle.
+  // Give a direct batch time to finish; keep the same total deadline and calls.
   const allowAgent=!agentAttempted&&agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)&&stop-Date.now()>=40000;
-  const result=await runRepairs({...options,allowAgent,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:20000,stop-Date.now())});
+  const result=await runRepairs({...options,allowAgent,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:45000,stop-Date.now())});
   if(result.attempts.some(a=>a.engine==='opencode_agent'))agentAttempted=true;
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
