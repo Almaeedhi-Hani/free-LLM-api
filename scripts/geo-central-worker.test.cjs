@@ -1,0 +1,46 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {run,preflight}=require('./geo-central-worker.cjs');
+const {receiptId}=require('../src/lib/geo-external-worker-contract.cjs');
+const slot=new Date(Math.floor(Date.now()/10800000)*10800000).toISOString().replace('.000Z','Z');
+const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Almaeedhi-Hani/free-LLM-api',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_RUN_ID:'123',SUPABASE_URL:'https://nqryjtohneqjehqmddki.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',GEO_API_KEY:'fixture',GEO_API_URL:'https://free-llm-api-1-didl.onrender.com'};
+const calls=[],stored=new Map();
+const workers={
+ getContent:async()=>({editorialItems:[],drafts:[]}),getGeoFeedbackIndex:async()=>new Map(),
+ runRadar:async()=>{calls.push('radar');return {run_id:'fixture'};},
+ runReviewEvidenceBatch:async()=>{calls.push('review');return {status:'saved_verified'};},
+ runGeoTranslations:async(s)=>{assert.equal(s,slot);calls.push('translation');return {status:'translations_saved'};},
+ runPostPublicationAudit:async(s)=>{assert.equal(s,slot);calls.push('audit');return {status:'saved_skill_audit'};},
+ reconcileGrowthGoals:async()=>{calls.push('learning');return {status:'checked',closed:0};}
+};
+const response=(value)=>({ok:true,status:200,json:async()=>value});
+const orig=global.fetch;
+global.fetch=async(url,opts)=>{
+ if(url.includes('provider-usage?'))return response({provider:'groq',blocked:false});
+ if(url.includes('/audit_logs?select=id'))return response([{id:'existing'}]);
+ if(url.includes('/audit_logs?on_conflict=')){
+  const row=JSON.parse(opts.body);
+  if(stored.has(row.id))return response([]);
+  stored.set(row.id,row);calls.push(row.action);
+  return response([{id:row.id}]);
+ }
+ if(url.includes('analysis_runs?')&&url.includes('started_at'))return response([]);
+ if(url.includes('analysis_runs?'))return response([{id:'fixture',status:'success',finished_at:new Date().toISOString()}]);
+ if(url.endsWith('/worker-notify')){
+  assert(stored.has(receiptId(slot,'summary')));calls.push('notification');return response({status:'checked'});
+ }
+ assert.fail('unexpected endpoint');
+};
+(async()=>{
+ const missing=await preflight({},workers);assert.equal(missing.status,'not_ready');assert.equal(calls.length,0);
+ assert.equal((await preflight(env,workers)).status,'ready');assert.equal(calls.length,0);
+ await assert.rejects(()=>run({...env,GITHUB_RUN_ATTEMPT:'2'},workers,slot),/unverified/);assert.equal(calls.length,0);
+ await run(env,workers,slot);
+ assert.deepEqual(calls,['geo_external_worker_claim','radar','review','translation','audit','learning','geo_external_worker_summary','notification']);
+ const result=stored.get(receiptId(slot,'summary')).metadata;
+ assert.equal(result.run_id,'123');assert.equal(result.review.translation.status,'translations_saved');
+ assert.equal(result.audit.status,'saved_skill_audit');
+ await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
+ assert.equal(calls.length,8);
+ console.log('PASS external worker preflight, durable claim, exact ordering, single receipt, rerun rejection and lightweight notification');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.fetch=orig});
