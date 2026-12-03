@@ -486,7 +486,7 @@ async function stageGeoAnalysis() {
   const rotation=direct?Math.floor(Date.now()/10800000)%LANGS.length:0;
   const localeOrder=[...LANGS.slice(rotation),...LANGS.slice(0,rotation)];
   // One bounded retry per cycle for actionable goals, inside existing limits.
-  const {actionableTarget,emptyResearch}=require('../src/lib/geo-task-contract.cjs');
+  const {actionableTarget,emptyResearch}=direct?require('../src/lib/geo-task-contract.cjs'):{};
   let emptyRetryUsed=false;
   for(const lang of localeOrder){
     const sample=selectLocaleEvidence(all,lang,8);
