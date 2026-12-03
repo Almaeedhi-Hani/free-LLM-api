@@ -4,6 +4,7 @@ import {editorialPublicationIssues,validateEditorialItem} from '../../editorial-
 import type {EditorialItem} from '../../editorial-types';
 import {getCompetitorDomains} from '../../source-policy-store';
 import {auditBody} from '../../source-policy';
+import {faqLocale} from '../../geo-draft-quality';
 import {appendPublicationAudit,UNATTRIBUTED_PUBLICATION_ORIGIN} from '../../geo-publication-audit';
 import type {PublicationOrigin,AuditPhase} from '../../geo-publication-audit';
 import {getAutoPublicationStatus,restCall} from './policy-store';
@@ -46,10 +47,9 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   report.events.push({item_id:id,result});
   return true;
  };
- // Existing DB quota governs the combined publication count, with strict
- // transactional locks. Never retry ambiguous writes.
- // At most two fresh probes per queue (four total) per invocation. The
- // shared rolling DB quota still caps successful publications at ten.
+ // The active skill-first owner policy and version-bound transactional
+ // RPCs govern publication. No new per-cycle or daily cap is introduced.
+ // Never retry ambiguous writes.
  for(const candidate of publishable){
   if(['guide','comparison'].includes(candidate.kind)&&candidate.slug&&candidate.slug===candidate.target&&content.editorialItems.some(x=>x.id!==candidate.id&&x.status==='approved'&&x.auto_published===true&&x.lang===candidate.lang&&['guide','comparison'].includes(x.kind)&&x.target===candidate.target&&x.slug===candidate.slug)){
    if(!(await recordSkip('editorial',candidate.id,'existing_route_improvement')))return storageAuditFailure();
@@ -108,6 +108,13 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   if(typeof draft.q!=='string'||typeof draft.a!=='string'||
     draft.q.trim().length<5||draft.a.trim().length<30){
    if(!(await recordSkip('faq',String(draft.q||'unknown'),'invalid_faq_structure')))return storageAuditFailure();
+   continue;
+  }
+  // A stored intended language must agree with BOTH question and answer.
+  // Keep mismatched drafts pending for existing localization/repair; never
+  // relabel them or publish a hidden wrong-language FAQ.
+  if(!faqLocale(draft)){
+   if(!(await recordSkip('faq',draft.q,'faq_locale_mismatch')))return storageAuditFailure();
    continue;
   }
   let startedAuditId:string;
