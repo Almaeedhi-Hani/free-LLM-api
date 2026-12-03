@@ -138,10 +138,13 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   "to service_role"
  ])assert(sql.includes(required),'Missing atomic publication security invariant: '+required);
  const worker=['runner','policy-store','citations','official-evidence','types'].map(name=>fs.readFileSync('src/lib/geo/publication/'+name+'.ts','utf8')).join('\n');
- assert(worker.includes("liveAutoPublicationReceipt")&&worker.includes("validateEditorialItem("));
- assert(worker.includes("p_expected_item:candidate")&&worker.includes("p_expected_draft:draft")&&worker.includes("p_claim_proofs:receipt.proofs"));
- assert(!worker.includes("p_claim_proofs:[]"),"legacy empty-proof RPC must never return");
- assert(worker.indexOf("rpc/geo_publication_contract_version")<worker.indexOf("rpc/geo_commit_auto_publication"),"version handshake must precede writes");
+ assert(worker.includes("validateEditorialItem(")&&worker.includes("source_verification:'not_independently_checked'"));
+ assert(worker.includes("p_expected_item:candidate")&&worker.includes("p_expected_draft:draft")&&worker.includes("p_claim_proofs:[]"));
+ assert(!worker.includes("rpc/geo_commit_auto_publication")&&!worker.includes("rpc/geo_commit_auto_faq"),"do not fall back to a retired publication RPC");
+ assert(worker.indexOf("rpc/geo_skill_publication_contract_version")<worker.indexOf("rpc/geo_commit_skill_publication"),"version handshake must precede writes");
+ assert(worker.includes("competitorDomains===null")&&worker.includes("publicEditorialFields(candidate)")&&worker.includes("auditBody(draft.q+"));
+ assert(worker.includes("!faqLocale(draft)")&&worker.includes("!assessGeoDraftCopy(draft.q,draft.a).publishable"));
+ assert(worker.includes("translationFirst")&&worker.includes("skill-first-v1"));
  assert(worker.includes("editorialPublicationIssues(x).length")||worker.includes("editorialPublicationIssues(candidate)"),"unfinished visitor-copy instructions must not be misrepresented as a finished public article");
  assert(!worker.includes("method:'DELETE'"),'autopublisher never destroys user content');
  const upgrade=fs.readFileSync('supabase/migrations/20261118_geo_source_optional_unattended_publish.sql','utf8');
@@ -261,7 +264,7 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
    kind+' must not blindly retry an ambiguous write');
  }
  const auditWorker=['runner','policy-store','citations','official-evidence','types'].map(name=>fs.readFileSync('src/lib/geo/publication/'+name+'.ts','utf8')).join('\n');
- for(const rpc of ['rpc/geo_commit_auto_publication','rpc/geo_commit_auto_faq']){
+ for(const rpc of ['rpc/geo_commit_skill_publication','rpc/geo_commit_skill_faq']){
   assert(auditWorker.includes(rpc));
   assert(auditWorker.includes("phase:'rpc_started'")||
    auditWorker.includes("'rpc_started'"),'audit must precede publication RPC');
@@ -270,6 +273,16 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   'a missing pre-attempt audit must fail closed before the RPC');
  assert(auditWorker.includes("'rpc_result','ambiguous'"),
   'ambiguous replies must be logged as ambiguous, never auto-retried');
+ // Historical migration checks remain unchanged. Separately verify the
+ // active skill-first contract, which intentionally removed quota gates.
+ const activeSql=fs.readFileSync('scripts/geo-skill-first-publication.sql','utf8').toLowerCase();
+ for(const fn of ['geo_commit_skill_publication','geo_commit_skill_faq']){
+  const body=activeSql.slice(activeSql.indexOf('create or replace function public.'+fn+'('),activeSql.indexOf('end $function$;',activeSql.indexOf('create or replace function public.'+fn+'(')));
+  assert(body.includes("current_setting('role',true) is distinct from 'service_role'"));
+  assert(body.includes('for update')&&body.includes('version_changed')&&body.includes('already_processed'));
+  assert(body.includes('not_independently_checked')&&body.includes('returning id into'));
+  assert(body.includes('if not found or not v_enabled'));
+ }
  const liveSql=upgrade.toLowerCase();
  for(const functionName of ['geo_commit_auto_publication','geo_commit_auto_faq']){
   const start=liveSql.indexOf('create or replace function public.'+functionName+'(');
