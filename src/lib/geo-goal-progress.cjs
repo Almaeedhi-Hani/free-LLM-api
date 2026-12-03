@@ -14,7 +14,10 @@ function linkedMilestones(goal,items,events){
  const live=linked.filter(i=>i.status==='approved'&&i.path);
  const proof=events.filter(e=>e.status==='published'&&!e.rolled_back_at&&Number.isFinite(Date.parse(e.published_at))&&Date.parse(e.published_at)>=created&&e.after_item?.id===e.item_id&&e.after_item?.lang===e.language&&e.after_item?.status==='approved'&&e.after_item?.evidence_ids?.includes(key)&&live.some(i=>i.id===e.item_id&&i.lang===e.language&&route(i.path)===route(e.target_path)));
  const ids=new Set(proof.map(e=>e.item_id));
- const matching=target?proof.find(e=>route(e.target_path)===target):null;
+ // Upgraded legacy goals need a NEW publication event after activation.
+ // Earlier linked publications remain progress, never retrospective closure.
+ const activated=m?.[0]?.activated_at===undefined?created:Date.parse(m[0].activated_at);
+ const matching=target&&Number.isFinite(activated)?proof.find(e=>route(e.target_path)===target&&Date.parse(e.published_at)>=Math.max(created,activated)):null;
  return {linked_pending:pending.length,linked_published:ids.size,publication_events:new Set(proof.map(e=>e.id)).size,paths:[...new Set(proof.map(e=>e.target_path))].sort(),measurable:!!target,completion_event:matching||null};
 }
 module.exports={linkedMilestones};
