@@ -57,6 +57,12 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(task.emptyResearch({opportunities:[],goals:[],drafts:[],editorial_actions:[]}));
  assert(!task.emptyResearch({opportunities:[],goals:[{}],drafts:[],editorial_actions:[]}));
  console.log('PASS canonical task binding, local skill routing, existing goal targeting and output-aware splitting');
+ // Pair compatible rows without losing the oldest job or its full fields.
+ const packedCompatible=task.packTranslationRows([{slot:0,fields:['a'.repeat(2500)]},{slot:1,fields:['b'.repeat(2500)]},{slot:2,fields:['c'.repeat(500)]},{slot:3,fields:['d'.repeat(500)]}],2,()=>true);
+ assert.deepEqual(packedCompatible.map(group=>group.map(r=>r.slot)),[[0,2],[1,3]]);
+ assert.deepEqual(task.packTranslationRows([{slot:0},{slot:1}],2,()=>false).map(group=>group.map(r=>r.slot)),[[0],[1]]);
+ assert.deepEqual(task.packTranslationRows([{slot:0},{slot:1}],1,()=>true).map(group=>group.map(r=>r.slot)),[[0],[1]]);
+ console.log('PASS output-aware compatible pairing preserves oldest translation and every field');
  const runtimePolicy=require('./geo-opencode-agent.cjs').runtimeAllowsCli;
  assert.equal(runtimePolicy({RENDER:'true'}),false);
  assert.equal(runtimePolicy({RENDER_SERVICE_ID:'fixture'}),false);
