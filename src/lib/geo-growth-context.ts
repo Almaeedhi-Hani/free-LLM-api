@@ -15,13 +15,17 @@ import type {PublicationRevision} from './geo-impact-experiments';
 import {approvedEditorial} from './editorial-workflow';
 import {editorialPath} from './content-impact';
 import {createHash} from 'node:crypto';
+import {logAudit} from './geo-store';
 
 export type GrowthEvidence={id:string;type:string;source:string;name:string;language:'ar'|'en'|'zh'|'multi';snippet:string;observed_at?:string};
 export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];sources:Record<string,string>;backlog_pending?:number};
 type QueryRow=GscPageRecord;
 type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
-const {focusGoals,learningSnapshot}=require('./geo-learning-context.cjs') as {focusGoals:(rows:AgentGoal[],nowMs:number,limit?:number)=>AgentGoal[];learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number})=>Record<string,unknown>};
+type PortfolioSummary={reviewed:number;measurable:number;actionable:number;awaiting_publication:number;legacy_linked:number;duplicate_candidates:number;needs_scope:number;metric_candidates:number;excluded:number};
+type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number}>;upgrades:Array<{id:string;target:string}>};
+const {focusActionableGoals,learningSnapshot,reviewGoalPortfolio}=require('./geo-learning-context.cjs') as {focusActionableGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit?:number)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number})=>Record<string,unknown>};
+type EditorialItemLike={evidence_ids?:string[]};
 const LANGS=['ar','en','zh'] as const;
 const day=86400000;
 const date=(ms:number)=>new Date(ms).toISOString().slice(0,10);
@@ -108,7 +112,7 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
  for(const lang of LANGS){
   const localeGoals=allowedGoals.filter(g=>inferFeedbackLanguage(g.title)===lang);
   const localeOpps=eligibleOpps.filter(o=>o.languages?.includes(lang)||inferFeedbackLanguage(o.title)===lang);
-  for(const g of focusGoals(localeGoals,now.getTime(),3)){
+  for(const g of focusActionableGoals(localeGoals,pending,now.getTime(),3)){
    const linked=oppById.get(g.related_opportunity_id||'');
    const criteria=Array.isArray(g.success_metrics)?g.success_metrics.length:0;
    const target=g.success_metrics?.find(m=>m.metric===publicationMetric&&m.target==='1')?.measurement;
@@ -117,7 +121,7 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
    const targetSignal=measuredPath?'target='+measuredPath+'; '+(observed?'gsc_observed_days='+observed.observedDays+'; impressions='+observed.impressions+'; clicks='+observed.clicks+'; ':'gsc_page_rows=unknown; '):'';
    const linkedItems=pending.filter(e=>e.evidence_ids?.includes(goalEvidenceId(g.id))).length;
    const linkedPublished=published.filter(e=>e.evidence_ids?.includes(goalEvidenceId(g.id))).length;
-   push({id:goalEvidenceId(g.id),type:'goal',source:'agent_goals',language:lang,name:short(g.title,145),snippet:short('status='+g.status+'; priority='+g.priority+'; measurable_criteria='+criteria+'; linked_pending='+linkedItems+'; linked_published='+linkedPublished+'; '+targetSignal+(linked?'opportunity='+short(linked.title,80)+'; ':'')+(clean(g.description)?short(g.description,100):''),280),observed_at:safeDate(g.updated_at)});
+   push({id:goalEvidenceId(g.id),type:'goal',source:'agent_goals',language:lang,name:short(g.title,145),snippet:short('goal_state='+(measuredPath?'actionable':'legacy_needs_scope')+'; '+targetSignal+'status='+g.status+'; priority='+g.priority+'; measurable_criteria='+criteria+'; linked_pending='+linkedItems+'; linked_published='+linkedPublished+'; '+(linked?'opportunity='+short(linked.title,80)+'; ':'')+(clean(g.description)?short(g.description,100):''),280),observed_at:safeDate(g.updated_at)});
   }
   for(const o of localeOpps.slice(0,2))
    push({id:'opp_'+o.id,type:'opportunity',source:'opportunities',language:lang,name:short(o.title,145),snippet:'priority='+o.priority+'; heuristic_score='+o.score+'; confidence='+o.confidence+'; status='+o.status});
@@ -164,7 +168,7 @@ export function verifiedGoalPublication(goal:AgentGoal,content:Awaited<ReturnTyp
  if(!activeGoal(goal)||!validGoalId(goal.id))return null;
  return linkedMilestones(goal,eligibleGoalItems(content),events).completion_event;
 }
-export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed:number;status:string;active?:number;measurable?:number;linked?:number;legacyLinked?:number;pendingLinked?:number}>{
+export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed:number;status:string;active?:number;measurable?:number;linked?:number;legacyLinked?:number;pendingLinked?:number;portfolio?:PortfolioSummary;upgraded?:number;portfolio_saved?:boolean}>{
  const cfg=getSupabaseCredentials();if(!cfg)return {closed:0,status:'unavailable'};
  let closed=0;
  try{
@@ -173,7 +177,30 @@ export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed
   const items=eligibleGoalItems(content,memory);
   const eligible=goals.filter(g=>!isExcluded(memory,'opportunity',g.title,inferFeedbackLanguage(g.title))&&!containsRejectedKeyword(memory,[g.title,g.description||'']));
   const progress=eligible.map(goal=>({goal,milestone:linkedMilestones(goal,items,events)}));
-  const summary={active:goals.length,measurable:progress.filter(p=>p.milestone.measurable).length,linked:progress.filter(p=>p.milestone.linked_published>0).length,legacyLinked:progress.filter(p=>!p.milestone.measurable&&p.milestone.linked_published>0).length,pendingLinked:progress.filter(p=>p.milestone.linked_pending>0).length};
+  const portfolio=reviewGoalPortfolio(goals,new Map(progress.map(p=>[p.goal.id,p.milestone])),items.filter(i=>i.status==='approved').map(i=>i.path!).filter(Boolean),canonicalImpactOrigin);
+  let upgraded=0;
+  // Only exact scoped existing page goals may receive a future publication
+  // milestone. Keep their titles, descriptions, evidence and open status.
+  for(const plan of portfolio.upgrades){
+   const goal=eligible.find(g=>g.id===plan.id);
+   if(!goal||!validGoalId(goal.id)||!Array.isArray(goal.success_metrics)||goal.success_metrics.length)continue;
+   const activated=new Date().toISOString();
+   const params=new URLSearchParams({id:'eq.'+goal.id,updated_at:'eq.'+goal.updated_at,status:'in.(open,in_progress)',select:'id,success_metrics'});
+   const metric={metric:publicationMetric,target:'1',measurement:plan.target,activated_at:activated};
+   const saved=await fetch(cfg.url+'/rest/v1/agent_goals?'+params,{method:'PATCH',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json',Prefer:'return=representation'},cache:'no-store',signal:AbortSignal.timeout(8000),body:JSON.stringify({success_metrics:[metric],updated_at:activated})});
+   if(!saved.ok)continue;
+   const rows=await saved.json();
+   if(Array.isArray(rows)&&rows.length===1&&rows[0].id===goal.id&&rows[0].success_metrics?.[0]?.activated_at===activated){
+    upgraded++;
+    const record=portfolio.rows.find(p=>p.id===goal.id);if(record)record.state='metric_activated';
+   }
+  }
+  // A compact per-slot portfolio audit retains all goal IDs and decisions,
+  // including duplicates and unresolved goals. Never delete or merge evidence.
+  const tick=String(Math.floor(Date.now()/10800000));
+  const previous=await readRows<{id:string}>('audit_logs',{select:'id',action:'eq.geo_goal_portfolio_review',entity_type:'eq.strategic_memory',entity_id:'eq.'+tick},10);
+  const portfolioSaved=previous.length>0||await logAudit('geo_goal_portfolio_review','strategic_memory',tick,'growth_learning',{version:1,reviewed_at:new Date().toISOString(),totals:portfolio.totals,upgraded,rows:portfolio.rows});
+  const summary={portfolio:portfolio.totals,upgraded,portfolio_saved:portfolioSaved,active:goals.length,measurable:progress.filter(p=>p.milestone.measurable).length+upgraded,linked:progress.filter(p=>p.milestone.linked_published>0).length,legacyLinked:progress.filter(p=>!p.milestone.measurable&&p.milestone.linked_published>0).length,pendingLinked:progress.filter(p=>p.milestone.linked_pending>0).length};
   // Scan all eligible goals first, then bound actual writes. No first-ten
   // starvation; never change an old research goal's meaning.
   for(const {goal,milestone} of progress.filter(p=>p.milestone.completion_event).slice(0,10)){
