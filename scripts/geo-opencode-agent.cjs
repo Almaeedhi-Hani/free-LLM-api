@@ -141,6 +141,7 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
    const reason=choice?.finish_reason;
    return {error:reason==='length'?'agent_output_truncated':reason==='content_filter'?'agent_output_filtered':'agent_empty_completion'};
   }
+  if(choice?.finish_reason==='length')return {error:'agent_output_truncated'};
   const calls=normalizeSkillCalls(m.tool_calls,tools.length>0);
   if(calls===null)return {error:tools.length?'tool_not_allowed':'agent_tool_budget'};
   return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:typeof m.content==='string'?m.content:null,...(calls.length?{tool_calls:calls}: {})},finish_reason:calls.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
@@ -168,7 +169,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
  const requestedSkills=new Set(),completedSkills=new Set(),turnTimings=[];
  const token=crypto.randomBytes(24).toString('hex');
- const kind=smoke?null:taskKind(prompt);
+ const kind=taskKind(prompt);
  let taskBound=false,localSkillRouted=false;
  const workspace=createIsolatedGeoWorkspace(prompt,root);
  let child,exitCode=null,diagnosticText='',gatewayHits=0,startupTimer,startupExpired=false;
