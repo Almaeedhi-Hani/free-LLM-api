@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PROVIDERS = new Set(["exa","tavily","parallel","firecrawl","groq","gemini","nvidia","openrouter"]);
+const {observedDailyBudget}=require("@/lib/provider-usage-observer.cjs") as {observedDailyBudget:(provider:string,entries:Recorded[],now:number)=>{ceiling:number;remaining:number;observed_at:string;reset_seconds:unknown;basis:string}|null};
 const HEADERS = { "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff" };
 type Observation = {
  provider:string; http_status:number; observed_at:string; requests:number;
@@ -117,14 +118,12 @@ export async function GET(req:NextRequest){
    // Daily ceiling is known ONLY when the provider identifies it explicitly.
    // Groq's request headers are documented as RPD; generic rate-limit
    // headers are an unknown minute/hour/day window and NEVER used as a day cap.
-   const knownDay=entries.find(x=>limit(x.metadata?.daily_request_limit)&&
-     limit(x.metadata?.daily_requests_remaining)&&
-     new Date(x.created_at).toISOString().slice(0,10)===new Date(now).toISOString().slice(0,10));
-   const ceiling=knownDay?.metadata?.daily_request_limit;
-   const remaining=knownDay?.metadata?.daily_requests_remaining;
-   if(limit(ceiling)&&ceiling>0&&limit(remaining)&&remaining<=Math.floor(ceiling*.20)){
-    const reset=knownDay?.metadata?.daily_reset_seconds;
-    const until=Date.parse(knownDay!.created_at)+(limit(reset,604800)?reset*1000:86400000);
+   const budget=observedDailyBudget(id,entries,now);
+   const ceiling=budget?.ceiling;
+   const remaining=budget?.remaining;
+   if(budget&&limit(ceiling)&&ceiling>0&&limit(remaining)&&remaining<=Math.floor(ceiling*.20)){
+    const reset=budget.reset_seconds;
+    const until=Date.parse(budget.observed_at)+(limit(reset,604800)?reset*1000:86400000);
     if(until>now){holdUntil=Math.max(holdUntil,until);reason="verified_daily_header_80_percent";}
    }
    const today=new Date(now).toISOString().slice(0,10);
@@ -135,6 +134,7 @@ export async function GET(req:NextRequest){
     confirmed_daily_limit:limit(ceiling)?ceiling:null,
     confirmed_daily_remaining:limit(remaining)?remaining:null,
     day_limit_evidence:limit(ceiling)?"explicit_provider_response_header":"unknown",
+    daily_remaining_basis:budget?.basis||"unknown",
     sampled_requests_today:sample.length,
     sampled_tokens_today:sample.reduce((n,x)=>n+(limit(x.metadata?.tokens_used)?x.metadata.tokens_used as number:0),0),
     sampled_429_today:sample.filter(x=>x.metadata?.http_status===429).length,
