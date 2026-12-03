@@ -45,7 +45,19 @@ function estimatedOutputChars(row,mode){
 function shouldSplit(rows,mode){
  return ['translation','audit'].includes(mode)&&rows.length>1&&rows.reduce((n,r)=>n+estimatedOutputChars(r,mode),0)>4200;
 }
+// Preserve the first selected item (guide/oldest lane), then prefer complete
+// pairs over isolated items. Pair only when the full prompt and expected
+// output fit; the input copy is never truncated. Unattempted jobs retain age.
+function packTranslationRows(rows,canPair){
+ const remaining=rows.slice(),groups=[];
+ while(remaining.length){
+  const first=remaining.shift();
+  const i=remaining.findIndex(other=>canPair([first,other]));
+  groups.push(i<0?[first]:[first,remaining.splice(i,1)[0]]);
+ }
+ return groups.length?[groups[0],...groups.slice(1).filter(g=>g.length===2),...groups.slice(1).filter(g=>g.length===1)]:[];
+}
 function emptyResearch(data){
  return !!data&&['opportunities','goals','drafts','editorial_actions'].every(k=>Array.isArray(data[k])&&data[k].length===0);
 }
-module.exports={taskKind,bindTask,localSkillTurn,actionableTarget,estimatedOutputChars,shouldSplit,emptyResearch,TASK_SKILLS};
+module.exports={taskKind,bindTask,localSkillTurn,actionableTarget,estimatedOutputChars,shouldSplit,packTranslationRows,emptyResearch,TASK_SKILLS};
