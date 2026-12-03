@@ -37,8 +37,16 @@ let agentBusy=false,retryAfter=0;
 // Next production compilation removes console.log; retain sanitized runtime diagnostics.
 const logSession=data=>process.stdout.write('[GEO_OPENCODE_SESSION] '+JSON.stringify(data)+'\n');
 const isLocalFailure=error=>['opencode_startup_timeout','opencode_runtime_error','opencode_runtime_unverified','opencode_no_result','agent_gateway_error','opencode_busy'].includes(error);
+// Render free runtime reached 511/512 MiB with a real CLI cold start.
+// Keep actual CLI sessions on the existing GitHub runner; the web server
+// uses the bounded gateway with the same embedded repository skill text.
+// The install smoke explicitly opts in independently of ready().
+function runtimeAllowsCli(env=process.env){
+ return env.GEO_OPENCODE_DISABLED!=='true'&&
+  (!(env.RENDER==='true'||env.RENDER_SERVICE_ID)||env.GITHUB_ACTIONS==='true');
+}
 function ready(env=process.env){
- if(env.GEO_OPENCODE_DISABLED==='true'||agentBusy||Date.now()<retryAfter)return false;
+ if(!runtimeAllowsCli(env)||agentBusy||Date.now()<retryAfter)return false;
  try{return fs.existsSync(installed)&&JSON.parse(fs.readFileSync(marker,'utf8')).version===version}catch{return false}
 }
 function config(baseURL,token){
@@ -128,7 +136,10 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
   await quota.saveObservation(quota.makeObservation(provider,r,data),{env,fetchFn});
   if(provider==='openrouter'&&(data.model!==model||data.usage?.cost!==0))return {error:'free_response_unverified'};
   const choice=data?.choices?.[0],m=choice?.message;
-  if(!m||(!m.content&&!m.tool_calls?.length))return {error:'invalid_agent_response'};
+  if(!m||(!m.content&&!m.tool_calls?.length)){
+   const reason=choice?.finish_reason;
+   return {error:reason==='length'?'agent_output_truncated':reason==='content_filter'?'agent_output_filtered':'agent_empty_completion'};
+  }
   const calls=normalizeSkillCalls(m.tool_calls,tools.length>0);
   if(calls===null)return {error:tools.length?'tool_not_allowed':'agent_tool_budget'};
   return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:typeof m.content==='string'?m.content:null,...(calls.length?{tool_calls:calls}: {})},finish_reason:calls.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
@@ -227,4 +238,4 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
  }catch{if(!smoke){logSession({provider,requests,gatewayHits,phase:configDepsSeeded?'workspace_or_gateway_failure':'config_dependencies_unverified',configDepsSeeded,elapsedMs:Date.now()-startedAt});if(requests===0)retryAfter=Date.now()+150*60000;}return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
  finally{clearTimeout(startupTimer);agentBusy=false;server.closeAllConnections?.();server.close();workspace.cleanup()}
 }
-module.exports={runAgent,ready,isLocalFailure,version,installed,marker,packageCache,configDeps,seedConfigDependencies,config,providerTurn,sanitizeMessages,toolSpec,normalizeSkillCalls};
+module.exports={runAgent,ready,runtimeAllowsCli,isLocalFailure,version,installed,marker,packageCache,configDeps,seedConfigDependencies,config,providerTurn,sanitizeMessages,toolSpec,normalizeSkillCalls};
