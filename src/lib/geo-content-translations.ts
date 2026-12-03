@@ -202,7 +202,7 @@ export async function runGeoTranslations(now:string){
  // Version-bound save. Never overwrite a newer publication or source revision.
  const latest=await getContent() as TranslationContent;
  if(latest.updatedAt!==c.updatedAt)return {...report,status:'save_conflict'};
- const triedSlots=new Set<number>(attempts.flatMap((a:{slots?:number[]})=>a.slots||[]));
+ const triedSlots=new Set<number>(attempts.flatMap((a:{slots?:number[];batch_inference_requests?:number})=>Number(a.batch_inference_requests)>0?a.slots||[]:[]));
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const intended=created+updated;
  const rejected:Record<string,number>={};
