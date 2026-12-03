@@ -45,8 +45,10 @@ async function preflight(env,workers){
  if(missing.length)return {status:'not_ready',missing};
  try{
   const origins=getOrigins(env);
-  const [content,feedback,ledger]=await Promise.all([workers.getContent(),workers.getGeoFeedbackIndex(),rest(origins,env,'audit_logs?select=id&limit=1')]);
-  if(!Array.isArray(content.editorialItems)||!Array.isArray(content.drafts)||!(feedback instanceof Map)||!Array.isArray(ledger))throw Error('readback_unverified');
+  const [content,feedback,ledger,monitor]=await Promise.all([workers.getContent(),workers.getGeoFeedbackIndex(),rest(origins,env,'audit_logs?select=id&limit=1'),fetch(origins.site+'/api/geo/provider-usage?provider=groq',{headers:{'x-geo-api-key':env.GEO_API_KEY},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})]);
+  if(!monitor.ok)throw Error('monitor_unverified');
+  const quota=await monitor.json();
+  if(!Array.isArray(content.editorialItems)||!Array.isArray(content.drafts)||!(feedback instanceof Map)||!Array.isArray(ledger)||ledger.length!==1||quota?.provider!=='groq'||typeof quota.blocked!=='boolean')throw Error('readback_unverified');
   return {status:'ready',storage_readback:true,provider_inference_requests:0};
  }catch{return {status:'not_ready',reason:'production_storage_readback_unverified'};}
 }
