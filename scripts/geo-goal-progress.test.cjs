@@ -17,3 +17,10 @@ assert.equal(linkedMilestones(measurable,[{...item,status:'pending'}],[event]).c
 assert.equal(linkedMilestones(measurable,[{...item,evidence_ids:[]}],[event]).linked_published,0);
 assert.equal(linkedMilestones({...measurable,success_metrics:[{metric:'verify_sources',target:'1',measurement:item.path}]},[item],[event]).completion_event,null);
 console.log('PASS goal milestones require exact recorded publication links; legacy research goals stay open');
+
+const activated={...measurable,success_metrics:[{...measurable.success_metrics[0],activated_at:'2026-11-22T00:00:00Z'}]};
+assert.equal(linkedMilestones(activated,[item],[event]).completion_event,null);
+assert.equal(linkedMilestones(activated,[item],[event]).linked_published,1);
+const newEvent={...event,published_at:'2026-11-23T00:00:00Z'};
+assert.equal(linkedMilestones(activated,[item],[newEvent]).completion_event,newEvent);
+assert.equal(linkedMilestones({...activated,success_metrics:[{...activated.success_metrics[0],activated_at:'invalid'}]},[item],[newEvent]).completion_event,null);
