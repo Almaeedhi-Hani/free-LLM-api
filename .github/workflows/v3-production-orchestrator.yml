@@ -17,6 +17,10 @@ on:
         default: manual
         type: choice
         options: [manual, supabase]
+      external_workers:
+        description: 'Existing heavy tasks owned by the external runner for this slot'
+        type: boolean
+        default: false
       central_slot:
         description: 'UTC slot supplied by signed central bridge'
         required: false
@@ -61,7 +65,22 @@ jobs:
           fi
           node scripts/v3-production-ten-minute.test.cjs
           node scripts/scheduled-event-slot.test.cjs
+          node scripts/geo-central-worker.test.cjs
           echo "[V3_PRODUCTION] preflight=success production_paths_armed=$([ "$GITHUB_EVENT_NAME" = push ] && echo false || echo true)"
+
+      # This runs only on the trusted main workflow-definition push. It
+      # performs no model calls or writes and cannot enable the switch.
+      - name: Verify external worker runtime and production storage credentials
+        if: github.event_name == 'push'
+        run: npm ci --ignore-scripts && node scripts/geo-central-worker.cjs --check-modules
+      - name: External worker read-only capability
+        if: github.event_name == 'push'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEO_API_URL: ${{ secrets.GEO_API_URL }}
+          GEO_API_KEY: ${{ secrets.GEO_API_KEY }}
+        run: node scripts/geo-central-worker.cjs --preflight
 
   # W02→W01→W03 preserve ordering, but each is allowed to fail independently.
   # Shared 15-minute clock; live work only at its old approved four-hour slot.
@@ -77,6 +96,8 @@ jobs:
     uses: ./.github/workflows/geo-analysis.yml
     with:
       publication_owned_by_master: true
+      external_workers: ${{ inputs.source == 'supabase' && inputs.external_workers }}
+      central_slot: ${{ inputs.central_slot }}
     secrets: inherit
 
   geo-publisher:

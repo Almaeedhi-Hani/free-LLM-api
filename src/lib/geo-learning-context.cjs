@@ -43,4 +43,63 @@ function planGoalIntake(proposals,stored,canonical){
  }
  return {accepted,deferred};
 }
-module.exports={sameGoal,measurable,focusGoals,learningSnapshot,planGoalIntake};
+
+ // Explicitly scoped legacy goals from the stored owner-approved portfolio.
+ // A path is a publication milestone only, never evidence of ranking,
+ // regulatory verification or conversion. No fuzzy title/topic inference.
+const LEGACY_TARGETS=new Map([
+ ['توضيح نطاق الباقات والرسوم المهنية مقابل الرسوم الحكومية المحتملة بعد التحقق','/packages'],
+ ['draft original package scope explanation with fee separation','/en/packages'],
+ ['完善misa投资登记服务页面的内容深度','/zh/services/misa-license'],
+ ['完善沙特公司注册服务页面内容','/zh/services/company-formation'],
+ ['完善公司注册服务页面','/zh/services/company-formation']
+].map(([title,path])=>[normalizeTitle(title),path]));
+function legacyTarget(goal){return LEGACY_TARGETS.get(normalizeTitle(goal?.title))||null;}
+function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
+ const allowed=new Set(liveRoutes.map(canonical).filter(Boolean));
+ const occupied=new Set(goals.filter(measurable).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
+ const rows=[],upgrades=[],seen=new Map();
+ // Measured goals retain precedence. Exact title duplicates are grouped,
+ // not removed; different linked opportunities or metrics remain distinct.
+ const sorted=goals.slice().sort((a,b)=>Number(measurable(b))-Number(measurable(a))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
+ const totals={reviewed:0,measurable:0,actionable:0,awaiting_publication:0,legacy_linked:0,duplicate_candidates:0,needs_scope:0,metric_candidates:0,excluded:0};
+ for(const g of sorted){
+  const p=progress.get(g.id);
+  totals.reviewed++;
+  if(!p){totals.excluded++;rows.push({id:g.id,state:'excluded_or_unverified'});continue;}
+  const key=normalizeTitle(g.title)+'|'+(g.related_opportunity_id||'')+'|'+(measurable(g)?canonical(g.success_metrics[0].measurement):'');
+  const duplicate=seen.get(key);
+  if(duplicate){totals.duplicate_candidates++;rows.push({id:g.id,state:'duplicate_candidate',canonical_id:duplicate});continue;}
+  seen.set(key,g.id);
+  const row={id:g.id,state:'needs_scope',linked_pending:p.linked_pending,linked_published:p.linked_published};
+  if(measurable(g)){
+   totals.measurable++;row.target=canonical(g.success_metrics[0].measurement);
+   if(p.completion_event)row.state='publication_proven';
+   else if(p.linked_pending>0){row.state='awaiting_publication';totals.awaiting_publication++;}
+   else {row.state='actionable';totals.actionable++;}
+  }else{
+   if(p.linked_published>0)totals.legacy_linked++;
+   const target=legacyTarget(g);
+   if(target&&allowed.has(target)&&!occupied.has(target)&&p.linked_published===0&&Array.isArray(g.success_metrics)&&g.success_metrics.length===0){
+    row.state='metric_candidate';row.target=target;totals.metric_candidates++;occupied.add(target);
+    if(upgrades.length<Math.max(0,Math.min(3,limit)))upgrades.push({id:g.id,target});
+   }else{
+    row.state=target&&occupied.has(target)?'covered_target_review':p.linked_published>0?'legacy_linked_review':'needs_scope';
+    totals.needs_scope++;
+   }
+  }
+  rows.push(row);
+ }
+ return {totals,rows,upgrades};
+}
+// Select existing measurable work ahead of legacy investigation. Do not
+// starve goals whose exact pending publication is already in the queue.
+function focusActionableGoals(rows,pending,nowMs,limit=3){
+ const hasPending=g=>pending.some(i=>Array.isArray(i.evidence_ids)&&i.evidence_ids.includes('goal_'+g.id));
+ const available=rows.filter(g=>!hasPending(g));
+ const measured=focusGoals(available.filter(measurable),nowMs,limit);
+ if(measured.length)return measured;
+ return focusGoals(available.filter(g=>!measurable(g)),nowMs,Math.min(1,limit));
+}
+
+module.exports={sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget};

@@ -1,0 +1,112 @@
+'use strict';
+// Run the existing heavy production functions in the same trusted GitHub job
+// as GEO, with the same provider budgets and Supabase storage. No second clock.
+const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
+const {validSlot,receiptId,readyCredentials}=require('../src/lib/geo-external-worker-contract.cjs');
+const root=path.resolve(__dirname,'..'),src=path.join(root,'src');
+function registerServerTypeScript(){
+ const ts=require('typescript'),resolve=Module._resolveFilename;
+ Module._resolveFilename=function(request,...args){
+  if(typeof request==='string'&&request.startsWith('@/'))request=path.join(src,request.slice(2));
+  return resolve.call(this,request,...args);
+ };
+ // Only trusted checked-out source. Preserve real CJS imports and JSON files.
+ const compile=(mod,filename)=>{
+  if(!filename.startsWith(src+path.sep))throw Error('worker_module_outside_source');
+  const out=ts.transpileModule(fs.readFileSync(filename,'utf8'),{fileName:filename,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX}});
+  mod._compile(out.outputText,filename);
+ };
+ Module._extensions['.ts']=compile;Module._extensions['.tsx']=compile;
+}
+function loadWorkers(){
+ registerServerTypeScript();
+ const {getContent}=require('../src/lib/content-store.ts');
+ const {getGeoFeedbackIndex}=require('../src/lib/geo-agent-feedback.ts');
+ const {runReviewEvidenceBatch,runPostPublicationAudit}=require('../src/lib/telegram-ops-advanced-evidence.ts');
+ const {runGeoTranslations}=require('../src/lib/geo-content-translations.ts');
+ const {reconcileGrowthGoals}=require('../src/lib/geo-growth-context.ts');
+ const {runRadar}=require('../src/lib/market/radar.ts');
+ return {getContent,getGeoFeedbackIndex,runReviewEvidenceBatch,runPostPublicationAudit,runGeoTranslations,reconcileGrowthGoals,runRadar};
+}
+const log=(tag,data)=>process.stdout.write('['+tag+'] '+JSON.stringify(data)+'\n');
+const trusted=env=>env.GITHUB_ACTIONS==='true'&&env.GITHUB_REPOSITORY==='Almaeedhi-Hani/free-LLM-api'&&env.GITHUB_REF==='refs/heads/main';
+function getOrigins(env){
+ const db=new URL(env.SUPABASE_URL),site=new URL(env.GEO_API_URL);
+ if(db.protocol!=='https:'||db.hostname!=='nqryjtohneqjehqmddki.supabase.co'||db.username||db.password||site.origin!=='https://free-llm-api-1-didl.onrender.com'||site.username||site.password)throw Error('worker_origin_unverified');
+ return {db:db.origin,site:site.origin};
+}
+async function rest(origins,env,suffix,options={}){
+ const r=await fetch(origins.db+'/rest/v1/'+suffix,{...options,headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json',...options.headers},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('worker_storage_http_'+r.status);
+ return r.status===204?null:r.json();
+}
+async function preflight(env,workers){
+ const missing=readyCredentials(env);
+ if(missing.length)return {status:'not_ready',missing};
+ try{
+  const origins=getOrigins(env);
+  const [content,feedback,ledger,monitor]=await Promise.all([workers.getContent(),workers.getGeoFeedbackIndex(),rest(origins,env,'audit_logs?select=id&limit=1'),fetch(origins.site+'/api/geo/provider-usage?provider=groq',{headers:{'x-geo-api-key':env.GEO_API_KEY},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})]);
+  if(!monitor.ok)throw Error('monitor_unverified');
+  const quota=await monitor.json();
+  if(!Array.isArray(content.editorialItems)||!Array.isArray(content.drafts)||!(feedback instanceof Map)||!Array.isArray(ledger)||ledger.length!==1||quota?.provider!=='groq'||typeof quota.blocked!=='boolean')throw Error('readback_unverified');
+  return {status:'ready',storage_readback:true,provider_inference_requests:0};
+ }catch{return {status:'not_ready',reason:'production_storage_readback_unverified'};}
+}
+async function insertReceipt(origins,env,slot,kind,metadata){
+ const id=receiptId(slot,kind);
+ const rows=await rest(origins,env,'audit_logs?on_conflict=id&select=id',{
+  method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
+  body:JSON.stringify({id,action:'geo_external_worker_'+kind,entity_type:'central_slot',entity_id:slot,actor:'github_actions',metadata,created_at:new Date().toISOString()})
+ });
+ if(!Array.isArray(rows)||rows.length>1||rows.length===1&&rows[0].id!==id)throw Error('worker_receipt_unverified');
+ return rows.length===1;
+}
+async function run(env,workers,slot){
+ if(!trusted(env)||env.GITHUB_RUN_ATTEMPT!=='1'||!/^\d{1,18}$/.test(env.GITHUB_RUN_ID||'')||!validSlot(slot))throw Error('worker_slot_or_runner_unverified');
+ const check=await preflight(env,workers);if(check.status!=='ready'){log('GEO_EXTERNAL_WORKER_PREFLIGHT',check);throw Error('worker_credentials_unverified');}
+ const origins=getOrigins(env),runId=env.GITHUB_RUN_ID;
+ if(!await insertReceipt(origins,env,slot,'claim',{run_id:runId}))throw Error('worker_slot_already_claimed');
+ const stage=async(name,work,failure)=>{
+  try{const value=await work();log('GEO_EXTERNAL_STAGE',{name,status:value?.status||'completed'});return value;}
+  catch{log('GEO_EXTERNAL_STAGE',{name,status:'failed'});return failure;}
+ };
+ const radar=await stage('radar',async()=>{
+  const query='analysis_runs?select=id,status,finished_at&run_type=eq.radar&status=eq.success&started_at=gte.'+encodeURIComponent(slot)+'&limit=1';
+  const recent=await rest(origins,env,query);if(!Array.isArray(recent))throw Error('radar_readback_invalid');
+  if(recent.length)return {status:'skipped_recent_success'};
+  const value=await workers.runRadar({triggeredBy:'cron'});
+  const rows=await rest(origins,env,'analysis_runs?select=id,status,finished_at&id=eq.'+encodeURIComponent(value.run_id)+'&run_type=eq.radar&limit=1');
+  if(!Array.isArray(rows)||rows.length!==1||rows[0].status!=='success'||!Number.isFinite(Date.parse(rows[0].finished_at)))throw Error('radar_readback_unconfirmed');
+  return {status:'completed',run_id:value.run_id};
+ },{status:'failed'});
+ // The original modules own their own limits, source checks, and optimistic
+ // writes. Do not run a second repair or translation if any result is unclear.
+ const review=await stage('review',()=>workers.runReviewEvidenceBatch(),{status:'unverified',processed:0,ready:0});
+ const translation=await stage('translation',()=>workers.runGeoTranslations(slot),{status:'translation_unavailable'});
+ const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
+ const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
+ const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
+ if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
+ // The web app sends the existing Telegram notification from the stored
+ // receipt; it never invokes a model or repeats the worker's audit.
+ const notify=await stage('notification',async()=>{
+  const r=await fetch(origins.site+'/api/geo/worker-notify',{method:'POST',headers:{'Content-Type':'application/json','x-geo-api-key':env.GEO_API_KEY},body:JSON.stringify({slot,run_id:runId}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000)});
+  if(!r.ok)throw Error('notification_http_'+r.status);
+  const j=await r.json();return {status:j.status||'unconfirmed'};
+ },{status:'failed'});
+ log('GEO_EXTERNAL_WORKER_RESULT',{slot,radar:radar.status,review:review.status,translation:translation.status,audit:audit.status,learning:goal_progress.status,notification:notify.status,summary_saved:true});
+ if(radar.status==='failed'||review.status==='unverified'||translation.status==='translation_unavailable'||audit.status==='audit_unavailable'||goal_progress.status==='unavailable'||notify.status==='failed')process.exitCode=1;
+}
+async function main(){
+ const mode=process.argv[2],env=process.env;
+ // Module smoke is unprivileged and does not load credentials or call APIs.
+ if(mode==='--check-modules'){loadWorkers();log('GEO_EXTERNAL_WORKER_MODULES',{status:'loaded',inference_requests:0});return;}
+ if(!trusted(env))throw Error('worker_runner_untrusted');
+ env.NODE_ENV='production';
+ const workers=loadWorkers();
+ if(mode==='--preflight'){log('GEO_EXTERNAL_WORKER_PREFLIGHT',await preflight(env,workers));return;}
+ if(mode!=='--run')throw Error('worker_mode_invalid');
+ await run(env,workers,process.argv[3]);
+}
+if(require.main===module)main().catch(()=>{log('GEO_EXTERNAL_WORKER_RESULT',{status:'failed_or_unconfirmed'});process.exitCode=1;});
+module.exports={loadWorkers,preflight,run,trusted,getOrigins};
