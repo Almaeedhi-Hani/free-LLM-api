@@ -32,7 +32,7 @@ const vm=require('node:vm');
   logStage:()=>{},
   require:p=>{
    if(p==='./geo-direct-model-providers.cjs')return direct;
-   if(p==='./geo-generated-output-guard.cjs')return require(p);
+   if(p==='./geo-generated-output-guard.cjs'||p==='../src/lib/geo-task-contract.cjs')return require(p);
    assert.equal(p,'./geo-opencode-planner.cjs');
    return {LANGS:['ar','en','zh'],
     selectLocaleEvidence:(data,lang,max)=>data.filter(e=>e.language===lang).slice(0,max),
@@ -76,7 +76,7 @@ const vm=require('node:vm');
  async function analyzeRepair(repairResult,{exhaustFirst=false}={}){
   const calls=[];
   const resultScope={...scope,stageResults:{evidence:{items:evidence}},require:p=>{
-   if(p==='./geo-opencode-planner.cjs'||p==='./geo-generated-output-guard.cjs')return require(p);
+   if(p==='./geo-opencode-planner.cjs'||p==='./geo-generated-output-guard.cjs'||p==='../src/lib/geo-task-contract.cjs')return require(p);
    assert.equal(p,'./geo-direct-model-providers.cjs');
    return {available:()=>exhaustFirst?models.slice(0,1):models,generate:async(prompt,model)=>{
     const {language:lang,validation_errors:errors,research_evidence:sample}=JSON.parse(prompt);
