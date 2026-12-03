@@ -485,11 +485,15 @@ async function stageGeoAnalysis() {
   // No extra calls, paid fallback, or changes to legacy CLI ordering.
   const rotation=direct?Math.floor(Date.now()/10800000)%LANGS.length:0;
   const localeOrder=[...LANGS.slice(rotation),...LANGS.slice(0,rotation)];
+  // One bounded retry per cycle for actionable goals, inside existing limits.
+  const {actionableTarget,emptyResearch}=direct?require('../src/lib/geo-task-contract.cjs'):{};
+  let emptyRetryUsed=false;
   for(const lang of localeOrder){
     const sample=selectLocaleEvidence(all,lang,8);
     if(!sample.length){result.languages[lang]={status:'missing_evidence'};failed++;continue}
     let response=null;
     let responseEvidence;
+    let emptyFallback=null;
     const attempts=[];let localeCalls=0;
     // Three free-model calls per locale at most. A model which timed out
     // or failed to start earlier in this same run is *not* a healthy first
@@ -505,7 +509,7 @@ async function stageGeoAnalysis() {
       calls++;
       modelCalls.set(model,(modelCalls.get(model)||0)+1);
       const recovered=direct?unavailableModels.has(model):freshModels.length===0;
-      const evidence=selectLocaleEvidence(all,lang,recovered?2:index===0?8:index===1?4:2);
+      const evidence=emptyFallback?sample:selectLocaleEvidence(all,lang,recovered?2:index===0?8:index===1?4:2);
       const timeoutMs=recovered?45000:index===0?90000:index===1?60000:45000;
       let prompt;try{prompt=direct?promptForDirectLocale(lang,evidence,undefined,backlogPriority):promptForLocale(lang,evidence)}catch(e){attempts.push({model,reason:'prompt_budget_or_skill_unavailable',requests:0});continue}
       if(direct){const input=JSON.parse(prompt);const skillNames=Object.keys(input.skill_guidance||{});if(skillNames.length)logStage('GEO_ANALYSIS',lang+' local OpenCode skills: '+skillNames.join(','));const contextTypes=(input.research_evidence||[]).filter(e=>['goal','opportunity','gsc','performance','inventory','learning'].includes(e.kind)).map(e=>e.kind);if(contextTypes.length)logStage('GEO_ANALYSIS',lang+' growth context delivered: '+contextTypes.join(','));}
@@ -516,7 +520,16 @@ async function stageGeoAnalysis() {
       localeCalls+=used;actualCalls+=used;
       const data=trial.data;
       const valid=data&&['opportunities','goals','drafts','editorial_actions'].every(field=>Array.isArray(data[field]));
-      if(valid){unavailableModels.delete(model);response=trial;responseEvidence=direct?evidence.filter(e=>JSON.parse(prompt).research_evidence.some(s=>s.id===e.id)):evidence;break}
+      if(valid){
+       unavailableModels.delete(model);
+       const delivered=direct?evidence.filter(e=>JSON.parse(prompt).research_evidence.some(s=>s.id===e.id)):evidence;
+       if(direct&&!emptyRetryUsed&&emptyResearch(data)&&actionableTarget(delivered,lang)&&index+1<fallbackOrder.length&&localeCalls<3&&actualCalls<9){
+        emptyRetryUsed=true;emptyFallback={trial,evidence:delivered};
+        logStage('GEO_ANALYSIS',lang+' actionable goal returned no proposals; bounded alternate provider with same evidence');
+        continue;
+       }
+       response=trial;responseEvidence=delivered;break
+      }
       const reason=String(trial.error||(data?'invalid_model_response':'unparseable JSON')).slice(0,70);
       attempts.push({model,reason,...(direct?{requests:used}:{})});
       if(['rate_limited','quota_exhausted','provider_quota_cooldown','free_account_confirmation_missing','verified_daily_budget_missing','reserve_protected','free_account_unverified','daily_quota_unverified'].includes(reason))quotaLimitedModels.add(model);
@@ -524,6 +537,7 @@ async function stageGeoAnalysis() {
         unavailableModels.add(model);
       logStage('GEO_ANALYSIS',lang+' free model unavailable: '+model+' '+reason);
     }
+    if(!response&&emptyFallback){response=emptyFallback.trial;responseEvidence=emptyFallback.evidence;}
     if(!response){result.languages[lang]={status:'model_unavailable',evidence_sampled:sample.length,attempts,...(direct?{requests:localeCalls}:{})};failed++;continue}
     const data=response.data||{};
     for(const field of ['opportunities','goals'])result[field].push(...data[field].slice(0,3));

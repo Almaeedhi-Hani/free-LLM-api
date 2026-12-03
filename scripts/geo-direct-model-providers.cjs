@@ -91,6 +91,8 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
   const answer=provider.id==='gemini'
    ?(payload?.candidates?.[0]?.content?.parts||[]).filter(p=>typeof p.text==='string').map(p=>p.text).join('')
    :safeContent(payload?.choices?.[0]?.message?.content);
+  const finish=provider.id==='gemini'?payload?.candidates?.[0]?.finishReason:payload?.choices?.[0]?.finish_reason;
+  if(finish==='length'||finish==='MAX_TOKENS')return {error:'model_output_truncated',model:selected};
   const data=parseAnswer(answer);
   if(!data)return {error:'invalid_model_response',model:selected};
   return {data,model:selected,provider:provider.id,...(strictQuota?{actual_model:typeof payload.model==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(payload.model)?payload.model:null}:{})};

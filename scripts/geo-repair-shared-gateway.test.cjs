@@ -34,6 +34,29 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
    console.log('PASS: pinned OpenCode config dependencies seeded in both isolated roots; session cleanup preserves build dependencies');
   }finally{workspace.cleanup();fs.rmSync(fixtureRoot,{recursive:true,force:true});}
  }
+ const task=require('../src/lib/geo-task-contract.cjs');
+ const auditTask=JSON.stringify({task:'Audit the full published visitor copy',entries:[{slot:0}]});
+ assert.equal(task.taskKind(auditTask),'audit');
+ assert.equal(task.taskKind('fixture'),null);
+ const body={messages:[{role:'system',content:'system fixture'},{role:'user',content:'file placeholder'}],tools:[{type:'function',function:{name:'skill'}}]};
+ const bound=task.bindTask(body,auditTask);
+ assert.equal(bound.messages[1].content,auditTask);
+ assert.equal(body.messages[1].content,'file placeholder');
+ assert.equal(task.bindTask({...body,messages:[...body.messages,{role:'user',content:'unexpected'}]},auditTask),null);
+ const routed=task.localSkillTurn(body,'audit','fixture');
+ assert.equal(routed.data.choices[0].finish_reason,'tool_calls');
+ assert.deepEqual(JSON.parse(routed.data.choices[0].message.tool_calls[0].function.arguments),{name:'evidence-verification'});
+ assert.equal(task.localSkillTurn({...body,tools:[]},'audit','fixture'),null);
+ assert.equal(task.shouldSplit([{fields:['a'.repeat(2000)]},{fields:['b'.repeat(2000)]}],'translation'),true);
+ assert.equal(task.shouldSplit([{fields:['a'.repeat(8000)]}],'translation'),false);
+ assert.equal(task.shouldSplit([{text:'a'},{text:'b'}],'audit'),false);
+ const target={id:'goal_00000000-0000-0000-0000-000000000001',type:'goal',language:'en',snippet:'goal_state=actionable; target=/en/packages; status=open'};
+ assert.deepEqual(task.actionableTarget([target],'en'),{goal_id:target.id,target:'/en/packages'});
+ assert.equal(task.actionableTarget([target],'ar'),null);
+ assert.equal(task.actionableTarget([{...target,snippet:'goal_state=legacy_needs_scope; target=/en/packages; '}],'en'),null);
+ assert(task.emptyResearch({opportunities:[],goals:[],drafts:[],editorial_actions:[]}));
+ assert(!task.emptyResearch({opportunities:[],goals:[{}],drafts:[],editorial_actions:[]}));
+ console.log('PASS canonical task binding, local skill routing, existing goal targeting and output-aware splitting');
  const runtimePolicy=require('./geo-opencode-agent.cjs').runtimeAllowsCli;
  assert.equal(runtimePolicy({RENDER:'true'}),false);
  assert.equal(runtimePolicy({RENDER_SERVICE_ID:'fixture'}),false);
