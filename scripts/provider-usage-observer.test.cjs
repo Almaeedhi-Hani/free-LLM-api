@@ -58,5 +58,18 @@ const response=(status,fields={})=>({status,headers:new Headers(fields)});
  assert.equal((await q.preflight('exa',{env:{},fetchFn})).blocked,false);
  assert.equal((await q.preflight('evil',{env,fetchFn})).blocked,true);
  assert.equal(await q.saveObservation(groq,{env:{},fetchFn}),false);
+ // An explicit RPD observation is not lost solely due to UTC midnight.
+ const midnight=Date.parse('2026-12-03T00:05:00Z');
+ const observed={created_at:'2026-12-02T18:03:26Z',metadata:{daily_request_limit:1000,daily_requests_remaining:994,daily_reset_seconds:519}};
+ const later={created_at:'2026-12-03T00:01:00Z',metadata:{http_status:0}};
+ const budget=q.observedDailyBudget('groq',[later,observed],midnight);
+ assert.equal(budget.ceiling,1000);assert.equal(budget.remaining,993);
+ assert.equal(budget.basis,'conservative_observed_lower_bound');
+ assert.equal(q.observedDailyBudget('groq',[observed],Date.parse('2026-12-03T18:03:26Z')),null);
+ assert.equal(q.observedDailyBudget('gemini',[observed],midnight),null);
+ const low={...observed,metadata:{...observed.metadata,daily_requests_remaining:200}};
+ assert.equal(q.observedDailyBudget('groq',[low],midnight).remaining,200,'Never replenish an assumed reset');
+ assert.equal(q.observedDailyBudget('groq',[{...observed,metadata:{...observed.metadata,daily_requests_remaining:1001}}],midnight),null);
+ console.log('PASS conservative RPD across midnight, later attempts subtracted, stale/invalid evidence rejected');
  console.log('PASS 8 real providers, Groq RPD vs TPM scope, 429 cooldown, safe telemetry, immutable provider origin, no secret leaks, no quota guessing');
 })().catch(e=>{console.error(e);process.exitCode=1});
