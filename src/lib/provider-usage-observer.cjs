@@ -75,6 +75,9 @@ function makeObservation(provider,response,payload=null,now=new Date()){
  const rawRemaining=getNumber(response,['ratelimit-remaining','x-ratelimit-remaining']);
  const retry=retrySeconds(response,now.getTime());
  const reset=groq?duration(header(response,'x-ratelimit-reset-requests')):null;
+ const minuteLimit=groq?getNumber(response,['x-ratelimit-limit-tokens']):null;
+ const minuteRemaining=groq?getNumber(response,['x-ratelimit-remaining-tokens']):null;
+ const minuteReset=groq?duration(header(response,'x-ratelimit-reset-tokens')):null;
  return {
   provider,http_status:status,observed_at:observedAt,requests:1,
   tokens_used:tokens(provider,payload),
@@ -83,7 +86,10 @@ function makeObservation(provider,response,payload=null,now=new Date()){
   daily_reset_seconds:reset,rate_window:'day',
   other_rate_limit:rawLimit,other_rate_remaining:rawRemaining,
   other_rate_window:'unspecified',
-  retry_after_seconds:retry
+  retry_after_seconds:retry,
+  minute_token_limit:minuteLimit!==null&&minuteLimit>0?minuteLimit:null,
+  minute_tokens_remaining:minuteLimit!==null&&minuteLimit>0&&minuteRemaining!==null&&minuteRemaining<=minuteLimit?minuteRemaining:null,
+  minute_token_reset_seconds:minuteReset!==null&&minuteReset<=60?minuteReset:null
  };
 }
 // Groq's explicit RPD headers describe a provider window, not a UTC
@@ -128,7 +134,16 @@ async function saveObservation(observation,{env=process.env,fetchFn=fetch}={}){
   return res.status===200;
  }catch{return false}
 }
-async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false}={}){
+// This is a pacing heuristic based only on a recent explicit TPM header,
+// never an account entitlement, a token estimate, or a substitute for RPD.
+function tokenWindowHold(window,now=Date.now(),minTokens=4000){
+ const at=Date.parse(window?.observed_at),limit=window?.limit,remaining=window?.remaining,reset=window?.reset_seconds;
+ if(!Number.isFinite(at)||at>now||now-at>=60000||!Number.isSafeInteger(limit)||limit<=0||!Number.isSafeInteger(remaining)||remaining<0||remaining>limit||!Number.isSafeInteger(reset)||reset<0||reset>60)return null;
+ const threshold=Math.min(Math.max(1,Math.floor(limit/2)),Math.max(1,Math.floor(minTokens)||4000));
+ const until=at+reset*1000;
+ return remaining<threshold&&until>now?new Date(until).toISOString():null;
+}
+async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false,paceGroq=false,minTokens=4000}={}){
  if(!PROVIDERS.includes(provider))return {blocked:true,reason:'invalid_provider'};
  const url=reporterUrl(env);
  if(!url)return {blocked:strict,reason:'monitor_unconfigured'};
@@ -145,8 +160,11 @@ async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false}={
    const limit=data.confirmed_daily_limit,remaining=data.confirmed_daily_remaining;
    if(data.reason!=='none'||data.day_limit_evidence!=='explicit_provider_response_header'||data.history_may_be_truncated!==false||!Number.isSafeInteger(limit)||limit<=0||!Number.isSafeInteger(remaining)||remaining>limit||remaining-1<Math.ceil(limit*.20))return {blocked:true,reason:'verified_daily_budget_missing'};
   }
-  return {blocked:data.blocked,reason:data.reason||'unknown'};
+  if(data.blocked)return {blocked:true,reason:data.reason||'unknown',blocked_until:data.blocked_until||null};
+  const until=provider==='groq'&&paceGroq?tokenWindowHold(data.minute_token_window,Date.now(),minTokens):null;
+  if(until)return {blocked:true,reason:'rate_limit_backoff',blocked_until:until,scope:'observed_tpm_pacing'};
+  return {blocked:false,reason:data.reason||'unknown'};
  }catch{return {blocked:strict,reason:'monitor_unavailable'}}
 }
 module.exports={PROVIDERS,ROOT,integer,duration,retrySeconds,tokens,makeObservation,
- observedDailyBudget,reporterUrl,saveObservation,preflight};
+ observedDailyBudget,reporterUrl,saveObservation,preflight,tokenWindowHold};
