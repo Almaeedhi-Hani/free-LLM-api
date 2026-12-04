@@ -13,6 +13,7 @@ type Observation = {
  provider:string; http_status:number; observed_at:string; requests:number;
  tokens_used:number|null;daily_request_limit:number|null;daily_requests_remaining:number|null;
  daily_reset_seconds:number|null;other_rate_limit:number|null;other_rate_remaining:number|null;
+ minute_token_limit?:number|null;minute_tokens_remaining?:number|null;minute_token_reset_seconds?:number|null;
  retry_after_seconds:number|null;rate_window:"day";other_rate_window:"unspecified";
 };
 type Recorded = {entity_id:string;created_at:string;metadata:Record<string,unknown>|null};
@@ -36,6 +37,11 @@ function valid(value:unknown):value is Observation {
   optional(x.daily_requests_remaining)&&optional(x.daily_reset_seconds,604800)&&
   optional(x.other_rate_limit)&&optional(x.other_rate_remaining)&&
   optional(x.retry_after_seconds,604800)&&
+  (x.minute_token_limit===undefined||optional(x.minute_token_limit))&&
+  (x.minute_tokens_remaining===undefined||optional(x.minute_tokens_remaining))&&
+  (x.minute_token_reset_seconds===undefined||optional(x.minute_token_reset_seconds,60))&&
+  (x.minute_token_limit==null||x.provider==='groq'&&x.minute_token_limit>0)&&
+  (x.minute_tokens_remaining==null||x.minute_token_limit!=null&&x.minute_tokens_remaining<=x.minute_token_limit)&&
   x.rate_window==="day"&&x.other_rate_window==="unspecified"&&
   (x.daily_request_limit===null||x.daily_request_limit>0)&&
   (x.daily_requests_remaining===null||x.daily_request_limit!==null&&x.daily_requests_remaining<=x.daily_request_limit);
@@ -68,6 +74,7 @@ export async function POST(req:NextRequest){
   other_rate_limit:observation.other_rate_limit,
   other_rate_remaining:observation.other_rate_remaining,
   retry_after_seconds:observation.retry_after_seconds,
+  minute_token_limit:observation.minute_token_limit??null,minute_tokens_remaining:observation.minute_tokens_remaining??null,minute_token_reset_seconds:observation.minute_token_reset_seconds??null,
   rate_window:"day",other_rate_window:"unspecified"
  };
  const saved=await logAudit("provider_usage_response","external_provider",observation.provider,
@@ -138,6 +145,7 @@ export async function GET(req:NextRequest){
     sampled_requests_today:sample.length,
     sampled_tokens_today:sample.reduce((n,x)=>n+(limit(x.metadata?.tokens_used)?x.metadata.tokens_used as number:0),0),
     sampled_429_today:sample.filter(x=>x.metadata?.http_status===429).length,
+    minute_token_window:id==='groq'&&entries[0]&&limit(latest.minute_token_limit)&&latest.minute_token_limit>0&&limit(latest.minute_tokens_remaining)&&latest.minute_tokens_remaining<=latest.minute_token_limit&&limit(latest.minute_token_reset_seconds,60)?{limit:latest.minute_token_limit,remaining:latest.minute_tokens_remaining,reset_seconds:latest.minute_token_reset_seconds,observed_at:entries[0].created_at}:null,
     sampled_days:7,history_may_be_truncated:records.length>=1000,
     last_http_status:limit(latest.http_status,599)?latest.http_status:null
    };
