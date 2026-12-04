@@ -4,6 +4,7 @@
 const PROVIDERS=Object.freeze(['exa','tavily','parallel','firecrawl','groq','gemini','nvidia','openrouter']);
 const ROOT='https://free-llm-api-1-didl.onrender.com';
 const MAX=1_000_000_000;
+const {knownGeminiModel}=require('./geo-gemini-quota-policy.cjs');
 function integer(value,max=MAX){
  if(typeof value!=='string'&&typeof value!=='number')return null;
  const s=String(value).trim();
@@ -49,14 +50,14 @@ function retrySeconds(response,now=Date.now()){
 }
 function tokens(provider,payload){
  if(!payload||typeof payload!=='object')return null;
- const usage=provider==='gemini'?payload.usageMetadata:payload.usage;
+ const usage=provider==='gemini'?(payload.usageMetadata??payload.usage):payload.usage;
  const n=integer(usage?.totalTokenCount??usage?.total_tokens);
  if(n!==null)return n;
- const first=integer(usage?.prompt_tokens??usage?.input_tokens);
- const second=integer(usage?.completion_tokens??usage?.output_tokens);
+ const first=integer(usage?.promptTokenCount??usage?.prompt_tokens??usage?.input_tokens);
+ const second=integer(usage?.candidatesTokenCount??usage?.completion_tokens??usage?.output_tokens);
  return first!==null&&second!==null&&first+second<=MAX?first+second:null;
 }
-function makeObservation(provider,response,payload=null,now=new Date()){
+function makeObservation(provider,response,payload=null,now=new Date(),context={}){
  if(!PROVIDERS.includes(provider))throw Error('Invalid provider');
  const status=integer(response?.status,599)??0;
  const observedAt=now instanceof Date&&Number.isFinite(now.getTime())?now.toISOString():new Date().toISOString();
@@ -81,6 +82,12 @@ function makeObservation(provider,response,payload=null,now=new Date()){
  return {
   provider,http_status:status,observed_at:observedAt,requests:1,
   tokens_used:tokens(provider,payload),
+  ...(provider==='gemini'?{
+   requested_model:knownGeminiModel(context.model),
+   actual_model:knownGeminiModel(payload?.modelVersion??payload?.model),
+   transport:['opencode_agent','direct_api'].includes(context.transport)?context.transport:null,
+   input_tokens:integer(payload?.usageMetadata?.promptTokenCount??payload?.usage?.prompt_tokens??payload?.usage?.input_tokens)
+  }:{}),
   daily_request_limit:dayLimit!==null&&dayLimit>0?dayLimit:null,
   daily_requests_remaining:dayLimit!==null&&dayRemaining!==null&&dayRemaining<=dayLimit?dayRemaining:null,
   daily_reset_seconds:reset,rate_window:'day',
