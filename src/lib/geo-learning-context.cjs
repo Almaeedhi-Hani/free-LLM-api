@@ -147,4 +147,20 @@ function focusActionableGoals(rows,pending,nowMs,limit=3){
  return focusGoals(available.filter(g=>!measurable(g)),nowMs,Math.min(1,limit));
 }
 
-module.exports={processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
+// Measured exposure is a review priority, not a predicted traffic gain.
+// Keep one rotating exploration slot and never change goal status or metrics.
+function focusMeasuredGoals(rows,pending,nowMs,limit=3,signals=null){
+ const fallback=focusActionableGoals(rows,pending,nowMs,limit);
+ if(limit<2||!signals||typeof signals!=='object')return fallback;
+ const eligible=rows.filter(g=>measurable(g)&&!pending.some(i=>Array.isArray(i.evidence_ids)&&i.evidence_ids.includes('goal_'+g.id)));
+ const rank={critical:0,high:1,medium:2,low:3};
+ const measuredRows=eligible.filter((g,i)=>!eligible.slice(0,i).some(a=>sameGoal(a,g))).flatMap(g=>{
+  const s=signals[g.success_metrics[0].measurement];
+  if(!s||s.coverageDays!==28||s.observedDays!==28||!num(s.impressions)||!num(s.clicks)||s.clicks>s.impressions||s.impressions===0)return [];
+  return [{g,exposure:s.impressions-s.clicks}];
+ }).sort((a,b)=>(rank[a.g.priority]??4)-(rank[b.g.priority]??4)||b.exposure-a.exposure||String(a.g.id).localeCompare(String(b.g.id)));
+ if(!measuredRows.length)return fallback;
+ const chosen=measuredRows.slice(0,Math.min(2,limit-1)).map(x=>x.g);
+ return [...chosen,...fallback.filter(g=>!chosen.some(x=>x.id===g.id))].slice(0,limit);
+}
+module.exports={focusMeasuredGoals,processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
