@@ -110,7 +110,7 @@ function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:n
  return {jobs,legacySameRoute,pending,divergent};
 }
 
-export async function runGeoTranslations(now:string){
+export async function runGeoTranslations(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>){
  const c=await getContent() as TranslationContent;
  const tick=String(Math.floor(Date.parse(now)/10800000));
  const prior=c.geoTranslationProgress;
@@ -159,7 +159,7 @@ export async function runGeoTranslations(now:string){
   if(!job.existingDraft&&(c.faqs.some(x=>x.q===q)||c.drafts.some(x=>x.q===q)))return 'translation_duplicate';
   return null;
  };
- const trial=await gateway.runBatches({entries,mode:'translation',batchSize:2,deadlineMs:85000,maxRequests:4,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
+ const trial=await gateway.runBatches({entries,mode:'translation',batchSize:3,historicalPerformance,deadlineMs:85000,maxRequests:4,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
  report.requests=Number(trial.requests)||0;
  const attempts=Array.isArray(trial.attempts)?trial.attempts:[];
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
@@ -214,7 +214,7 @@ export async function runGeoTranslations(now:string){
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
  }
  const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
- const last={...report,created,updated,accepted:intended,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,created,updated,accepted:intended,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;inference_requests?:number;elapsed_ms?:number;model?:string})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
