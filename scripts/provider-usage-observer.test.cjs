@@ -16,6 +16,15 @@ const response=(status,fields={})=>({status,headers:new Headers(fields)});
  assert.equal(groq.tokens_used,42);
  assert.equal(groq.daily_reset_seconds,46935);
  assert.equal(groq.other_rate_limit,null,'TPM is not a daily cap');
+ assert.equal(groq.minute_token_limit,18000);
+ const paced=q.makeObservation('groq',response(200,{'x-ratelimit-limit-tokens':'8000','x-ratelimit-remaining-tokens':'900','x-ratelimit-reset-tokens':'20s'}),null,now);
+ assert.equal(paced.minute_token_limit,8000);assert.equal(paced.minute_tokens_remaining,900);assert.equal(paced.minute_token_reset_seconds,20);
+ const window={limit:8000,remaining:900,reset_seconds:20,observed_at:now.toISOString()};
+ assert.equal(q.tokenWindowHold(window,now.getTime()),new Date(now.getTime()+20000).toISOString());
+ assert.equal(q.tokenWindowHold(window,now.getTime()+20000),null);
+ assert.equal(q.tokenWindowHold({...window,remaining:7000},now.getTime()),null);
+ assert.equal(q.tokenWindowHold({...window,reset_seconds:61},now.getTime()),null);
+ assert.equal(q.tokenWindowHold({...window,remaining:9000},now.getTime()),null);
  assert.equal(Math.floor(groq.daily_request_limit*.8),11520);
  const unknown=q.makeObservation('openrouter',response(429,{
   'X-RateLimit-Limit':'50','X-RateLimit-Remaining':'0','Retry-After':'120'
