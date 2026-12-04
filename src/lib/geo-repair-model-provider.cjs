@@ -12,9 +12,9 @@ const MAX_PROMPT=15500,MAX_REQUESTS=2;
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
 // These are definitive holds for the current bounded batch, not global
 // bans. Never cache transient network, prompt or content-quality failures.
-const batchHold=result=>['verified_daily_budget_missing','daily_quota_unverified','reserve_protected','free_account_unverified','free_account_confirmation_missing','provider_not_configured','auth_error','quota_exhausted','rate_limited','rate_limit_backoff','openrouter_key_http_401','openrouter_key_http_402','openrouter_key_http_403','openrouter_key_http_429'].includes(result);
+const batchHold=result=>['verified_daily_budget_missing','atomic_quota_disabled','quota_scope_unverified','quota_evidence_unavailable','free_project_unverified','credential_mismatch','reserve_protected_rpd','reserve_protected_rpm','reserve_protected_tpm','baseline_minute_hold','token_count_unverified','quota_storage_unavailable','daily_quota_unverified','reserve_protected','free_account_unverified','free_account_confirmation_missing','provider_not_configured','auth_error','quota_exhausted','rate_limited','rate_limit_backoff','openrouter_key_http_401','openrouter_key_http_402','openrouter_key_http_403','openrouter_key_http_429'].includes(result);
 function configuration(env=process.env){
- const configured=direct.PROVIDERS.filter(p=>has(env,p.key));
+ const configured=direct.providersFor(env).filter(p=>has(env,p.key));
  const eligible=configured.filter(p=>p.id==='openrouter'||env['GEO_REPAIR_'+p.id.toUpperCase()+'_FREE_ONLY']==='true');
  return {configured:configured.map(p=>p.id),eligible:eligible.map(p=>p.id),unconfirmed:configured.filter(p=>!eligible.includes(p)).map(p=>p.id)};
 }
@@ -112,7 +112,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
  let prompt;
  try{prompt=(mode==='audit'?buildAuditPrompt:translate?buildTranslationPrompt:buildPrompt)(entries,loadSkill)}catch(e){return {...out,reason:['translation_prompt_budget','audit_prompt_budget'].includes(e?.message)?e.message:'repair_skill_or_prompt_unavailable'};}
  const stop=Date.now()+Math.min(80000,Math.max(1000,deadlineMs));
- const providers=direct.PROVIDERS.slice().sort((a,b)=>(providerOrder.includes(a.id)?providerOrder.indexOf(a.id):99)-(providerOrder.includes(b.id)?providerOrder.indexOf(b.id):99));
+ const providers=direct.providersFor(env).slice().sort((a,b)=>(providerOrder.includes(a.id)?providerOrder.indexOf(a.id):99)-(providerOrder.includes(b.id)?providerOrder.indexOf(b.id):99));
  let agentTried=false;
  for(const p of providers){
   if(!cfg.eligible.includes(p.id)||heldProviders.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
