@@ -148,9 +148,9 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
  onRequest();
  try{
   const r=await fetchFn(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal});
-  if(!r.ok){await quota.saveObservation(quota.makeObservation(provider,r),{env,fetchFn});return {error:direct.errorName(r.status)}}
+  if(!r.ok){await quota.saveObservation(quota.makeObservation(provider,r,null,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});return {error:direct.errorName(r.status)}}
   const data=await r.json();
-  await quota.saveObservation(quota.makeObservation(provider,r,data),{env,fetchFn});
+  await quota.saveObservation(quota.makeObservation(provider,r,data,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});
   if(provider==='openrouter'&&(data.model!==model||data.usage?.cost!==0))return {error:'free_response_unverified'};
   const choice=data?.choices?.[0],m=choice?.message;
   if(!m||(!m.content&&!m.tool_calls?.length)){
@@ -161,7 +161,7 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
   const calls=normalizeSkillCalls(m.tool_calls,tools.length>0);
   if(calls===null)return {error:tools.length?'tool_not_allowed':'agent_tool_budget'};
   return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:typeof m.content==='string'?m.content:null,...(calls.length?{tool_calls:calls}: {})},finish_reason:calls.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
- }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
+ }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0},null,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
 }
 function respond(res,data,stream){
  if(!stream){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(data));return}
