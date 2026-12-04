@@ -36,6 +36,9 @@ assert(!directEn.instructions.some(line=>line.includes("ZH FAQ QUESTION FINAL CH
 // must be prevented in the model brief, not silently rewritten or accepted.
 for(const locale of LANGS){
  const source=JSON.parse(promptForDirectLocale(locale,evidence.slice(0,2)));
+ assert.deepEqual(source.service_target_contract.allowed_values,['company-formation','misa-license','corporate-banking','contract-drafting','premium-residency','investment-funds']);
+ assert(source.service_target_contract.topic_nodes.some(n=>n.target==='misa-license'&&n.topic_node_id==='misa-registration'));
+ assert(source.instructions.some(line=>line.includes('SERVICE TARGET FINAL CHECK')));
  const rule=source.instructions.find(line=>line.includes('GUIDE/COMPARISON SLUG FINAL CHECK'));
  assert(rule,'guide/comparison slug contract must be present for '+locale);
  for(const required of ['target and slug','exactly equal','1..90','ASCII lowercase','OMIT']){
