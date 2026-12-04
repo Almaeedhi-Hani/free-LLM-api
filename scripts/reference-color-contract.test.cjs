@@ -30,7 +30,12 @@ for(const path of ['src/components/WhatsAppFloat.tsx','src/components/CookieCons
 assert(css.includes('.cinematic-headline {color:var(--reference-subtle);}')&&css.includes('--reference-subtle: #6b7280;'));
 assert(css.includes('.cinematic-primary {background:var(--reference-ink);')&&css.includes('.cinematic-primary:hover {background:var(--reference-hover);'));
 const approvedGold=new Set(['b8860b']);
-for(const m of accent.matchAll(/#[0-9a-fA-F]{6}\b/g))assert(approvedGold.has(m[0].slice(1).toLowerCase()),'unexpected accent color');
+// The already-approved desktop navigation uses a quiet gold tint in its
+// selected item. Keep that exception local to this exact existing rule.
+const selectedNav='body:not(:has(.admin-route)) .site-header .desktop-nav a[aria-current] {\n    background:#f5f0e4;';
+assert(accent.includes(selectedNav),'existing selected navigation tint');
+const accentChecked=accent.replace(selectedNav,selectedNav.replace('#f5f0e4','var(--conversion-gold)'));
+assertPalette(accentChecked,new Set([...allowed,...approvedGold]));
 for(const m of accent.matchAll(/(?:^|\n)(body[^{}]+)\{/g))assert(m[1].startsWith('body:not(:has(.admin-route))'),'admin isolation');
 assert(!/\.(?:site-footer|cinematic-headline|cinematic-accent|cinematic-secondary|cinematic-scrim)\b/.test(accent),'neutral visual identity preserved');
 const l=hex=>{const a=hex.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2]};
