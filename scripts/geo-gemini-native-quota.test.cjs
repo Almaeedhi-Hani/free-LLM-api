@@ -23,8 +23,9 @@ const wire=()=>({modelVersion:model,candidates:[{finishReason:'STOP',content:{pa
   if(url===native.ROOT+model+':countTokens'){
    events.push('count');assert.equal(options.headers['x-goog-api-key'],key);
    counted=data.generateContentRequest;assert.equal(counted.model,'models/'+model);
-   return {ok:true,json:async()=>({totalTokens:100})};
+   return {ok:true,status:200,json:async()=>({totalTokens:100})};
   }
+  if(url===observer.ROOT+'/api/geo/provider-usage'&&data.operation==='observe_gemini_count'){events.push('count_observe');assert.equal(data.input_tokens,100);assert.ok(!options.body.includes(key));return {status:200};}
   if(url===observer.ROOT+'/api/geo/provider-usage'&&data.operation==='reserve_gemini'){
    events.push('reserve');assert.equal(data.input_tokens,Math.ceil(100*1.1)+128);
    assert.equal(data.model,model);assert.ok(!options.body.includes(key));
@@ -39,13 +40,14 @@ const wire=()=>({modelVersion:model,candidates:[{finishReason:'STOP',content:{pa
   throw Error('unexpected destination');
  };
  const d=await direct.generate('Translate','gemini:'+model,{env,fetchFn,strictQuota:true,onRequest:()=>requests++});
- assert.ok(d.data);assert.equal(requests,1);assert.deepEqual(events,['count','reserve','generate','observe']);
+ assert.ok(d.data);assert.equal(requests,1);assert.deepEqual(events,['count','count_observe','reserve','generate','observe']);
  events=[];requests=0;
  const a=await agent.providerTurn({provider:'gemini',body:{messages},env,fetchFn,signal:AbortSignal.timeout(30000),onRequest:()=>requests++});
- assert.ok(a.data);assert.equal(requests,1);assert.deepEqual(events,['count','reserve','generate','observe']);
+ assert.ok(a.data);assert.equal(requests,1);assert.deepEqual(events,['count','count_observe','reserve','generate','observe']);
  events=[];requests=0;
  const denied=await direct.generate('Translate','gemini:'+model,{env,strictQuota:true,fetchFn:async(url,options)=>{
-  if(url.endsWith(':countTokens'))return {ok:true,json:async()=>({totalTokens:100})};
+  if(url.endsWith(':countTokens'))return {ok:true,status:200,json:async()=>({totalTokens:100})};
+  if(url===observer.ROOT+'/api/geo/provider-usage'&&JSON.parse(options.body).operation==='observe_gemini_count')return {status:200};
   if(url===observer.ROOT+'/api/geo/provider-usage')return {ok:true,json:async()=>({allowed:false,reason:'reserve_protected_rpd'})};
   throw Error('generation must never happen after denied reservation');
  },onRequest:()=>requests++});
