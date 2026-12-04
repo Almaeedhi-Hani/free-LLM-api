@@ -8,6 +8,21 @@
  */
 const tree=require('../src/data/content-tree.json');
 const knownNodes=new Map(tree.nodes.map(n=>[n.id,n]));
+const serviceNodes=tree.nodes.filter(n=>typeof n.route==='string'&&/^\/services\/[a-z0-9-]+$/.test(n.route));
+const SERVICE_TARGETS=Object.freeze(serviceNodes.map(n=>n.route.slice('/services/'.length)));
+// Only existing, exact route aliases are equivalent. Never guess a service
+// from a title, keyword, external URL or a conflicting topic node.
+function canonicalServiceFields(item){
+ if(!item||item.kind!=='service'||!['ar','en','zh'].includes(item.lang)||typeof item.target!=='string')return item;
+ const raw=item.target.trim();
+ const prefix=item.lang==='ar'?'/services/':'/'+item.lang+'/services/';
+ const value=raw.startsWith(prefix)?raw.slice(prefix.length).replace(/\/$/,''):raw.startsWith('/services/')?raw.slice('/services/'.length).replace(/\/$/,''):raw;
+ const direct=serviceNodes.find(n=>n.route==='/services/'+value);
+ // A tree node ID is a unique alias only when it is the explicit bare ID.
+ const node=direct||(!raw.includes('/')?serviceNodes.find(n=>n.id===raw):null);
+ if(!node||item.topic_node_id&&item.topic_node_id!==node.id)return item;
+ return {...item,target:node.route.slice('/services/'.length)};
+}
 const EDITORIAL_KINDS=Object.freeze(['home','service','packages','guide','comparison','trust','technical_seo','internal_link']);
 const validKinds=new Set(EDITORIAL_KINDS);
 // Identical validator limits are exported to the direct provider contract;
@@ -107,7 +122,7 @@ function canonicalGuideFields(item){
 function screenEditorial(items,lang){
  const accepted=[],rejected=[];
  for(const [index,raw] of (Array.isArray(items)?items:[]).entries()){
-  const item=canonicalGuideFields(raw);
+  const item=canonicalServiceFields(canonicalGuideFields(raw));
   const reason=eligibleEditorial(item)||(lang&&item.lang!==lang?'wrong_locale':null);
   if(reason){rejected.push({index,reason});continue}
   // Conservative risk metadata; no lower-risk default, no automatic approval.
@@ -179,4 +194,4 @@ function screenDrafts(items,lang){
  }
  return {accepted,rejected};
 }
-module.exports={prepareGoals,screenEditorial,eligibleEditorial,screenDrafts,draftQualityReason,EDITORIAL_KINDS,EDITORIAL_TEXT_MINIMA,isValidTechnicalTarget};
+module.exports={prepareGoals,screenEditorial,eligibleEditorial,screenDrafts,draftQualityReason,EDITORIAL_KINDS,EDITORIAL_TEXT_MINIMA,isValidTechnicalTarget,SERVICE_TARGETS,canonicalServiceFields};
