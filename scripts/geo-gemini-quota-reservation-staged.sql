@@ -5,15 +5,15 @@ begin;
 create table public.geo_gemini_quota_groups (
  project_id text not null,
  quota_group text not null,
- models text[] not null check (cardinality(models)>0),
+ models text[] not null check (cardinality(models)>0 and models <@ array['gemini-3.1-flash-lite','gemini-3.5-flash-lite']::text[] and array_position(models,null) is null),
  verified_at timestamptz not null,
  expires_at timestamptz not null check(expires_at>verified_at and expires_at<=verified_at+interval '24 hours'),
  free_verified boolean not null default false,
  exclusive_usage_verified boolean not null default false,
  enabled boolean not null default false,
- rpm integer not null check(rpm between 1 and 30),
+ rpm integer not null check(rpm between 1 and 15),
  tpm integer not null check(tpm between 1 and 250000),
- rpd integer not null check(rpd between 1 and 14400),
+ rpd integer not null check(rpd between 1 and 500),
  baseline_day date not null,
  baseline_requests integer not null check(baseline_requests>=0),
  baseline_at timestamptz not null,
@@ -60,7 +60,7 @@ declare
  group_count integer;
 begin
  if p_project is distinct from 'gen-lang-client-0708117494'
-    or p_attempt is null or p_model is null
+    or p_attempt is null or p_model is null or p_model not in ('gemini-3.1-flash-lite','gemini-3.5-flash-lite')
     or p_transport is null or p_transport not in ('direct_api','opencode_agent')
     or p_input_tokens is null or p_input_tokens<=0 then
   return jsonb_build_object('allowed',false,'reason','invalid_request');
@@ -70,6 +70,10 @@ begin
  n:=pg_catalog.clock_timestamp();
  d:=(n at time zone 'America/Los_Angeles')::date;
  day_start:=d::timestamp at time zone 'America/Los_Angeles';
+ -- Never issue a reservation near midnight that could be dispatched on the next quota day.
+ if n>=((d+1)::timestamp at time zone 'America/Los_Angeles')-interval '30 seconds' then
+  return jsonb_build_object('allowed',false,'reason','daily_reset_hold');
+ end if;
  select count(*) into group_count from public.geo_gemini_quota_groups q
  where q.project_id=p_project and p_model=any(q.models);
  if group_count<>1 then return jsonb_build_object('allowed',false,'reason','quota_scope_unverified'); end if;
@@ -87,17 +91,18 @@ begin
  end if;
  -- Baseline is a conservative externally verified count; count ALL local
  -- reservations for the day too (possible double-counting is fail-safe).
+ -- Count a conservative two-minute reservation window to cover bounded dispatch delay.
  -- Allow no call during the first minute after baseline synchronization.
  if n<g.baseline_at+interval '60 seconds' then
   return jsonb_build_object('allowed',false,'reason','baseline_minute_hold');
  end if;
  select count(*) filter(where reserved_at>=day_start),
-        count(*) filter(where reserved_at>n-interval '60 seconds'),
-        coalesce(sum(input_tokens) filter(where reserved_at>n-interval '60 seconds'),0)
+        count(*) filter(where reserved_at>n-interval '120 seconds'),
+        coalesce(sum(input_tokens) filter(where reserved_at>n-interval '120 seconds'),0)
  into day_used,minute_used,minute_tokens
  from public.geo_gemini_quota_reservations
  where project_id=p_project and quota_group=g.quota_group
- and reserved_at>=least(day_start,n-interval '60 seconds');
+ and reserved_at>=least(day_start,n-interval '120 seconds');
  if g.baseline_requests+day_used+1>floor(g.rpd*0.8) then
   return jsonb_build_object('allowed',false,'reason','reserve_protected_rpd');
  end if;
