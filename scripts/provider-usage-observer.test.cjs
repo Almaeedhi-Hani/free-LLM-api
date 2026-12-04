@@ -63,6 +63,13 @@ const response=(status,fields={})=>({status,headers:new Headers(fields)});
  assert.equal(body.run_id,'987');
  assert(!requests[0].body.includes('fake-key'));
  assert.equal((await q.preflight('groq',{env,fetchFn})).blocked,true);
+ const windowFetch=async()=>({ok:true,json:async()=>({provider:'groq',blocked:false,reason:'none',confirmed_daily_limit:1000,confirmed_daily_remaining:990,day_limit_evidence:'explicit_provider_response_header',history_may_be_truncated:false,minute_token_window:{...window,observed_at:new Date().toISOString()}})});
+ const pacedCheck=await q.preflight('groq',{env,fetchFn:windowFetch,strict:true,paceGroq:true,minTokens:4000});
+ assert.equal(pacedCheck.reason,'rate_limit_backoff');assert.equal(pacedCheck.scope,'observed_tpm_pacing');assert.equal(pacedCheck.blocked,true);
+ assert.equal((await q.preflight('groq',{env,fetchFn:windowFetch,strict:true})).blocked,false);
+ const unverified=await q.preflight('groq',{env,strict:true,paceGroq:true,fetchFn:async()=>({ok:true,json:async()=>({provider:'groq',blocked:false,reason:'none',minute_token_window:{...window,observed_at:new Date().toISOString()}})})});
+ assert.equal(unverified.reason,'verified_daily_budget_missing');
+
  assert(requests.every(x=>x.url.startsWith(q.ROOT+'/api/geo/provider-usage')));
  assert.equal((await q.preflight('exa',{env:{},fetchFn})).blocked,false);
  assert.equal((await q.preflight('evil',{env,fetchFn})).blocked,true);
