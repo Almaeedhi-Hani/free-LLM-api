@@ -16,6 +16,34 @@ function focusGoals(rows,nowMs,limit=3){
  return [...rotate(unique.filter(measurable)),...rotate(unique.filter(g=>!measurable(g)))].slice(0,limit);
 }
 const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+// Read only completed, saved worker summaries. Avoid treating a repeated
+// run, an attempted model response or a last-tick count as 24h performance.
+function processingHistory(rows,nowMs){
+ if(!Array.isArray(rows)||rows.length>=1000||!Number.isFinite(nowMs))return null;
+ const slots=new Map();
+ for(const row of rows){
+  const at=Date.parse(row?.created_at),m=row?.metadata;
+  if(!Number.isFinite(at)||at>nowMs||nowMs-at>=86400000||!m||typeof m!=='object')continue;
+  const slot=Math.floor(at/PERIOD);
+  if(slots.has(slot))continue; // earliest confirmed summary is the canonical receipt
+  slots.set(slot,{at,m});
+ }
+ const summaries=[...slots.values()].sort((a,b)=>a.at-b.at);
+ let tr=0,ar=0,created=0,updated=0,treq=0,reviewed=0,repaired=0,uncertain=0,areq=0;
+ let missing=null,remaining=null;
+ for(const {m} of summaries){
+  const t=m.review?.translation,a=m.audit;
+  if(['translations_saved','nothing_due'].includes(t?.status)&&[t.created,t.updated,t.requests].every(x=>count(x)!==null)){
+   tr++;created+=t.created;updated+=t.updated;treq+=t.requests;
+   if(count(t.remainingMissing)!==null)missing=t.remainingMissing;
+  }
+  if(['saved_skill_audit','saved_partial_audit'].includes(a?.status)&&[a.reviewed,a.repaired,a.uncertain,a.requests].every(x=>count(x)!==null)){
+   ar++;reviewed+=a.reviewed;repaired+=a.repaired;uncertain+=a.uncertain;areq+=a.requests;
+   if(count(a.remaining)!==null)remaining=a.remaining;
+  }
+ }
+ return {cycles:summaries.length,translation:tr?[tr,created,updated,treq,missing]:null,audit:ar?[ar,reviewed,repaired,uncertain,areq,remaining]:null};
+}
 function learningSnapshot(content,{nowMs,goals,opportunities,live,pending,completedPublicationGoals}){
  const t=content?.geoTranslationProgress;
  const tick=typeof t?.tick==='string'&&/^\d{1,10}$/.test(t.tick)?Number(t.tick)*PERIOD:null;
@@ -119,4 +147,4 @@ function focusActionableGoals(rows,pending,nowMs,limit=3){
  return focusGoals(available.filter(g=>!measurable(g)),nowMs,Math.min(1,limit));
 }
 
-module.exports={sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
+module.exports={processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
