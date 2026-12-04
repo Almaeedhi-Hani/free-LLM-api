@@ -40,3 +40,21 @@ assert.equal(portfolio.rows.filter(p=>p.target==='/zh/services/company-formation
 assert.equal(focusActionableGoals([scoped,measured],[],0,3)[0].id,'m');
 assert.equal(focusActionableGoals([scoped,measured],[{evidence_ids:['goal_m']}],0,3)[0].id,'scoped');
 console.log('PASS complete goal classification, bounded exact route activation and actionable prioritization');
+
+const {legacyLane,legacyTarget}=require('../src/lib/geo-learning-context.cjs');
+const explicit=goal('ar-copy','تحسين محتوى صفحة تأسيس شركة للمستثمرين غير السعوديين');
+const ranking=goal('rank','تحسين ترتيب الصفحة لخدمة "تأسيس شركة في السعودية"');
+assert.equal(legacyTarget(explicit),'/services/company-formation');
+assert.equal(legacyTarget(ranking),null);
+assert.equal(legacyLane(explicit),'explicit_page_copy');
+assert.equal(legacyLane(ranking),'performance_measurement');
+assert.equal(legacyLane(unsafe),'research_verification');
+assert.equal(legacyLane(goal('tech','Audit internal links')),'technical_review');
+assert.equal(legacyLane(goal('guide','Develop comprehensive MISA registration guide')),'publication_scope_review');
+const classified=reviewGoalPortfolio([explicit,ranking,unsafe],new Map([explicit,ranking,unsafe].map(g=>[g.id,milestone])),['/services/company-formation'],p=>p,3);
+assert.deepEqual(classified.upgrades,[{id:'ar-copy',target:'/services/company-formation'}]);
+assert.equal(classified.lanes.performance_measurement,1);
+assert.equal(classified.lanes.research_verification,1);
+assert.equal(learningSnapshot(data,{nowMs:now,goals:[a],opportunities:[],live:1,pending:1,completedPublicationGoals:2}).completed_publication_goals_28d,2);
+assert.equal(learningSnapshot(data,{nowMs:now,goals:[a],opportunities:[],live:1,pending:1,completedPublicationGoals:null}).completed_publication_goals_28d,null);
+console.log('PASS goal scope classification and measured publication-history feedback without ranking or verification claims');
