@@ -156,7 +156,7 @@ function focusMeasuredGoals(rows,pending,nowMs,limit=3,signals=null){
  const rank={critical:0,high:1,medium:2,low:3};
  const measuredRows=eligible.filter((g,i)=>!eligible.slice(0,i).some(a=>sameGoal(a,g))).flatMap(g=>{
   const s=signals[g.success_metrics[0].measurement];
-  if(!s||s.coverageDays!==28||s.observedDays!==28||!num(s.impressions)||!num(s.clicks)||s.clicks>s.impressions||s.impressions===0)return [];
+  if(!s||s.coverageDays!==28||s.observedDays!==28||count(s.impressions)===null||count(s.clicks)===null||s.clicks>s.impressions||s.impressions===0)return [];
   return [{g,exposure:s.impressions-s.clicks}];
  }).sort((a,b)=>(rank[a.g.priority]??4)-(rank[b.g.priority]??4)||b.exposure-a.exposure||String(a.g.id).localeCompare(String(b.g.id)));
  if(!measuredRows.length)return fallback;
