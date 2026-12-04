@@ -38,6 +38,16 @@ assert.equal(eligibleEditorial({...editorial[3],target:'unknown'}),'unknown_serv
 assert.equal(eligibleEditorial({...editorial[3],topic_node_id:'obs_fake'}),'unknown_topic_node');
 assert.equal(eligibleEditorial({...editorial[3],kind:'home',target:'/'}),'wrong_home_target');
 assert(!checked.accepted.some(x=>x.kind==='page'||x.kind==='article'));
+for(const target of ['misa-license','/services/misa-license','/en/services/misa-license','/en/services/misa-license/','misa-registration']){
+ const r=screenEditorial([{...editorial[3],target}],'en');
+ assert.equal(r.rejected.length,0);assert.equal(r.accepted[0].target,'misa-license');
+ assert.deepEqual(r.accepted[0].evidence_ids,editorial[3].evidence_ids);
+}
+for(const target of ['/zh/services/misa-license','https://example.test/services/misa-license','/en/services/misa-license?x=1','MISA license','unknown','/services/misa-registration','/en/services/company-formation']){
+ assert.equal(screenEditorial([{...editorial[3],target}],'en').accepted.length,0);
+}
+assert.equal(screenEditorial([{...editorial[3],target:'banking'}],'en').accepted.length,0);
+console.log('PASS exact same-locale service route and node aliases; reject unknown, cross-language and conflicting targets');
 // Guide aliases are deterministic, not a relaxation of the canonical validator.
 const guide={...editorial[2],target:'investor-guide',slug:'investor-guide',evidence_ids:['disc_0']};
 for(const input of [{...guide,target:'Investor Guide',slug:'investor_guide'},{...guide,target:' /insights/Investor--Guide ',slug:'INVESTOR-GUIDE'},{...guide,slug:undefined},{...guide,target:undefined},{...guide,target:'/insights/investor-guide'},{...guide,slug:'/insights/investor-guide'}]){
