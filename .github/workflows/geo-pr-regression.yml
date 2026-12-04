@@ -9,6 +9,9 @@ on:
       - 'src/lib/geo-growth-context.ts'
       - 'scripts/geo-learning-context.test.cjs'
       - 'src/lib/provider-usage-observer.cjs'
+      - 'src/lib/geo-gemini-quota-policy.cjs'
+      - 'scripts/geo-gemini-model-discovery.cjs'
+      - 'scripts/geo-gemini-quota-policy.test.cjs'
       - 'src/app/api/geo/provider-usage/route.ts'
       - 'scripts/provider-usage-observer.test.cjs'
       - 'scripts/geo-generated-output-guard.cjs'
@@ -96,6 +99,8 @@ jobs:
         run: npm run test:editorial
       - name: Verify quota pacing, exact service route contract and learning scope
         run: node scripts/provider-usage-observer.test.cjs && node scripts/geo-generated-output-guard.test.cjs && node scripts/geo-learning-context.test.cjs
+      - name: Verify staged Gemini quota policy and metadata discovery (fixtures only)
+        run: node scripts/geo-gemini-quota-policy.test.cjs
       - name: Verify shared task contract and bounded repair gateway
         run: node scripts/geo-repair-shared-gateway.test.cjs
       - name: Verify actual OpenCode local skill and complete task roundtrip without model requests
