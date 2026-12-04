@@ -7,6 +7,7 @@ const router=require('./geo-openrouter-review.cjs');
 const repair=require('./geo-backlog-repair.cjs');
 const agent=require('../../scripts/geo-opencode-agent.cjs');
 const {shouldSplit,packTranslationRows}=require('./geo-task-contract.cjs');
+const {adaptiveOrder,addAttempt}=require('./geo-gemini-quota-policy.cjs');
 const SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert']);
 const MAX_PROMPT=15500,MAX_REQUESTS=2;
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
@@ -197,12 +198,14 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   else queue.push({rows,retry:false});
  }
  const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set(),performance=Object.create(null);let iteration=0,agentAttempted=false;
+ const adaptive=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true';
+ if(adaptive)for(const id of ['groq','gemini','openrouter']){const h=options.historicalPerformance?.[id];if(h&&Number.isSafeInteger(h.attempted)&&h.attempted>0&&h.attempted<=128&&Number.isSafeInteger(h.accepted)&&h.accepted>=0&&h.accepted<=h.attempted&&Number.isFinite(h.latencyMs)&&h.latencyMs>=0&&h.latencyMs<=85000)performance[id]={...h};}
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
   if(cfg.eligible.length&&cfg.eligible.every(p=>held.has(p)))break;
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const baseOrder=task.retry?['gemini','openrouter','groq']:providerOrder;
-  const preferred=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?require('./geo-gemini-quota-policy.cjs').adaptiveOrder(baseOrder,performance):baseOrder;
+  const preferred=adaptive?adaptiveOrder(baseOrder,performance):baseOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
   // Real OpenRouter responses took over 30 seconds in the latest cycle.
   // Give a direct batch time to finish; keep the same total deadline and calls.
@@ -213,7 +216,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
   if(['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of rows)out.rejected.push({slot:row.slot,reason:result.reason});
   out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot),batch_inference_requests:result.requests})));
-  for(const a of result.attempts){if(Number.isSafeInteger(a.inference_requests)&&a.inference_requests>0){const prev=performance[a.provider]||{attempted:0,accepted:0,latencyMs:0};const count=prev.attempted+a.inference_requests;performance[a.provider]={attempted:count,accepted:prev.accepted+(a.result==='proposed'?1:0),latencyMs:(prev.latencyMs*prev.attempted+(Number.isFinite(a.elapsed_ms)?a.elapsed_ms:0))/count};}if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
+  for(const a of result.attempts){addAttempt(performance,a);if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
   if(!task.retry&&!['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of missing)queue.push({rows:[row],retry:true});
