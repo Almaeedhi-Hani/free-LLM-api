@@ -116,7 +116,11 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
  let agentTried=false;
  for(const p of providers){
   if(!cfg.eligible.includes(p.id)||heldProviders.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
-  let trial;
+  let trial,attemptStarted=Date.now(),requestsBefore=out.requests;
+  const note=record=>{
+   out.attempts.push({...record,model:record.model||p.model,inference_requests:out.requests-requestsBefore,elapsed_ms:Math.max(0,Date.now()-attemptStarted)});
+   requestsBefore=out.requests;attemptStarted=Date.now();
+  };
   try{
    // Only the real production transport uses the CLI. Injected fixture
    // transports remain deterministic. A verified runtime may use up to two
@@ -127,11 +131,11 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-12000),startupMs:Math.min(40000,time-22000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
     if(attempt.data){
      out.reviewed=true;out.proposals=readProposals([attempt],entries);
-     out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
+     note({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
      continue;
     }
-    out.attempts.push({provider:p.id,result:attempt.error||'opencode_no_result',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
+    note({provider:p.id,result:attempt.error||'opencode_no_result',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
     // Never repeat a request already charged to the same provider.
     if(attempt.requests>0||out.requests>=limit)continue;
     // Fallback after a local runtime failure only. Do not bypass a quota,
@@ -146,9 +150,9 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     out.requests+=Math.min(1,Math.max(0,Number(trial.requests)||0));
     if(trial.status==='repair_proposals'){
      out.reviewed=true;out.proposals=trial.proposals||[];
-     out.attempts.push({provider:p.id,result:trial.reason,engine:'direct_api'});
+     note({provider:p.id,result:trial.reason,engine:'direct_api'});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
-    }else out.attempts.push({provider:p.id,result:trial.reason||'provider_unavailable',engine:'direct_api'});
+    }else note({provider:p.id,result:trial.reason||'provider_unavailable',engine:'direct_api'});
    }else{
     // Explicit free-only account confirmation + existing strict 80% quota
     // preflight. A key alone is not a promise of zero cost.
@@ -157,11 +161,11 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     trial=await generate(prompt,p.id+':'+p.model,{env,strictQuota:true,timeoutMs:Math.min(17000,Math.max(1000,remaining-8000)),onRequest:()=>{out.requests++}});
     if(trial.data){
      out.reviewed=true;out.proposals=readProposals([trial],entries);
-     out.attempts.push({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'direct_api'});
+     note({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'direct_api'});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
-    }else out.attempts.push({provider:p.id,result:trial.quota_reason||trial.error||'provider_unavailable',engine:'direct_api'});
+    }else note({provider:p.id,result:trial.quota_reason||trial.error||'provider_unavailable',engine:'direct_api'});
    }
-  }catch{out.attempts.push({provider:p.id,result:'provider_unavailable'});}
+  }catch{note({provider:p.id,result:'provider_unavailable'});}
  }
  return {...out,status:out.reviewed?'repair_proposals':'blocked',reason:out.reviewed?'no_usable_proposals':out.attempts.at(-1)?.result||'provider_deadline'};
 }
@@ -185,12 +189,13 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   if(split)for(const row of rows)queue.push({rows:[row],retry:false});
   else queue.push({rows,retry:false});
  }
- const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set();let iteration=0,agentAttempted=false;
+ const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set(),performance=Object.create(null);let iteration=0,agentAttempted=false;
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
   if(cfg.eligible.length&&cfg.eligible.every(p=>held.has(p)))break;
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
-  const preferred=task.retry?['gemini','openrouter','groq']:providerOrder;
+  const baseOrder=task.retry?['gemini','openrouter','groq']:providerOrder;
+  const preferred=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?require('./geo-gemini-quota-policy.cjs').adaptiveOrder(baseOrder,performance):baseOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
   // Real OpenRouter responses took over 30 seconds in the latest cycle.
   // Give a direct batch time to finish; keep the same total deadline and calls.
@@ -201,7 +206,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
   if(['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of rows)out.rejected.push({slot:row.slot,reason:result.reason});
   out.attempts.push(...(result.attempts.length?result.attempts:[{provider:'gateway',result:result.reason}]).map(a=>({...a,slots:rows.map(e=>e.slot),batch_inference_requests:result.requests})));
-  for(const a of result.attempts){if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
+  for(const a of result.attempts){if(Number.isSafeInteger(a.inference_requests)&&a.inference_requests>0){const prev=performance[a.provider]||{attempted:0,accepted:0,latencyMs:0};const count=prev.attempted+a.inference_requests;performance[a.provider]={attempted:count,accepted:prev.accepted+(a.result==='proposed'?1:0),latencyMs:(prev.latencyMs*prev.attempted+(Number.isFinite(a.elapsed_ms)?a.elapsed_ms:0))/count};}if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
   if(!task.retry&&!['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of missing)queue.push({rows:[row],retry:true});
