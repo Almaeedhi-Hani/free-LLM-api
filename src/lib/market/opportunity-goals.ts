@@ -59,13 +59,13 @@ export function planCompetitorQueryResearch(competitors:readonly Competitor[],ob
   groups.set(key,slots);
  }
  const results:Array<{n:number;item:CreateOpportunityInput}>=[];
- for(const [key,slots] of groups){
+ for(const [key,slots] of Array.from(groups)){
   if(slots.size<2)continue;
   const k=byTerm.get(key)!;
   const title='Review observed competitor query: '+k.term+' ('+k.language+')';
   if(titles.has(norm(title)))continue;
-  const recent=[...slots.values()].sort((a,b)=>b.observed_at.localeCompare(a.observed_at)).slice(0,5);
-  results.push({n:slots.size,item:{title,type:'content_gap',confidence:'low',languages:[k.language],related_keywords:[k.id],related_competitors:[...new Set(recent.map(o=>o.competitor_id))],evidence:recent.map(o=>({source:'competitor_query_repeated',origin:'competitor',url:o.url,observed_at:o.observed_at})),estimated_impact:'Repeated query appearances warrant reviewing our own content and official evidence; no verified weakness or ranking is inferred.'}});
+  const recent=Array.from(slots.values()).sort((a,b)=>b.observed_at.localeCompare(a.observed_at)).slice(0,5);
+  results.push({n:slots.size,item:{title,type:'content_gap',confidence:'low',languages:[k.language],related_keywords:[k.id],related_competitors:Array.from(new Set(recent.map(o=>o.competitor_id))),evidence:recent.map(o=>({source:'competitor_query_repeated',origin:'competitor',url:o.url,observed_at:o.observed_at})),estimated_impact:'Repeated query appearances warrant reviewing our own content and official evidence; no verified weakness or ranking is inferred.'}});
  }
  return results.sort((a,b)=>b.n-a.n||a.item.title.localeCompare(b.item.title)).slice(0,Math.max(0,Math.min(3,Math.floor(limit)||0))).map(x=>x.item);
 }
