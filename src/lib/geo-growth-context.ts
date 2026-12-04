@@ -24,7 +24,7 @@ type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
 type PortfolioSummary={reviewed:number;measurable:number;actionable:number;awaiting_publication:number;legacy_linked:number;duplicate_candidates:number;needs_scope:number;metric_candidates:number;excluded:number};
 type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number;lane?:string}>;upgrades:Array<{id:string;target:string}>;lanes:Record<string,number>};
-const {focusActionableGoals,learningSnapshot,reviewGoalPortfolio,legacyLane,processingHistory}=require('./geo-learning-context.cjs') as {processingHistory:(rows:unknown[]|null,nowMs:number)=>{cycles:number;translation:number[]|null;audit:number[]|null}|null;legacyLane:(g:AgentGoal)=>string;focusActionableGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit?:number)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number;completedPublicationGoals?:number|null})=>Record<string,unknown>};
+const {focusMeasuredGoals,learningSnapshot,reviewGoalPortfolio,legacyLane,processingHistory}=require('./geo-learning-context.cjs') as {processingHistory:(rows:unknown[]|null,nowMs:number)=>{cycles:number;translation:number[]|null;audit:number[]|null}|null;legacyLane:(g:AgentGoal)=>string;focusMeasuredGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit:number,signals:Record<string,{coverageDays:number;observedDays:number;impressions:number;clicks:number}>|null)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number;completedPublicationGoals?:number|null})=>Record<string,unknown>};
 type EditorialItemLike={evidence_ids?:string[]};
 const LANGS=['ar','en','zh'] as const;
 const day=86400000;
@@ -111,11 +111,12 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
  const effects=rankObservedRevisions(activeRevisions.map(r=>compareRevisionImpact(r,gscRows,7,property,now,{dayOutcomes:coverage||undefined,revisions:revisions||undefined})));
  const feedStats=knowledgeMetrics();
  const history=processingHistory(workerHistory,now.getTime());
+ const measuredSignals=gsc&&coverage?Object.fromEntries(Object.entries(pageSummary.pages).map(([path,p])=>[path,{coverageDays:currentCoverage,observedDays:p.observedDays,impressions:p.impressions,clicks:p.clicks}])):null;
  const knownKeywords=new Set(keywords.filter(k=>clean(k.term||k.keyword)).map(k=>norm((k.term||k.keyword)!)));
  for(const lang of LANGS){
   const localeGoals=allowedGoals.filter(g=>inferFeedbackLanguage(g.title)===lang);
   const localeOpps=eligibleOpps.filter(o=>o.languages?.includes(lang)||inferFeedbackLanguage(o.title)===lang);
-  for(const g of focusActionableGoals(localeGoals,pending,now.getTime(),3)){
+  for(const g of focusMeasuredGoals(localeGoals,pending,now.getTime(),3,measuredSignals)){
    const linked=oppById.get(g.related_opportunity_id||'');
    const criteria=Array.isArray(g.success_metrics)?g.success_metrics.length:0;
    const target=g.success_metrics?.find(m=>m.metric===publicationMetric&&m.target==='1')?.measurement;
