@@ -73,7 +73,7 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>MAX_PROMPT_CHARS)
   return {error:'invalid_prompt_size',model:selected};
  const request=requestSpec(provider,prompt,key.trim());
- const quotaCheck=await quota.preflight(provider.id,{env,...(strictQuota?{strict:true,fetchFn}:{})});
+ const quotaCheck=await quota.preflight(provider.id,{env,...(strictQuota?{strict:true,fetchFn,paceGroq:provider.id==='groq',minTokens:2500}:{})});
  if(quotaCheck.blocked)return {error:'provider_quota_cooldown',model:selected,...(strictQuota?{quota_reason:quotaCheck.reason}:{})};
  // No retry or dynamic URL; fixed HTTPS allowlist only. No secrets in logs.
  try{
