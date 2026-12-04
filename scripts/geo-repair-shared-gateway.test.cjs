@@ -125,6 +125,12 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  requests.length=0;
  const proposal=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
+ assert.equal(proposalOutputCaps.at(-1),3000);
+ const expanded=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxOutputTokens:4500,assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
+ assert.equal(expanded.requests,1);assert.equal(expanded.publicationAuthorized,false);assert.equal(proposalOutputCaps.at(-1),4500);
+ const bounded=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxOutputTokens:999999,assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
+ assert.equal(bounded.requests,1);assert.equal(proposalOutputCaps.at(-1),3000);
+
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
  assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
  // A failed account/catalog read is not a successful quota check or inference.
