@@ -81,6 +81,11 @@ jobs:
           GEO_API_URL: ${{ secrets.GEO_API_URL }}
           GEO_API_KEY: ${{ secrets.GEO_API_KEY }}
         run: node scripts/geo-central-worker.cjs --preflight
+      - name: Read-only Gemini stable model capability (no inference)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node -e 'require("./src/lib/geo-gemini-quota-evidence.cjs").inspectGemini().then(r=>console.log("[GEO_GEMINI_EVIDENCE] "+JSON.stringify(r)))'
 
   # W02→W01→W03 preserve ordering, but each is allowed to fail independently.
   # Shared 15-minute clock; live work only at its old approved four-hour slot.
