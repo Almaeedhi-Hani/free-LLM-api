@@ -36,6 +36,17 @@ const response=(status,fields={})=>({status,headers:new Headers(fields)});
  const gemini=q.makeObservation('gemini',response(200),{
   usageMetadata:{promptTokenCount:10,candidatesTokenCount:15,totalTokenCount:25}},now);
  assert.equal(gemini.tokens_used,25);
+ const geminiAgent=q.makeObservation('gemini',response(200),{model:'gemini-3.1-flash-lite',usage:{prompt_tokens:20,completion_tokens:5,total_tokens:25}},now,{model:'gemini-3.1-flash-lite',transport:'opencode_agent'});
+ assert.equal(geminiAgent.tokens_used,25);
+ assert.equal(geminiAgent.input_tokens,20);
+ assert.equal(geminiAgent.requested_model,'gemini-3.1-flash-lite');
+ assert.equal(geminiAgent.actual_model,'gemini-3.1-flash-lite');
+ assert.equal(geminiAgent.transport,'opencode_agent');
+ const unknownModel=q.makeObservation('gemini',response(429),{model:'untrusted-string'},now,{model:'not-an-allowed-model',transport:'unknown'});
+ assert.equal(unknownModel.actual_model,null);
+ assert.equal(unknownModel.requested_model,null);
+ assert.equal(unknownModel.transport,null);
+ assert.equal(unknownModel.input_tokens,null);
  for(const p of q.PROVIDERS){
   const o=q.makeObservation(p,response(200),{usage:{prompt_tokens:4,completion_tokens:6}},now);
   if(p!=='gemini')assert.equal(o.tokens_used,10);
