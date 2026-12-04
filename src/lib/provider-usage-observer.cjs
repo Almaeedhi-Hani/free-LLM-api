@@ -4,6 +4,7 @@
 const PROVIDERS=Object.freeze(['exa','tavily','parallel','firecrawl','groq','gemini','nvidia','openrouter']);
 const ROOT='https://free-llm-api-1-didl.onrender.com';
 const MAX=1_000_000_000;
+const {createHmac,randomUUID}=require('node:crypto');
 const {knownGeminiModel}=require('./geo-gemini-quota-policy.cjs');
 function integer(value,max=MAX){
  if(typeof value!=='string'&&typeof value!=='number')return null;
@@ -150,6 +151,24 @@ function tokenWindowHold(window,now=Date.now(),minTokens=4000){
  const until=at+reset*1000;
  return remaining<threshold&&until>now?new Date(until).toISOString():null;
 }
+// Only a future, verified tokenizer/countTokens integration may supply the
+// input budget. This helper is intentionally not yet called by inference.
+async function reserveGemini({model,transport,inputTokens,env=process.env,fetchFn=fetch,attemptId=randomUUID()}={}){
+ if(env.GEO_GEMINI_ATOMIC_QUOTA_ENABLED!=='true')return {allowed:false,reason:'atomic_quota_disabled'};
+ const url=reporterUrl(env),key=env.GEMINI_API_KEY?.trim();
+ if(!url||!key)return {allowed:false,reason:'monitor_unconfigured'};
+ if(knownGeminiModel(model)!==model||!['opencode_agent','direct_api'].includes(transport)||!Number.isSafeInteger(inputTokens)||inputTokens<=0||inputTokens>250000)return {allowed:false,reason:'invalid_reservation'};
+ try{
+  const r=await fetchFn(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
+   headers:{'content-type':'application/json','x-geo-api-key':env.GEO_API_KEY},
+   body:JSON.stringify({operation:'reserve_gemini',model,transport,input_tokens:inputTokens,attempt_id:attemptId,key_binding:createHmac('sha256',env.GEO_API_KEY).update(key).digest('hex')})});
+  if(!r.ok)return {allowed:false,reason:'quota_storage_unavailable'};
+  const d=await r.json();
+  if(d?.allowed===true&&d.attempt_id===attemptId)return {allowed:true,attemptId};
+  const reasons=['atomic_quota_disabled','free_project_unverified','credential_mismatch','credential_binding_invalid','invalid_reservation','quota_storage_unavailable','quota_scope_unverified','quota_evidence_unavailable','attempt_already_reserved','baseline_minute_hold','reserve_protected_rpd','reserve_protected_rpm','reserve_protected_tpm'];
+  return {allowed:false,reason:reasons.includes(d?.reason)?d.reason:'quota_reservation_unverified'};
+ }catch{return {allowed:false,reason:'quota_storage_unavailable'}}
+}
 async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false,paceGroq=false,minTokens=4000}={}){
  if(!PROVIDERS.includes(provider))return {blocked:true,reason:'invalid_provider'};
  const url=reporterUrl(env);
@@ -174,4 +193,4 @@ async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false,pa
  }catch{return {blocked:strict,reason:'monitor_unavailable'}}
 }
 module.exports={PROVIDERS,ROOT,integer,duration,retrySeconds,tokens,makeObservation,
- observedDailyBudget,reporterUrl,saveObservation,preflight,tokenWindowHold};
+ observedDailyBudget,reporterUrl,saveObservation,preflight,tokenWindowHold,reserveGemini};
