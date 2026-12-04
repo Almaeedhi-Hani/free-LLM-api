@@ -8,9 +8,11 @@ export const dynamic = "force-dynamic";
 
 const PROVIDERS = new Set(["exa","tavily","parallel","firecrawl","groq","gemini","nvidia","openrouter"]);
 const {observedDailyBudget}=require("@/lib/provider-usage-observer.cjs") as {observedDailyBudget:(provider:string,entries:Recorded[],now:number)=>{ceiling:number;remaining:number;observed_at:string;reset_seconds:unknown;basis:string}|null};
+const {knownGeminiModel,pacificDay}=require("@/lib/geo-gemini-quota-policy.cjs") as {knownGeminiModel:(value:unknown)=>string|null;pacificDay:(ms:number)=>string|null};
 const HEADERS = { "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff" };
 type Observation = {
  provider:string; http_status:number; observed_at:string; requests:number;
+ requested_model?:string|null;actual_model?:string|null;transport?:"opencode_agent"|"direct_api"|null;input_tokens?:number|null;
  tokens_used:number|null;daily_request_limit:number|null;daily_requests_remaining:number|null;
  daily_reset_seconds:number|null;other_rate_limit:number|null;other_rate_remaining:number|null;
  minute_token_limit?:number|null;minute_tokens_remaining?:number|null;minute_token_reset_seconds?:number|null;
@@ -34,6 +36,10 @@ function valid(value:unknown):value is Observation {
   typeof x.observed_at==="string"&&Number.isFinite(Date.parse(x.observed_at))&&
   Math.abs(Date.now()-Date.parse(x.observed_at))<=24*3600000&&
   optional(x.tokens_used)&&optional(x.daily_request_limit)&&
+  (x.requested_model==null||x.provider==="gemini"&&knownGeminiModel(x.requested_model)===x.requested_model)&&
+  (x.actual_model==null||x.provider==="gemini"&&knownGeminiModel(x.actual_model)===x.actual_model)&&
+  (x.transport==null||x.provider==="gemini"&&(x.transport==="opencode_agent"||x.transport==="direct_api"))&&
+  (x.input_tokens==null||x.provider==="gemini"&&limit(x.input_tokens))&&
   optional(x.daily_requests_remaining)&&optional(x.daily_reset_seconds,604800)&&
   optional(x.other_rate_limit)&&optional(x.other_rate_remaining)&&
   optional(x.retry_after_seconds,604800)&&
@@ -68,6 +74,7 @@ export async function POST(req:NextRequest){
  const metadata={
   run_id:runId,observed_at:observation.observed_at,
   http_status:observation.http_status,requests:1,tokens_used:observation.tokens_used,
+  ...(observation.provider==="gemini"?{requested_model:observation.requested_model??null,actual_model:observation.actual_model??null,transport:observation.transport??null,input_tokens:observation.input_tokens??null}:{}),
   daily_request_limit:observation.daily_request_limit,
   daily_requests_remaining:observation.daily_requests_remaining,
   daily_reset_seconds:observation.daily_reset_seconds,
@@ -134,7 +141,11 @@ export async function GET(req:NextRequest){
     if(until>now){holdUntil=Math.max(holdUntil,until);reason="verified_daily_header_80_percent";}
    }
    const today=new Date(now).toISOString().slice(0,10);
-   const sample=entries.filter(x=>x.created_at.slice(0,10)===today);
+   const sample=entries.filter(x=>id==="gemini"?pacificDay(Date.parse(x.created_at))===pacificDay(now):x.created_at.slice(0,10)===today);
+   const modelUsage=id==="gemini"?Array.from(new Set(sample.map(x=>knownGeminiModel(x.metadata?.requested_model)||"unknown"))).map(model=>{
+    const rows=sample.filter(x=>(knownGeminiModel(x.metadata?.requested_model)||"unknown")===model);
+    return {model,observed_requests:rows.length,observed_input_tokens:rows.reduce((n,x)=>n+(limit(x.metadata?.input_tokens)?x.metadata!.input_tokens as number:0),0),missing_input_token_count:rows.filter(x=>!limit(x.metadata?.input_tokens)).length,observed_429:rows.filter(x=>x.metadata?.http_status===429).length};
+   }):null;
    return {
     provider:id,blocked:holdUntil>now,reason:holdUntil>now?reason:"none",
     blocked_until:holdUntil>now?new Date(holdUntil).toISOString():null,
@@ -146,6 +157,7 @@ export async function GET(req:NextRequest){
     sampled_tokens_today:sample.reduce((n,x)=>n+(limit(x.metadata?.tokens_used)?x.metadata.tokens_used as number:0),0),
     sampled_429_today:sample.filter(x=>x.metadata?.http_status===429).length,
     minute_token_window:id==='groq'&&entries[0]&&limit(latest.minute_token_limit)&&latest.minute_token_limit>0&&limit(latest.minute_tokens_remaining)&&latest.minute_tokens_remaining<=latest.minute_token_limit&&limit(latest.minute_token_reset_seconds,60)?{limit:latest.minute_token_limit,remaining:latest.minute_tokens_remaining,reset_seconds:latest.minute_token_reset_seconds,observed_at:entries[0].created_at}:null,
+    ...(id==="gemini"?{sampled_models_today:modelUsage,sample_day_timezone:"America/Los_Angeles",account_usage_verified:false}:{}),
     sampled_days:7,history_may_be_truncated:records.length>=1000,
     last_http_status:limit(latest.http_status,599)?latest.http_status:null
    };
