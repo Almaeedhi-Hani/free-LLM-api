@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {SNAPSHOT,pacificDay,evaluate,rank,adaptiveOrder}=require('../src/lib/geo-gemini-quota-policy.cjs');
+const {SNAPSHOT,pacificDay,evaluate,rank,adaptiveOrder,historicalPerformance}=require('../src/lib/geo-gemini-quota-policy.cjs');
 const {discover}=require('./geo-gemini-model-discovery.cjs');
 const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
 (async()=>{
@@ -39,6 +39,14 @@ const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
  assert.match(report({enabled:true,groups:[group],attempts:[{quota_group:'fixture',reserved_at:new Date(now-1000).toISOString()}],observations,now}),/369/);
  assert.match(report({enabled:true,groups:[{...group,exclusive_usage_verified:false}],attempts:[],observations,now}),/رصيد الحصة: غير مؤكد/);
  assert.match(report({enabled:true,groups:[group],attempts:null,observations,now}),/رصيد الحصة: غير مؤكد/);
+ const receipt={entity_id:'2026-12-04T06:00:00.000Z',created_at:'2026-12-04T06:04:00.000Z',metadata:{review:{status:'saved_verified',repair_provider_attempts:[{provider:'groq',result:'proposed',inference_requests:1,elapsed_ms:10000}],translation:{status:'translations_saved',providerAttempts:[{provider:'openrouter',result:'proposed',inference_requests:2,elapsed_ms:20000}]}},audit:{status:'saved_partial_audit',providerAttempts:[{provider:'groq',result:'no_usable_proposals',inference_requests:1,elapsed_ms:15000},{provider:'gemini',result:'verified_daily_budget_missing',inference_requests:0,elapsed_ms:100}]}}};
+ const history=historicalPerformance([receipt,{...receipt,created_at:'2026-12-04T06:05:00.000Z'},{...receipt,entity_id:'2026-12-04T09:00:00.000Z'}],now);
+ assert.deepEqual(history.repair.groq,{attempted:1,accepted:1,latencyMs:10000});
+ assert.deepEqual(history.translation.openrouter,{attempted:2,accepted:1,latencyMs:10000});
+ assert.deepEqual(history.audit.groq,{attempted:1,accepted:0,latencyMs:15000});assert.equal(history.audit.gemini,undefined);
+ assert.equal(historicalPerformance([{...receipt,metadata:{review:{...receipt.metadata.review,status:'save_unconfirmed'}}}],now).repair.groq,undefined);
+ assert.equal(historicalPerformance(null,now).translation.openrouter,undefined);
+ console.log('PASS bounded task-specific historical attempts, duplicate receipts and unconfirmed writes excluded');
  let requests=0;
  const catalog=await discover({key:'fixture-secret',fetchFn:async(url,options)=>{
   requests++;assert.ok(url.startsWith('https://generativelanguage.googleapis.com/v1beta/models?'));assert.equal(options.method,'GET');assert.equal(options.headers['x-goog-api-key'],'fixture-secret');assert.ok(!url.includes('fixture-secret'));
