@@ -41,10 +41,17 @@ async function countAndReserve({model,body,transport,env=process.env,fetchFn=fet
  try{
   const countBody={generateContentRequest:{...body,model:'models/'+model}};
   onMetadata();
-  const res=await fetchFn(ROOT+model+':countTokens',{method:'POST',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(6000)]):AbortSignal.timeout(6000),headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_API_KEY.trim()},body:JSON.stringify(countBody)});
-  if(!res.ok)return {allowed:false,reason:'token_count_http_'+res.status,metadataRequests:1};
-  const n=(await res.json())?.totalTokens;
-  if(!Number.isSafeInteger(n)||n<=0||n>180000)return {allowed:false,reason:'token_count_unverified',metadataRequests:1};
+  let status=0,n=null;
+  try{
+   const res=await fetchFn(ROOT+model+':countTokens',{method:'POST',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(6000)]):AbortSignal.timeout(6000),headers:{'content-type':'application/json','x-goog-api-key':env.GEMINI_API_KEY.trim()},body:JSON.stringify(countBody)});
+   status=res.status;
+   if(res.ok)n=(await res.json())?.totalTokens;
+  }catch{}
+  const valid=Number.isSafeInteger(n)&&n>0&&n<=180000;
+  const saved=await observer.saveGeminiCount({model,transport,status,inputTokens:valid?n:null,env,fetchFn});
+  if(!saved)return {allowed:false,reason:'token_count_audit_unavailable',metadataRequests:1};
+  if(status<200||status>=300)return {allowed:false,reason:status?'token_count_http_'+status:'token_count_unavailable',metadataRequests:1};
+  if(!valid)return {allowed:false,reason:'token_count_unverified',metadataRequests:1};
   // Conservative allowance for any framing difference. Input only.
   const inputTokens=Math.ceil(n*1.1)+128;
   if(signal?.aborted)return {allowed:false,reason:'timeout',metadataRequests:1};
