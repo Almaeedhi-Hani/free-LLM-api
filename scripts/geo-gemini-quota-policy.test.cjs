@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {SNAPSHOT,pacificDay,evaluate,rank}=require('../src/lib/geo-gemini-quota-policy.cjs');
 const {discover}=require('./geo-gemini-model-discovery.cjs');
 (async()=>{
- const now=Date.parse('2026-12-04T07:59:59Z'),project='test-project',model='fixture-lite';
+ const now=Date.parse('2026-12-04T07:59:59Z'),project='test-project',model='gemini-3.1-flash-lite';
  const evidence={label:'Gemini 3.1 Flash Lite',model,project,keyProject:project,tier:'Free tier',billingEnabled:false,verifiedAt:new Date(now-1000).toISOString(),generateContent:true,taskValidated:true,quotaGroup:'shared-fixture',scopeVerified:true,rpm:15,tpm:250000,rpd:500};
  const usage={complete:true,project,quotaGroup:'shared-fixture',day:pacificDay(now),asOf:new Date(now-1000).toISOString(),dayRequests:399,minuteRequests:11,minuteInputTokens:198000};
  const input={expectedProject:project,model,evidence,usage,inputTokens:2000,now};
@@ -12,6 +12,7 @@ const {discover}=require('./geo-gemini-model-discovery.cjs');
  assert.equal(pacificDay(now+1000),'2026-12-04');
  assert.equal(pacificDay(Date.parse('2026-07-01T07:00:00Z')),'2026-07-01');
  assert.equal(evaluate(input).eligible,true);
+ assert.equal(evaluate({...input,model:'gemini-3.1-flash-lite-preview',evidence:{...evidence,model:'gemini-3.1-flash-lite-preview'}}).eligible,false);
  assert.equal(evaluate({...input,usage:{...usage,dayRequests:400}}).reason,'reserve_protected_rpd');
  assert.equal(evaluate({...input,usage:{...usage,minuteRequests:12}}).reason,'reserve_protected_rpm');
  assert.equal(evaluate({...input,inputTokens:2001}).reason,'reserve_protected_tpm');
