@@ -2,6 +2,8 @@ name: GEO PR regression checks
 on:
   pull_request:
     paths:
+      - 'src/lib/geo-gemini-quota-evidence.cjs'
+      - 'scripts/geo-gemini-quota-evidence.test.cjs'
       - 'scripts/geo-official-evidence.cjs'
       - 'scripts/geo-official-evidence.test.cjs'
       - 'src/lib/geo-claim-evidence.ts'
@@ -96,6 +98,8 @@ jobs:
         run: npm run test:editorial
       - name: Verify quota pacing, exact service route contract and learning scope
         run: node scripts/provider-usage-observer.test.cjs && node scripts/geo-generated-output-guard.test.cjs && node scripts/geo-learning-context.test.cjs
+      - name: Verify Gemini quota evidence and read-only metadata contract
+        run: node scripts/geo-gemini-quota-evidence.test.cjs
       - name: Verify shared task contract and bounded repair gateway
         run: node scripts/geo-repair-shared-gateway.test.cjs
       - name: Verify actual OpenCode local skill and complete task roundtrip without model requests
