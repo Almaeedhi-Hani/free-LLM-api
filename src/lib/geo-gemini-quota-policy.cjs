@@ -85,4 +85,18 @@ function rank(candidates,{task,requiredInputTokens,needsSkills=false}={}){
   return {c,index,score:0.55*quality+0.30*c.headroom+0.15*latency};
  }).sort((a,b)=>b.score-a.score||a.index-b.index).map(x=>x.c);
 }
-module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank};
+// Ranking of attempts observed in the same task batch. This is an ordering
+// hint only: the actual transport still performs its independent free/quota
+// check. Unknown headroom is not represented as an available balance.
+function adaptiveOrder(preferred,history){
+ const ids=[...new Set(Array.isArray(preferred)?preferred:[])];
+ return ids.map((id,index)=>{
+  const h=history?.[id],n=h?.attempted,a=h?.accepted;
+  if(!num(n)||!num(a)||a>n||n===0)return {id,index,score:.5};
+  const quality=(a+2)/(n+4);
+  const speed=Number.isFinite(h.latencyMs)&&h.latencyMs>=0?1/(1+h.latencyMs/15000):.5;
+  // Avoid concentrating all attempts on one vendor; never infer its quota.
+  return {id,index,score:.75*quality+.25*speed-Math.min(.18,n*.04)};
+ }).sort((a,b)=>b.score-a.score||a.index-b.index).map(x=>x.id);
+}
+module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank,adaptiveOrder};
