@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseCredentials } from "@/lib/storage-mode";
 import { logAudit } from "@/lib/geo-store";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const PROVIDERS = new Set(["exa","tavily","parallel","firecrawl","groq","gemini","nvidia","openrouter"]);
 const {observedDailyBudget}=require("@/lib/provider-usage-observer.cjs") as {observedDailyBudget:(provider:string,entries:Recorded[],now:number)=>{ceiling:number;remaining:number;observed_at:string;reset_seconds:unknown;basis:string}|null};
-const {knownGeminiModel,pacificDay}=require("@/lib/geo-gemini-quota-policy.cjs") as {knownGeminiModel:(value:unknown)=>string|null;pacificDay:(ms:number)=>string|null};
+const {knownGeminiModel,pacificDay,CATALOG_CANDIDATES}=require("@/lib/geo-gemini-quota-policy.cjs") as {knownGeminiModel:(value:unknown)=>string|null;pacificDay:(ms:number)=>string|null;CATALOG_CANDIDATES:Record<string,string>};
 const HEADERS = { "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff" };
 type Observation = {
  provider:string; http_status:number; observed_at:string; requests:number;
@@ -52,6 +52,34 @@ function valid(value:unknown):value is Observation {
   (x.daily_request_limit===null||x.daily_request_limit>0)&&
   (x.daily_requests_remaining===null||x.daily_request_limit!==null&&x.daily_requests_remaining<=x.daily_request_limit);
 }
+// This branch is inert unless explicitly activated after project, billing,
+// quota-scope and usage evidence have been established. No client may supply
+// the project or quota limits. The credential binding is not IAM verification.
+async function reserveGemini(body:any,cfg:{url:string;key:string}){
+ const reply=(allowed:boolean,reason:string,status=200)=>NextResponse.json({allowed,reason},{status,headers:HEADERS});
+ if(process.env.GEO_GEMINI_ATOMIC_QUOTA_ENABLED!=="true")return reply(false,"atomic_quota_disabled");
+ const key=process.env.GEMINI_API_KEY?.trim(),geoKey=process.env.GEO_API_KEY;
+ const project=process.env.GEO_GEMINI_VERIFIED_PROJECT_ID;
+ if(!key||!geoKey||project!=="gen-lang-client-0708117494")return reply(false,"free_project_unverified");
+ if(typeof body.key_binding!=="string"||!/^[a-f0-9]{64}$/.test(body.key_binding))return reply(false,"credential_binding_invalid",422);
+ const digest=createHmac("sha256",geoKey).update(key).digest("hex");
+ if(!timingSafeEqual(Buffer.from(digest),Buffer.from(body.key_binding)))return reply(false,"credential_mismatch");
+ if(!Object.values(CATALOG_CANDIDATES).includes(body.model)||!["direct_api","opencode_agent"].includes(body.transport)
+  ||typeof body.attempt_id!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(body.attempt_id)
+  ||!limit(body.input_tokens,250000)||body.input_tokens===0)return reply(false,"invalid_reservation",422);
+ try{
+  const res=await fetch(cfg.url+"/rest/v1/rpc/geo_reserve_gemini_attempt",{
+   method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000),
+   headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key,"Content-Type":"application/json"},
+   body:JSON.stringify({p_project:project,p_model:body.model,p_transport:body.transport,p_attempt:body.attempt_id,p_input_tokens:body.input_tokens})
+  });
+  if(!res.ok)return reply(false,"quota_storage_unavailable",503);
+  const data=await res.json();
+  if(data?.allowed===true&&data.attempt_id===body.attempt_id)return NextResponse.json({allowed:true,attempt_id:body.attempt_id},{headers:HEADERS});
+  const reasons=["invalid_request","quota_scope_unverified","quota_evidence_unavailable","attempt_already_reserved","baseline_minute_hold","reserve_protected_rpd","reserve_protected_rpm","reserve_protected_tpm"];
+  return reply(false,reasons.includes(data?.reason)?data.reason:"quota_reservation_unverified");
+ }catch{return reply(false,"quota_storage_unavailable",503)}
+}
 export async function POST(req:NextRequest){
  if(!authorized(req))return NextResponse.json({error:"Unauthorized"},{status:401,headers:HEADERS});
  if(Number(req.headers.get("content-length")||0)>4096)
@@ -65,6 +93,7 @@ export async function POST(req:NextRequest){
   if(text.length>4096)throw Error("too_large");
   body=JSON.parse(text);
  }catch{return NextResponse.json({error:"Invalid payload"},{status:422,headers:HEADERS})}
+ if(body?.operation==="reserve_gemini")return reserveGemini(body,credentials);
  const observation=body?.observation;
  const runId=body?.run_id;
  if(!valid(observation)||!(runId===null||typeof runId==="string"&&/^\d{1,18}$/.test(runId)))
