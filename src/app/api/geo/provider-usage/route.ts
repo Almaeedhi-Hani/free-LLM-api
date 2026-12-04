@@ -76,7 +76,7 @@ async function reserveGemini(body:any,cfg:{url:string;key:string}){
   if(!res.ok)return reply(false,"quota_storage_unavailable",503);
   const data=await res.json();
   if(data?.allowed===true&&data.attempt_id===body.attempt_id)return NextResponse.json({allowed:true,attempt_id:body.attempt_id},{headers:HEADERS});
-  const reasons=["invalid_request","quota_scope_unverified","quota_evidence_unavailable","attempt_already_reserved","baseline_minute_hold","reserve_protected_rpd","reserve_protected_rpm","reserve_protected_tpm"];
+  const reasons=["invalid_request","quota_scope_unverified","quota_evidence_unavailable","attempt_already_reserved","baseline_minute_hold","daily_reset_hold","reserve_protected_rpd","reserve_protected_rpm","reserve_protected_tpm"];
   return reply(false,reasons.includes(data?.reason)?data.reason:"quota_reservation_unverified");
  }catch{return reply(false,"quota_storage_unavailable",503)}
 }
@@ -94,6 +94,11 @@ export async function POST(req:NextRequest){
   body=JSON.parse(text);
  }catch{return NextResponse.json({error:"Invalid payload"},{status:422,headers:HEADERS})}
  if(body?.operation==="reserve_gemini")return reserveGemini(body,credentials);
+ if(body?.operation==="observe_gemini_count"){
+  if(!["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(body.model)||!["direct_api","opencode_agent"].includes(body.transport)||!limit(body.http_status,599)||!(body.input_tokens===null||limit(body.input_tokens,250000)))return NextResponse.json({error:"Invalid count observation"},{status:422,headers:HEADERS});
+  const saved=await logAudit("provider_token_count_response","external_provider","gemini","gemini_count_tokens",{model:body.model,transport:body.transport,http_status:body.http_status,input_tokens:body.input_tokens,requests:1});
+  return NextResponse.json(saved?{ok:true}:{error:"Count observation not persisted"},{status:saved?200:503,headers:HEADERS});
+ }
  const observation=body?.observation;
  const runId=body?.run_id;
  if(!valid(observation)||!(runId===null||typeof runId==="string"&&/^\d{1,18}$/.test(runId)))
