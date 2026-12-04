@@ -3,7 +3,7 @@
 // Account snapshot: user-supplied AI Studio table, 2026-12-04. Display labels
 // deliberately are NOT API model IDs. No current usage inferred from 28-day peaks.
 const SNAPSHOT=Object.freeze({
- observedAt:'2026-12-04T06:30:00Z',tier:'Free tier',
+ observedDate:'2026-12-04',tier:'Free tier',
  models:Object.freeze([
  ['Gemini 3.8 Flash',5,250000,20,'strategic'],
  ['Gemini 3.6 Flash',5,250000,20,'strategic'],
