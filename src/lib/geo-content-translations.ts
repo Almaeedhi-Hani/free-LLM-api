@@ -159,7 +159,7 @@ export async function runGeoTranslations(now:string){
   if(!job.existingDraft&&(c.faqs.some(x=>x.q===q)||c.drafts.some(x=>x.q===q)))return 'translation_duplicate';
   return null;
  };
- const trial=await gateway.runBatches({entries,mode:'translation',batchSize:2,deadlineMs:85000,maxRequests:4,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
+ const trial=await gateway.runBatches({entries,mode:'translation',batchSize:3,deadlineMs:85000,maxRequests:4,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
  report.requests=Number(trial.requests)||0;
  const attempts=Array.isArray(trial.attempts)?trial.attempts:[];
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];

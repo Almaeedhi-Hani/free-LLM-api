@@ -451,7 +451,7 @@ export async function runPostPublicationAudit(now:string){
    if(JSON.stringify(identityFields(next))===JSON.stringify(identityFields(x)))return 'audit_rewrite_unchanged';
    return null;
   };
-  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:2,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
+  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
   out.requests=result.requests;
   out.providerAttempts=result.attempts;
   const failure=result.reason;

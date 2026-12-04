@@ -52,9 +52,12 @@ function packTranslationRows(entries,size,canPair){
  const remaining=entries.slice(),out=[];
  while(remaining.length){
   const first=remaining.shift(),rows=[first];
-  if(size>1){
-   const index=remaining.findIndex(other=>!shouldSplit([first,other],'translation')&&canPair([first,other]));
-   if(index>=0)rows.push(remaining.splice(index,1)[0]);
+  // Three compact slots may share one existing request; the same combined
+  // output budget and full prompt-fit check apply to the entire group.
+  while(rows.length<Math.min(3,Math.max(1,size))){
+   const index=remaining.findIndex(other=>!shouldSplit([...rows,other],'translation')&&canPair([...rows,other]));
+   if(index<0)break;
+   rows.push(remaining.splice(index,1)[0]);
   }
   out.push(rows);
  }

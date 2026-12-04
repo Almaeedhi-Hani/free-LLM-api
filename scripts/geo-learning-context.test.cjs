@@ -58,3 +58,12 @@ assert.equal(classified.lanes.research_verification,1);
 assert.equal(learningSnapshot(data,{nowMs:now,goals:[a],opportunities:[],live:1,pending:1,completedPublicationGoals:2}).completed_publication_goals_28d,2);
 assert.equal(learningSnapshot(data,{nowMs:now,goals:[a],opportunities:[],live:1,pending:1,completedPublicationGoals:null}).completed_publication_goals_28d,null);
 console.log('PASS goal scope classification and measured publication-history feedback without ranking or verification claims');
+
+const {processingHistory}=require('../src/lib/geo-learning-context.cjs');
+const receipt=(age,created,remaining,status='translations_saved')=>({created_at:new Date(now-age).toISOString(),metadata:{review:{translation:{status,created,updated:0,requests:3,remainingMissing:remaining}},audit:{status:'saved_partial_audit',reviewed:4,repaired:0,uncertain:4,requests:4,remaining:239},private:'NEVER_RETURN'}});
+const history=processingHistory([receipt(10801000,3,353),receipt(10800001,99,1),receipt(1000,5,348),receipt(90000000,1000,0)],now);
+assert.deepEqual(history,{cycles:2,translation:[2,8,0,6,348],audit:[2,8,0,8,8,239]});
+assert.equal(processingHistory(null,now),null);
+assert.equal(processingHistory([receipt(1000,99,0,'save_unconfirmed')],now).translation,null);
+assert(!JSON.stringify(history).includes('NEVER_RETURN'));
+console.log('PASS 24h worker receipt totals deduplicate cycles and never treat unsaved translations as outcomes');
