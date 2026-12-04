@@ -109,9 +109,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(!repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'policy_unavailable_or_excluded',checked_at:checkedAt}));
  // Single zero-cost proposal must not change dual-review or authorize publication.
  assert.equal(typeof router.runReviews,'function');assert.equal(typeof router.runProposalReview,'function');
- const requests=[];
+ const requests=[],proposalOutputCaps=[];
  const fakeFetch=async(url,opts)=>{
   requests.push(url);
+  if(url.endsWith('/chat/completions'))proposalOutputCaps.push(JSON.parse(opts.body).max_tokens);
   const body=url.endsWith('/key')?{data:{is_free_tier:true,free_model_daily_requests:{used:1,limit:50,remaining:49}}}
    :url.endsWith('/models')?{data:[{id:'test/model:free',pricing:{prompt:'0',completion:'0'},architecture:{input_modalities:['text'],output_modalities:['text']},context_length:20000}]}
    :{model:'test/model:free',provider:'Fixture',usage:{cost:0},choices:[{message:{content:JSON.stringify(fixture)}}]};
