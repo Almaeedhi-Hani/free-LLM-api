@@ -184,6 +184,14 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;packed.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:['translated fixture']}))}}},proposalReview:assert.fail});
  assert.deepEqual(packed,[1,1]);assert.equal(split.requests,2);assert.equal(split.proposals.length,2);
  console.log('PASS translation validation retries only rejected slots and splits oversized pairs before inference');
+ const compact=Array.from({length:6},(_,slot)=>({...translations[slot%2],slot,fields:['Guide '+slot,'Short visitor copy']}));
+ const compactGroups=[];
+ const packedThree=await g.runBatches({entries:compact,mode:'translation',batchSize:3,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
+  generate:async(prompt,model,opts)=>{opts.onRequest();const rows=JSON.parse(prompt).entries;compactGroups.push(rows.length);return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}}},proposalReview:assert.fail});
+ assert.deepEqual(compactGroups,[3,3]);assert.equal(packedThree.requests,2);assert.equal(packedThree.proposals.length,6);
+ const groups3=task.packTranslationRows([{slot:0,fields:['a'.repeat(2500)]},{slot:1,fields:['b'.repeat(2500)]},{slot:2,fields:['c'.repeat(400)]},{slot:3,fields:['d'.repeat(400)]}],3,()=>true);
+ assert.deepEqual(groups3.map(rows=>rows.map(e=>e.slot)),[[0,2,3],[1]]);
+ console.log('PASS three compact translation slots, unchanged token/output bounds and complete coverage');
  // A definitive account hold cannot consume the remaining slot budget.
  // The next batch may verify the account again.
  const holdChecks={groq:0,gemini:0,openrouter:0};
@@ -236,6 +244,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{opts.onRequest();validationCalls++;const entries=JSON.parse(prompt).entries;return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,verdict:validationCalls===1?'no_issue_found':'uncertain',reason:'Fixture'}))}}},proposalReview:assert.fail});
  assert.equal(validAudit.requests,2);assert.deepEqual(validAudit.proposals.map(p=>p.slot).sort(),[0,1]);assert(validAudit.rejected.some(r=>r.slot===1&&r.reason==='audit_copy_quality_requires_rewrite'));
  console.log('PASS: structured audit field preservation, prompt splitting and targeted verdict validation');
+ const compactAudit=[];
+ const audit3=await g.runBatches({entries:auditRows,mode:'audit',batchSize:3,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{opts.onRequest();const rows=JSON.parse(prompt).entries;compactAudit.push(rows.length);return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,verdict:'uncertain',reason:'Insufficient fixture evidence'}))}}},proposalReview:assert.fail});
+ assert.deepEqual(compactAudit,[3,1]);assert.equal(audit3.requests,2);assert.equal(audit3.proposals.length,4);
+ console.log('PASS compact audit batching keeps every verdict and does not promote uncertain findings');
 
  // Regression: zero-call CLI startup faults must not starve real inference.
  const oc=require('./geo-opencode-agent.cjs');
