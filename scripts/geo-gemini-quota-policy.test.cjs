@@ -1,7 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {SNAPSHOT,pacificDay,evaluate,rank}=require('../src/lib/geo-gemini-quota-policy.cjs');
+const {SNAPSHOT,pacificDay,evaluate,rank,adaptiveOrder}=require('../src/lib/geo-gemini-quota-policy.cjs');
 const {discover}=require('./geo-gemini-model-discovery.cjs');
+const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
 (async()=>{
  const now=Date.parse('2026-12-04T07:59:59Z'),project='test-project',model='gemini-3.1-flash-lite';
  const evidence={label:'Gemini 3.1 Flash Lite',model,project,keyProject:project,tier:'Free tier',billingEnabled:false,verifiedAt:new Date(now-1000).toISOString(),generateContent:true,taskValidated:true,quotaGroup:'shared-fixture',scopeVerified:true,rpm:15,tpm:250000,rpd:500};
@@ -30,6 +31,14 @@ const {discover}=require('./geo-gemini-model-discovery.cjs');
  const base={eligible:true,freeVerified:true,tasks:['translation'],inputCapacity:10000,skillsVerified:true,headroom:.8};
  const candidates=[{...base,id:'weak',history:{accepted:1,attempted:8}},{...base,id:'good',history:{accepted:8,attempted:8}},{...base,id:'unverified',freeVerified:false},{...base,id:'cooling',cooldown:true},{...base,id:'no-skills',skillsVerified:false}];
  assert.deepEqual(rank(candidates,{task:'translation',requiredInputTokens:1000,needsSkills:true}).map(c=>c.id),['good','weak']);
+ assert.deepEqual(adaptiveOrder(['groq','gemini','openrouter'],{}),['groq','gemini','openrouter']);
+ assert.deepEqual(adaptiveOrder(['groq','gemini','openrouter'],{groq:{attempted:3,accepted:0,latencyMs:45000},gemini:{attempted:1,accepted:1,latencyMs:5000}}),['gemini','openrouter','groq']);
+ const observations=[{created_at:new Date(now-1000).toISOString(),metadata:{requested_model:model}}];
+ assert.match(report({enabled:false,observations,now}),/رصيد الحصة: غير مؤكد/);
+ const group={models:[model],quota_group:'fixture',enabled:true,free_verified:true,exclusive_usage_verified:true,baseline_day:pacificDay(now),verified_at:new Date(now-2000).toISOString(),expires_at:new Date(now+2000).toISOString(),baseline_at:new Date(now-1000).toISOString(),baseline_requests:30,rpd:500};
+ assert.match(report({enabled:true,groups:[group],attempts:[{quota_group:'fixture',reserved_at:new Date(now-1000).toISOString()}],observations,now}),/369/);
+ assert.match(report({enabled:true,groups:[{...group,exclusive_usage_verified:false}],attempts:[],observations,now}),/رصيد الحصة: غير مؤكد/);
+ assert.match(report({enabled:true,groups:[group],attempts:null,observations,now}),/رصيد الحصة: غير مؤكد/);
  let requests=0;
  const catalog=await discover({key:'fixture-secret',fetchFn:async(url,options)=>{
   requests++;assert.ok(url.startsWith('https://generativelanguage.googleapis.com/v1beta/models?'));assert.equal(options.method,'GET');assert.equal(options.headers['x-goog-api-key'],'fixture-secret');assert.ok(!url.includes('fixture-secret'));
