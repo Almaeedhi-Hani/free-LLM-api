@@ -23,8 +23,8 @@ type QueryRow=GscPageRecord;
 type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
 type PortfolioSummary={reviewed:number;measurable:number;actionable:number;awaiting_publication:number;legacy_linked:number;duplicate_candidates:number;needs_scope:number;metric_candidates:number;excluded:number};
-type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number}>;upgrades:Array<{id:string;target:string}>};
-const {focusActionableGoals,learningSnapshot,reviewGoalPortfolio}=require('./geo-learning-context.cjs') as {focusActionableGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit?:number)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number})=>Record<string,unknown>};
+type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number;lane?:string}>;upgrades:Array<{id:string;target:string}>;lanes:Record<string,number>};
+const {focusActionableGoals,learningSnapshot,reviewGoalPortfolio}=require('./geo-learning-context.cjs') as {focusActionableGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit?:number)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number;completedPublicationGoals?:number|null})=>Record<string,unknown>};
 type EditorialItemLike={evidence_ids?:string[]};
 const LANGS=['ar','en','zh'] as const;
 const day=86400000;
@@ -77,7 +77,7 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
  const read=async<T>(name:string,fn:()=>Promise<T>):Promise<T|null>=>{
   try{const v=await fn();sources[name]='available';return v}catch{sources[name]='unavailable';return null}
  };
- const [goals,opps,gsc,coverage,leads,revisions,ai,content,memory]=await Promise.all([
+ const [goals,opps,gsc,coverage,leads,revisions,ai,content,memory,completed]=await Promise.all([
   read('goals',()=>readRows<AgentGoal>('agent_goals',{select:'id,title,description,priority,status,confidence,success_metrics,related_opportunity_id,created_at,updated_at',status:'in.(open,in_progress)',order:'created_at.asc'})),
   read('opportunities',()=>readRows<Opportunity>('opportunities',{select:'id,title,type,priority,score,status,languages,confidence,related_keywords',status:'in.(new,triaged,planned)',order:'score.desc'})),
   read('gsc',()=>readRows<QueryRow>('gsc_daily_metrics',{select:'property,metric_date,dimension,dimension_value,clicks,impressions,position,captured_at',property:'eq.'+property,dimension:'in.(page,query)',and:'(metric_date.gte.'+start+',metric_date.lte.'+until+')',order:'metric_date.desc'})),
@@ -86,7 +86,8 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   read('revisions',()=>readRows<PublicationRevision>('geo_publication_events',{select:'id,item_id,target_path,language,status,published_at',published_at:'gte.'+start+'T00:00:00Z',order:'published_at.desc'})),
   read('ai',()=>readRows<AIObservation>('impact_ai_observations',{select:'provider,page_path,result,verification_status,observed_at',observed_at:'gte.'+new Date(now.getTime()-28*day).toISOString()})),
   read('content',()=>getContent()),
-  read('feedback',()=>getGeoFeedbackIndex())
+  read('feedback',()=>getGeoFeedbackIndex()),
+  read('completed_goals',()=>readRows<AgentGoal>('agent_goals',{select:'id,title,success_metrics,status,completed_at',status:'eq.done',completed_at:'gte.'+new Date(now.getTime()-28*day).toISOString()}))
  ]);
  // If reviewer memory is unavailable, no potentially rejected text is sent.
  if(!memory)return {status:'partial',items:[],sources};
@@ -143,7 +144,7 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   }).sort((a,b)=>b.stats.impressions-a.stats.impressions).slice(0,1);
   for(const q of queryMetrics)push({id:'gscq_'+hash(q.term),type:'gsc',source:'gsc_daily_metrics',language:lang,name:short(q.term),snippet:short(JSON.stringify({grain:'query',from:currentFrom,to:until,observed_days:q.days,coverage_days:currentCoverage,impressions:q.stats.impressions,clicks:q.stats.clicks,ctr:q.stats.ctr,position:q.stats.average_position}),280)});
   if(content&&goals&&opps){
-   const learning=learningSnapshot(content,{nowMs:now.getTime(),goals:localeGoals,opportunities:localeOpps,live:published.filter(e=>e.lang===lang).length,pending:pending.filter(e=>e.lang===lang).length});
+   const learning=learningSnapshot(content,{nowMs:now.getTime(),goals:localeGoals,opportunities:localeOpps,live:published.filter(e=>e.lang===lang).length,pending:pending.filter(e=>e.lang===lang).length,completedPublicationGoals:completed?completed.filter(g=>inferFeedbackLanguage(g.title)===lang&&g.success_metrics?.length===1&&g.success_metrics[0].metric===publicationMetric&&g.success_metrics[0].target==='1'&&canonicalImpactOrigin(g.success_metrics[0].measurement)).length:null});
    const snippet=JSON.stringify(learning);
    if(snippet.length<=290)push({id:'learning_'+lang,type:'learning',source:'stored_processing_outcomes',language:lang,name:'Historical processing outcomes; not factual verification or traffic',snippet,observed_at:now.toISOString()});
   }
@@ -168,7 +169,7 @@ export function verifiedGoalPublication(goal:AgentGoal,content:Awaited<ReturnTyp
  if(!activeGoal(goal)||!validGoalId(goal.id))return null;
  return linkedMilestones(goal,eligibleGoalItems(content),events).completion_event;
 }
-export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed:number;status:string;active?:number;measurable?:number;linked?:number;legacyLinked?:number;pendingLinked?:number;portfolio?:PortfolioSummary;upgraded?:number;portfolio_saved?:boolean}>{
+export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed:number;status:string;active?:number;measurable?:number;linked?:number;legacyLinked?:number;pendingLinked?:number;portfolio?:PortfolioSummary;upgraded?:number;portfolio_saved?:boolean;portfolio_lanes?:Record<string,number>}>{
  const cfg=getSupabaseCredentials();if(!cfg)return {closed:0,status:'unavailable'};
  let closed=0;
  try{
@@ -199,8 +200,8 @@ export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed
   // including duplicates and unresolved goals. Never delete or merge evidence.
   const tick=String(Math.floor(Date.now()/10800000));
   const previous=await readRows<{id:string}>('audit_logs',{select:'id',action:'eq.geo_goal_portfolio_review',entity_type:'eq.strategic_memory',entity_id:'eq.'+tick},10);
-  const portfolioSaved=previous.length>0||await logAudit('geo_goal_portfolio_review','strategic_memory',tick,'growth_learning',{version:1,reviewed_at:new Date().toISOString(),totals:portfolio.totals,upgraded,rows:portfolio.rows});
-  const summary={portfolio:portfolio.totals,upgraded,portfolio_saved:portfolioSaved,active:goals.length,measurable:progress.filter(p=>p.milestone.measurable).length+upgraded,linked:progress.filter(p=>p.milestone.linked_published>0).length,legacyLinked:progress.filter(p=>!p.milestone.measurable&&p.milestone.linked_published>0).length,pendingLinked:progress.filter(p=>p.milestone.linked_pending>0).length};
+  const portfolioSaved=previous.length>0||await logAudit('geo_goal_portfolio_review','strategic_memory',tick,'growth_learning',{version:2,reviewed_at:new Date().toISOString(),totals:portfolio.totals,lanes:portfolio.lanes,upgraded,rows:portfolio.rows});
+  const summary={portfolio:portfolio.totals,portfolio_lanes:portfolio.lanes,upgraded,portfolio_saved:portfolioSaved,active:goals.length,measurable:progress.filter(p=>p.milestone.measurable).length+upgraded,linked:progress.filter(p=>p.milestone.linked_published>0).length,legacyLinked:progress.filter(p=>!p.milestone.measurable&&p.milestone.linked_published>0).length,pendingLinked:progress.filter(p=>p.milestone.linked_pending>0).length};
   // Scan all eligible goals first, then bound actual writes. No first-ten
   // starvation; never change an old research goal's meaning.
   for(const {goal,milestone} of progress.filter(p=>p.milestone.completion_event).slice(0,10)){
