@@ -38,7 +38,6 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
     for(const c of competitors)observations.push(...await listObservations(c.id,20));
     const MAX_NEW_OPPORTUNITIES = 10;
     const allExisting=await listOpportunities();
-    const existingOpps=allExisting.filter(o=>!excludesOpportunity(feedback,o));
     const competitorPlans=planCompetitorQueryResearch(competitors,observations,storedKeywords,allExisting,new Date(),3);
     let competitorCreated=0;
     for(const plan of competitorPlans){
@@ -46,7 +45,7 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
       const opp=await createOpportunity(plan);
       if(!opp?.id)throw Error('Competitor research persistence unconfirmed');
       if(allExisting.some(o=>o.id===opp.id))continue;
-      allExisting.push(opp);existingOpps.push(opp);
+      allExisting.push(opp);
       competitorCreated++;opportunitiesCreated++;opportunityTitles.push(opp.title);
     }
     const txKeywords = keywords.filter((k) => k.intent === 'transactional' || k.intent === 'commercial');
@@ -54,7 +53,6 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
     let newOppsThisRun = competitorCreated;
     for (const cluster of clusters) {
       if (newOppsThisRun >= MAX_NEW_OPPORTUNITIES) break;
-      const rep = cluster.representative;
       const clusterTitle = `Target cluster: ${cluster.core} (${cluster.language})`;
       const already = allExisting.some((o) => o.title === clusterTitle || (o.type==='content_gap'&&o.evidence?.every(e=>e.source==='competitor_query_repeated')&&cluster.members.every(k=>o.related_keywords?.includes(k.id))));
       if (already) continue;
