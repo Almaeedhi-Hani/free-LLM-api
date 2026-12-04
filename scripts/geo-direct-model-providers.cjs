@@ -83,11 +83,11 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
    signal:AbortSignal.timeout(Math.min(90000,Math.max(1000,timeoutMs)))
   });
   if(!response.ok){
-   await quota.saveObservation(quota.makeObservation(provider.id,response),{env,fetchFn});
+   await quota.saveObservation(quota.makeObservation(provider.id,response,null,new Date(),{model:provider.model,transport:'direct_api'}),{env,fetchFn});
    return {error:errorName(response.status),model:selected};
   }
   const payload=await response.json();
-  await quota.saveObservation(quota.makeObservation(provider.id,response,payload),{env,fetchFn});
+  await quota.saveObservation(quota.makeObservation(provider.id,response,payload,new Date(),{model:provider.model,transport:'direct_api'}),{env,fetchFn});
   const answer=provider.id==='gemini'
    ?(payload?.candidates?.[0]?.content?.parts||[]).filter(p=>typeof p.text==='string').map(p=>p.text).join('')
    :safeContent(payload?.choices?.[0]?.message?.content);
@@ -97,7 +97,7 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
   if(!data)return {error:'invalid_model_response',model:selected};
   return {data,model:selected,provider:provider.id,...(strictQuota?{actual_model:typeof payload.model==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(payload.model)?payload.model:null}:{})};
  }catch(e){
-  await quota.saveObservation(quota.makeObservation(provider.id,{status:0}),{env,fetchFn});
+  await quota.saveObservation(quota.makeObservation(provider.id,{status:0},null,new Date(),{model:provider.model,transport:'direct_api'}),{env,fetchFn});
   const error=e?.name==='TimeoutError'?'timeout':
    e?.name==='AbortError'?'timeout':'network_or_response_error';
   return {error,model:selected};
