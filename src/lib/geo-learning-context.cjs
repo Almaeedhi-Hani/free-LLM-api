@@ -16,7 +16,7 @@ function focusGoals(rows,nowMs,limit=3){
  return [...rotate(unique.filter(measurable)),...rotate(unique.filter(g=>!measurable(g)))].slice(0,limit);
 }
 const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
-function learningSnapshot(content,{nowMs,goals,opportunities,live,pending}){
+function learningSnapshot(content,{nowMs,goals,opportunities,live,pending,completedPublicationGoals}){
  const t=content?.geoTranslationProgress;
  const tick=typeof t?.tick==='string'&&/^\d{1,10}$/.test(t.tick)?Number(t.tick)*PERIOD:null;
  const fresh=tick!==null&&tick<=nowMs&&nowMs-tick<86400000;
@@ -26,6 +26,7 @@ function learningSnapshot(content,{nowMs,goals,opportunities,live,pending}){
  // Sitewide historical processing counts are clearly distinguished from the
  // current locale's inventory, and from factual verification or traffic.
  return {active_goals:goals.length,measurable_goals:goals.filter(measurable).length,active_opps:opportunities.length,live_ed:count(live),pending_ed:count(pending),
+  ...(completedPublicationGoals===undefined?{}:{completed_publication_goals_28d:count(completedPublicationGoals)}),
   site_translation_24h:last?[count(last.created),count(last.updated),count(last.remainingMissing??last.missing)]:null,
   site_audit_24h:recent?[recent.length,recent.filter(r=>r.status==='uncertain'||r.status==='source_unavailable').length,recent.filter(r=>r.status==='repaired').length]:null};
 }
@@ -52,13 +53,28 @@ const LEGACY_TARGETS=new Map([
  ['draft original package scope explanation with fee separation','/en/packages'],
  ['完善misa投资登记服务页面的内容深度','/zh/services/misa-license'],
  ['完善沙特公司注册服务页面内容','/zh/services/company-formation'],
- ['完善公司注册服务页面','/zh/services/company-formation']
+ ['完善公司注册服务页面','/zh/services/company-formation'],
+ ['تحسين محتوى صفحة تأسيس شركة للمستثمرين غير السعوديين','/services/company-formation'],
+ ['تحسين محتوى صفحة تأسيس شركة في السعودية لغير السعوديين','/services/company-formation'],
+ ['تحسين محتوى صفحة تأسيس شركة للمستثمر الأجنبي','/services/company-formation'],
+ ['تحسين محتوى صفحة تأسيس شركة في السعودية','/services/company-formation']
 ].map(([title,path])=>[normalizeTitle(title),path]));
 function legacyTarget(goal){return LEGACY_TARGETS.get(normalizeTitle(goal?.title))||null;}
+// Triage labels are for review only, never success metrics or permission to
+// close a goal. Conservative precedence protects research and ranking goals.
+function legacyLane(goal){
+ const t=normalizeTitle(goal?.title);
+ if(legacyTarget(goal))return 'explicit_page_copy';
+ if(/\b(?:verify|verification|research|collect|validate|regulatory|official requirements)\b|تحقق|التحقق|بحث|جمع|توثيق|核验|核实|验证|研究|收集|复核/u.test(t))return 'research_verification';
+ if(/\b(?:rank(?:ing)?|visibility|traffic|conversion|demand|measurement|baseline|keyword coverage|keyword relevance|impressions|clicks|ctr|enquiries)\b|ترتيب|ظهور|زيارات|قياس|الطلب الفعلي|تغطية الكلمات|关键词|排名|可见|流量|转化|测量|曝光/u.test(t))return 'performance_measurement';
+ if(/\b(?:technical|seo|internal links?|canonical|schema|breadcrumb|structured data)\b|تقني|فني|الروابط الداخلية|بيانات منظمة|技术|内链|结构化|规范网址/u.test(t))return 'technical_review';
+ if(/\b(?:guide|faq|content|publish|draft|article|comparison)\b|دليل|محتوى|أسئلة شائعة|مقال|نشر|指南|内容|问答|发布/u.test(t))return 'publication_scope_review';
+ return 'manual_scope';
+}
 function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
  const allowed=new Set(liveRoutes.map(canonical).filter(Boolean));
  const occupied=new Set(goals.filter(measurable).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
- const rows=[],upgrades=[],seen=new Map();
+ const rows=[],upgrades=[],seen=new Map(),lanes={explicit_page_copy:0,research_verification:0,performance_measurement:0,technical_review:0,publication_scope_review:0,manual_scope:0};
  // Measured goals retain precedence. Exact title duplicates are grouped,
  // not removed; different linked opportunities or metrics remain distinct.
  const sorted=goals.slice().sort((a,b)=>Number(measurable(b))-Number(measurable(a))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
@@ -78,6 +94,7 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
    else if(p.linked_pending>0){row.state='awaiting_publication';totals.awaiting_publication++;}
    else {row.state='actionable';totals.actionable++;}
   }else{
+   row.lane=legacyLane(g);lanes[row.lane]++;
    if(p.linked_published>0)totals.legacy_linked++;
    const target=legacyTarget(g);
    if(target&&allowed.has(target)&&!occupied.has(target)&&p.linked_published===0&&Array.isArray(g.success_metrics)&&g.success_metrics.length===0){
@@ -90,7 +107,7 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
   }
   rows.push(row);
  }
- return {totals,rows,upgrades};
+ return {totals,rows,upgrades,lanes};
 }
 // Select existing measurable work ahead of legacy investigation. Do not
 // starve goals whose exact pending publication is already in the queue.
@@ -102,4 +119,4 @@ function focusActionableGoals(rows,pending,nowMs,limit=3){
  return focusGoals(available.filter(g=>!measurable(g)),nowMs,Math.min(1,limit));
 }
 
-module.exports={sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget};
+module.exports={sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};

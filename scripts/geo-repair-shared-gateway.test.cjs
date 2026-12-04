@@ -109,9 +109,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(!repair.repairDue({status:'blocked',archived:true,attempts:3,reason:'policy_unavailable_or_excluded',checked_at:checkedAt}));
  // Single zero-cost proposal must not change dual-review or authorize publication.
  assert.equal(typeof router.runReviews,'function');assert.equal(typeof router.runProposalReview,'function');
- const requests=[];
+ const requests=[],proposalOutputCaps=[];
  const fakeFetch=async(url,opts)=>{
   requests.push(url);
+  if(url.endsWith('/chat/completions'))proposalOutputCaps.push(JSON.parse(opts.body).max_tokens);
   const body=url.endsWith('/key')?{data:{is_free_tier:true,free_model_daily_requests:{used:1,limit:50,remaining:49}}}
    :url.endsWith('/models')?{data:[{id:'test/model:free',pricing:{prompt:'0',completion:'0'},architecture:{input_modalities:['text'],output_modalities:['text']},context_length:20000}]}
    :{model:'test/model:free',provider:'Fixture',usage:{cost:0},choices:[{message:{content:JSON.stringify(fixture)}}]};
@@ -124,6 +125,12 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  requests.length=0;
  const proposal=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
  assert.equal(proposal.requests,1);assert.equal(proposal.publicationAuthorized,false);assert.equal(proposal.independentGatewayVerified,false);
+ assert.equal(proposalOutputCaps.at(-1),3000);
+ const expanded=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxOutputTokens:4500,assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
+ assert.equal(expanded.requests,1);assert.equal(expanded.publicationAuthorized,false);assert.equal(proposalOutputCaps.at(-1),4500);
+ const bounded=await router.runProposalReview({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxOutputTokens:999999,assessResults:r=>({status:'repair_proposals',reason:'proposed',proposals:r[0].data.goals})});
+ assert.equal(bounded.requests,1);assert.equal(proposalOutputCaps.at(-1),3000);
+
  const shadow=await router.runReviews({env:keyEnv,fetchFn:fakeFetch,prompt:'fixture',maxModels:2,assessResults:assert.fail});
  assert.equal(shadow.requests,0);assert.equal(shadow.reason,'two_free_model_families_unavailable');
  // A failed account/catalog read is not a successful quota check or inference.

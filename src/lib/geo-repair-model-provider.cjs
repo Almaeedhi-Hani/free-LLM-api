@@ -139,7 +139,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     if(!agent.isLocalFailure(attempt.error))continue;
    }
    if(p.id==='openrouter'){
-    trial=await proposalReview({env,prompt,deadlineMs:Math.max(1000,stop-Date.now()),assessResults:results=>{
+    trial=await proposalReview({env,prompt,maxOutputTokens:translate||mode==='audit'?4500:3000,deadlineMs:Math.max(1000,stop-Date.now()),assessResults:results=>{
      const proposals=readProposals(results,entries);
      return {status:'repair_proposals',reason:proposals.length?'proposed':'no_usable_proposals',proposals};
     }});

@@ -115,7 +115,23 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
  if(provider==='openrouter'){
   const selected=await routerModel(env,signal,fetchFn);if(selected.error)return selected;model=selected.model;
  }else{
-  const check=await quota.preflight(provider,{env,fetchFn,strict:true});
+  const research=messages.some(m=>m.role==='user'&&taskKind(m.content)==='research');
+  const opts={env,fetchFn,strict:true,paceGroq:provider==='groq',minTokens:research?4000:2500};
+  let check=await quota.preflight(provider,opts);
+  // Respect a short, explicitly reported cooldown before sending an actual
+  // inference request. Only research may wait, and only once, within its
+  // existing abortable session deadline. No paid fallback or new request.
+  const delay=Date.parse(check.blocked_until)-Date.now()+250;
+  if(provider==='groq'&&research&&check.blocked&&check.reason==='rate_limit_backoff'&&Number.isFinite(delay)&&delay>0&&delay<=35000&&!signal.aborted){
+   await new Promise(resolve=>{
+    const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',finish);resolve();};
+    const timer=setTimeout(finish,delay);
+    signal.addEventListener('abort',finish,{once:true});
+    if(signal.aborted)finish();
+   });
+   if(signal.aborted)return {error:'timeout'};
+   check=await quota.preflight(provider,opts);
+  }
   if(check.blocked)return {error:check.reason||'provider_quota_cooldown'};
   if(provider==='gemini'){url='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';}
  }
