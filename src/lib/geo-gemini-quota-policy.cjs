@@ -99,4 +99,31 @@ function adaptiveOrder(preferred,history){
   return {id,index,score:.75*quality+.25*speed-Math.min(.18,n*.04)};
  }).sort((a,b)=>b.score-a.score||a.index-b.index).map(x=>x.id);
 }
-module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank,adaptiveOrder};
+// A bounded historical prior from confirmed central worker receipts only.
+// 'accepted' here means a validated proposal-producing attempt, not publication,
+// factual correctness, conversion or a successful HTTP response.
+function addAttempt(history,a){
+ if(!['groq','gemini','openrouter'].includes(a?.provider)||!num(a.inference_requests)||a.inference_requests<1||a.inference_requests>4||!Number.isFinite(a.elapsed_ms)||a.elapsed_ms<0||a.elapsed_ms>85000)return;
+ const prev=history[a.provider]||{attempted:0,accepted:0,latencyMs:0};
+ const attempted=prev.attempted+a.inference_requests;
+ history[a.provider]={attempted,accepted:prev.accepted+(a.result==='proposed'?1:0),latencyMs:(prev.latencyMs*prev.attempted+a.elapsed_ms)/attempted};
+}
+function historicalPerformance(rows,now=Date.now()){
+ const out={repair:Object.create(null),translation:Object.create(null),audit:Object.create(null)};
+ if(!Array.isArray(rows)||rows.length>=32||!Number.isFinite(now))return out;
+ const slots=new Set();
+ for(const row of rows.slice().sort((a,b)=>String(a?.created_at).localeCompare(String(b?.created_at)))){
+  const at=Date.parse(row?.created_at),slot=Date.parse(row?.entity_id),m=row?.metadata;
+  if(!Number.isFinite(at)||!Number.isFinite(slot)||slot%10800000!==0||slot>at||at>now||now-at>=86400000||at-slot>=10800000||slots.has(slot)||!m)continue;
+  slots.add(slot);
+  const t=m.review?.translation,a=m.audit,v=m.review;
+  const stages=[
+   ['repair',v?.status==='saved_verified'?v.repair_provider_attempts:null],
+   ['translation',t?.status==='translations_saved'?t.providerAttempts:null],
+   ['audit',['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a.providerAttempts:null]
+  ];
+  for(const [kind,attempts] of stages)if(Array.isArray(attempts)&&attempts.length<=32)for(const attempt of attempts)addAttempt(out[kind],attempt);
+ }
+ return out;
+}
+module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank,adaptiveOrder,addAttempt,historicalPerformance};
