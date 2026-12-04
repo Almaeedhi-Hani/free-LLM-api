@@ -38,6 +38,11 @@ alter table public.geo_gemini_quota_reservations enable row level security;
 revoke all on public.geo_gemini_quota_groups,public.geo_gemini_quota_reservations from public,anon,authenticated;
 grant select,insert,update on public.geo_gemini_quota_groups to service_role;
 grant select,insert on public.geo_gemini_quota_reservations to service_role;
+-- Explicit server-role policies also support the isolated PostgreSQL fixture,
+-- where service_role deliberately does not have BYPASSRLS.
+create policy geo_gemini_quota_group_server on public.geo_gemini_quota_groups for all to service_role using (true) with check (true);
+create policy geo_gemini_quota_reservation_server_read on public.geo_gemini_quota_reservations for select to service_role using (true);
+create policy geo_gemini_quota_reservation_server_insert on public.geo_gemini_quota_reservations for insert to service_role with check (true);
 
 create function public.geo_reserve_gemini_attempt(
  p_project text,p_model text,p_transport text,p_attempt uuid,p_input_tokens integer
