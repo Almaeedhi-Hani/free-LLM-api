@@ -16,6 +16,26 @@ const SNAPSHOT=Object.freeze({
  ['Gemma 4 31B',30,16000,14400,'short']
  ].map(([label,rpm,tpm,rpd,taskClass])=>Object.freeze({label,rpm,tpm,rpd,taskClass})))
 });
+// Catalog observed with the rotated GitHub credential, job 144880480080.
+// Candidate IDs are not proof of free entitlement or shared-quota identity.
+// Preview and Gemma display-label variants require explicit quota mapping.
+const CATALOG_CANDIDATES=Object.freeze({
+ 'Gemini 3.8 Flash':'gemini-3.8-flash',
+ 'Gemini 3.6 Flash':'gemini-3.6-flash',
+ 'Gemini 3 Flash':'gemini-3-flash-preview',
+ 'Gemini 3.1 Flash Lite':'gemini-3.1-flash-lite',
+ 'Gemini 3.5 Flash Lite':'gemini-3.5-flash-lite',
+ 'Gemini 4 Hydrogen':'gemini-4-hydrogen',
+ 'Gemini 2.5 Flash Lite':'gemini-2.5-flash-lite',
+ 'Gemma 4 26B':'gemma-4-26b-a4b-it',
+ 'Gemma 4 31B':'gemma-4-31b-it'
+});
+const KNOWN_GEMINI_MODELS=Object.freeze([...Object.values(CATALOG_CANDIDATES),'gemini-3.1-flash-lite-preview']);
+function knownGeminiModel(value){
+ if(typeof value!=='string')return null;
+ const id=value.replace(/^models\//,'');
+ return KNOWN_GEMINI_MODELS.includes(id)?id:null;
+}
 const num=x=>Number.isSafeInteger(x)&&x>=0;
 const cap=x=>Math.floor(x*0.8);
 const modelId=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}$/.test(x);
@@ -36,7 +56,7 @@ function blocked(reason){return {eligible:false,reason};}
 // provide atomicity or authenticate a project. Never use it alone to authorize.
 function evaluate({expectedProject,model,evidence,usage,inputTokens,now=Date.now(),maxEvidenceAgeMs=86400000}={}){
  const row=SNAPSHOT.models.find(r=>r.label===evidence?.label);
- if(!row||!modelId(model)||evidence?.model!==model)return blocked('unverified_model_mapping');
+ if(!row||!modelId(model)||evidence?.model!==model||CATALOG_CANDIDATES[row.label]!==model)return blocked('unverified_model_mapping');
  if(typeof expectedProject!=='string'||!expectedProject||evidence.project!==expectedProject||evidence.keyProject!==expectedProject||evidence.tier!=='Free tier'||evidence.billingEnabled!==false)return blocked('free_project_unverified');
  if(!num(maxEvidenceAgeMs)||maxEvidenceAgeMs===0||maxEvidenceAgeMs>86400000||!fresh(evidence.verifiedAt,now,maxEvidenceAgeMs))return blocked('quota_evidence_expired');
  if(evidence.generateContent!==true||evidence.taskValidated!==true)return blocked('model_task_unverified');
@@ -65,4 +85,4 @@ function rank(candidates,{task,requiredInputTokens,needsSkills=false}={}){
   return {c,index,score:0.55*quality+0.30*c.headroom+0.15*latency};
  }).sort((a,b)=>b.score-a.score||a.index-b.index).map(x=>x.c);
 }
-module.exports={SNAPSHOT,pacificDay,evaluate,rank};
+module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank};
