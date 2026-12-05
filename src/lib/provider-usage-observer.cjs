@@ -4,6 +4,8 @@
 const PROVIDERS=Object.freeze(['exa','tavily','parallel','firecrawl','groq','gemini','nvidia','openrouter']);
 const ROOT='https://free-llm-api-1-didl.onrender.com';
 const MAX=1_000_000_000;
+const {createHmac,randomUUID}=require('node:crypto');
+const {knownGeminiModel}=require('./geo-gemini-quota-policy.cjs');
 function integer(value,max=MAX){
  if(typeof value!=='string'&&typeof value!=='number')return null;
  const s=String(value).trim();
@@ -49,14 +51,14 @@ function retrySeconds(response,now=Date.now()){
 }
 function tokens(provider,payload){
  if(!payload||typeof payload!=='object')return null;
- const usage=provider==='gemini'?payload.usageMetadata:payload.usage;
+ const usage=provider==='gemini'?(payload.usageMetadata??payload.usage):payload.usage;
  const n=integer(usage?.totalTokenCount??usage?.total_tokens);
  if(n!==null)return n;
- const first=integer(usage?.prompt_tokens??usage?.input_tokens);
- const second=integer(usage?.completion_tokens??usage?.output_tokens);
+ const first=integer(usage?.promptTokenCount??usage?.prompt_tokens??usage?.input_tokens);
+ const second=integer(usage?.candidatesTokenCount??usage?.completion_tokens??usage?.output_tokens);
  return first!==null&&second!==null&&first+second<=MAX?first+second:null;
 }
-function makeObservation(provider,response,payload=null,now=new Date()){
+function makeObservation(provider,response,payload=null,now=new Date(),context={}){
  if(!PROVIDERS.includes(provider))throw Error('Invalid provider');
  const status=integer(response?.status,599)??0;
  const observedAt=now instanceof Date&&Number.isFinite(now.getTime())?now.toISOString():new Date().toISOString();
@@ -81,6 +83,12 @@ function makeObservation(provider,response,payload=null,now=new Date()){
  return {
   provider,http_status:status,observed_at:observedAt,requests:1,
   tokens_used:tokens(provider,payload),
+  ...(provider==='gemini'?{
+   requested_model:knownGeminiModel(context.model),
+   actual_model:knownGeminiModel(payload?.modelVersion??payload?.model),
+   transport:['opencode_agent','direct_api'].includes(context.transport)?context.transport:null,
+   input_tokens:integer(payload?.usageMetadata?.promptTokenCount??payload?.usage?.prompt_tokens??payload?.usage?.input_tokens)
+  }:{}),
   daily_request_limit:dayLimit!==null&&dayLimit>0?dayLimit:null,
   daily_requests_remaining:dayLimit!==null&&dayRemaining!==null&&dayRemaining<=dayLimit?dayRemaining:null,
   daily_reset_seconds:reset,rate_window:'day',
@@ -143,6 +151,34 @@ function tokenWindowHold(window,now=Date.now(),minTokens=4000){
  const until=at+reset*1000;
  return remaining<threshold&&until>now?new Date(until).toISOString():null;
 }
+// Count requests are metadata calls, not generation, and are audited separately.
+async function saveGeminiCount({model,transport,status,inputTokens=null,env=process.env,fetchFn=fetch}={}){
+ const url=reporterUrl(env);
+ if(!url||!['gemini-3.1-flash-lite','gemini-3.5-flash-lite'].includes(model)||!['direct_api','opencode_agent'].includes(transport))return false;
+ try{
+  const r=await fetchFn(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(3000),
+   headers:{'content-type':'application/json','x-geo-api-key':env.GEO_API_KEY},
+   body:JSON.stringify({operation:'observe_gemini_count',model,transport,http_status:integer(status,599)??0,input_tokens:integer(inputTokens,250000)})});
+  return r.status===200;
+ }catch{return false}
+}
+// Input budget comes from the native provider countTokens integration.
+async function reserveGemini({model,transport,inputTokens,env=process.env,fetchFn=fetch,attemptId=randomUUID()}={}){
+ if(env.GEO_GEMINI_ATOMIC_QUOTA_ENABLED!=='true')return {allowed:false,reason:'atomic_quota_disabled'};
+ const url=reporterUrl(env),key=env.GEMINI_API_KEY?.trim();
+ if(!url||!key)return {allowed:false,reason:'monitor_unconfigured'};
+ if(knownGeminiModel(model)!==model||!['opencode_agent','direct_api'].includes(transport)||!Number.isSafeInteger(inputTokens)||inputTokens<=0||inputTokens>250000)return {allowed:false,reason:'invalid_reservation'};
+ try{
+  const r=await fetchFn(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
+   headers:{'content-type':'application/json','x-geo-api-key':env.GEO_API_KEY},
+   body:JSON.stringify({operation:'reserve_gemini',model,transport,input_tokens:inputTokens,attempt_id:attemptId,key_binding:createHmac('sha256',env.GEO_API_KEY).update(key).digest('hex')})});
+  if(!r.ok)return {allowed:false,reason:'quota_storage_unavailable'};
+  const d=await r.json();
+  if(d?.allowed===true&&d.attempt_id===attemptId)return {allowed:true,attemptId};
+  const reasons=['atomic_quota_disabled','free_project_unverified','credential_mismatch','credential_binding_invalid','invalid_reservation','quota_storage_unavailable','quota_scope_unverified','quota_evidence_unavailable','attempt_already_reserved','baseline_minute_hold','daily_reset_hold','reserve_protected_rpd','reserve_protected_rpm','reserve_protected_tpm'];
+  return {allowed:false,reason:reasons.includes(d?.reason)?d.reason:'quota_reservation_unverified'};
+ }catch{return {allowed:false,reason:'quota_storage_unavailable'}}
+}
 async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false,paceGroq=false,minTokens=4000}={}){
  if(!PROVIDERS.includes(provider))return {blocked:true,reason:'invalid_provider'};
  const url=reporterUrl(env);
@@ -167,4 +203,4 @@ async function preflight(provider,{env=process.env,fetchFn=fetch,strict=false,pa
  }catch{return {blocked:strict,reason:'monitor_unavailable'}}
 }
 module.exports={PROVIDERS,ROOT,integer,duration,retrySeconds,tokens,makeObservation,
- observedDailyBudget,reporterUrl,saveObservation,preflight,tokenWindowHold};
+ observedDailyBudget,reporterUrl,saveObservation,preflight,tokenWindowHold,reserveGemini,saveGeminiCount};

@@ -81,9 +81,19 @@ async function run(env,workers,slot){
  },{status:'failed'});
  // The original modules own their own limits, source checks, and optimistic
  // writes. Do not run a second repair or translation if any result is unclear.
- const review=await stage('review',()=>workers.runReviewEvidenceBatch(),{status:'unverified',processed:0,ready:0});
- const translation=await stage('translation',()=>workers.runGeoTranslations(slot),{status:'translation_unavailable'});
- const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
+ // One bounded storage read; no extra search or model request. Missing
+ // historical evidence means the original deterministic provider order.
+ let history={};
+ if(env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'){
+  try{
+   const from=new Date(Date.parse(slot)-86400000).toISOString();
+   const rows=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&created_at=gte.'+encodeURIComponent(from)+'&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.asc&limit=32');
+   history=require('../src/lib/geo-gemini-quota-policy.cjs').historicalPerformance(rows,Date.parse(slot));
+  }catch{}
+ }
+ const review=await stage('review',()=>workers.runReviewEvidenceBatch(history.repair),{status:'unverified',processed:0,ready:0});
+ const translation=await stage('translation',()=>workers.runGeoTranslations(slot,history.translation),{status:'translation_unavailable'});
+ const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');

@@ -6,6 +6,7 @@ const {spawn}=require('node:child_process');
 const {createIsolatedGeoWorkspace}=require('./geo-opencode-runtime.cjs');
 const direct=require('./geo-direct-model-providers.cjs');
 const quota=require('../src/lib/provider-usage-observer.cjs');
+const nativeGemini=require('../src/lib/geo-gemini-native-quota.cjs');
 const {account,readMetadata}=require('../src/lib/geo-openrouter-review.cjs');
 const {freeOpenRouterModels,parseAnswer}=require('../src/lib/geo-free-review-provider.cjs');
 const {taskKind,bindTask,localSkillTurn}=require('../src/lib/geo-task-contract.cjs');
@@ -106,11 +107,33 @@ function normalizeSkillCalls(calls,allow=true){
  return [{id,type:'function',function:{name:'skill',arguments:JSON.stringify({name})}}];
 }
 async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,remainingRequests=2}){
- const p=direct.PROVIDERS.find(x=>x.id===provider);
+ const p=direct.providersFor(env).find(x=>x.id===provider);
  if(!p||!env[p.key])return {error:'provider_not_configured'};
  if(provider!=='openrouter'&&env['GEO_REPAIR_'+provider.toUpperCase()+'_FREE_ONLY']!=='true')return {error:'free_account_confirmation_missing'};
  const messages=sanitizeMessages(body.messages);if(!messages)return {error:'invalid_agent_messages'};
  let model=p.model,url=p.endpoint;
+ if(provider==='gemini'&&nativeGemini.enabled(env)){
+  const nativeBody=nativeGemini.agentContents(messages);
+  if(!nativeBody)return {error:'invalid_native_skill_input'};
+  const reserved=await nativeGemini.countAndReserve({model,body:nativeBody,transport:'opencode_agent',env,fetchFn,signal});
+  if(!reserved.allowed)return {error:reserved.reason||'provider_quota_cooldown'};
+  if(signal.aborted)return {error:'timeout'};
+  onRequest();
+  try{
+   const response=await fetchFn(p.endpoint,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':env[p.key].trim()},body:JSON.stringify(nativeBody),redirect:'error',signal});
+   if(!response.ok){await quota.saveObservation(quota.makeObservation(provider,response,null,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});return {error:direct.errorName(response.status)}}
+   const data=await response.json();
+   await quota.saveObservation(quota.makeObservation(provider,response,data,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});
+   const candidate=data?.candidates?.[0];
+   if(candidate?.finishReason==='MAX_TOKENS')return {error:'agent_output_truncated'};
+   if(candidate?.finishReason!=='STOP')return {error:'agent_output_filtered'};
+   const content=(candidate.content?.parts||[]).filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');
+   if(!content.trim())return {error:'agent_empty_completion'};
+   const u=data.usageMetadata;
+   const usage=u?{prompt_tokens:u.promptTokenCount,completion_tokens:u.candidatesTokenCount,total_tokens:u.totalTokenCount}:undefined;
+   return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content},finish_reason:'stop'}],usage}};
+  }catch{await quota.saveObservation(quota.makeObservation(provider,{status:0},null,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
+ }
  const headers={'Content-Type':'application/json',Authorization:'Bearer '+env[p.key].trim()};
  if(provider==='openrouter'){
   const selected=await routerModel(env,signal,fetchFn);if(selected.error)return selected;model=selected.model;
@@ -148,9 +171,9 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
  onRequest();
  try{
   const r=await fetchFn(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal});
-  if(!r.ok){await quota.saveObservation(quota.makeObservation(provider,r),{env,fetchFn});return {error:direct.errorName(r.status)}}
+  if(!r.ok){await quota.saveObservation(quota.makeObservation(provider,r,null,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});return {error:direct.errorName(r.status)}}
   const data=await r.json();
-  await quota.saveObservation(quota.makeObservation(provider,r,data),{env,fetchFn});
+  await quota.saveObservation(quota.makeObservation(provider,r,data,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});
   if(provider==='openrouter'&&(data.model!==model||data.usage?.cost!==0))return {error:'free_response_unverified'};
   const choice=data?.choices?.[0],m=choice?.message;
   if(!m||(!m.content&&!m.tool_calls?.length)){
@@ -161,7 +184,7 @@ async function providerTurn({provider,body,env,fetchFn=fetch,signal,onRequest,re
   const calls=normalizeSkillCalls(m.tool_calls,tools.length>0);
   if(calls===null)return {error:tools.length?'tool_not_allowed':'agent_tool_budget'};
   return {data:{id:'geo-'+crypto.randomUUID(),object:'chat.completion',created:Math.floor(Date.now()/1000),model:'worker',choices:[{index:0,message:{role:'assistant',content:typeof m.content==='string'?m.content:null,...(calls.length?{tool_calls:calls}: {})},finish_reason:calls.length?'tool_calls':choice.finish_reason||'stop'}],usage:data.usage}};
- }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
+ }catch(e){await quota.saveObservation(quota.makeObservation(provider,{status:0},null,new Date(),{model,transport:'opencode_agent'}),{env,fetchFn});return {error:signal.aborted?'timeout':'provider_unavailable'}}
 }
 function respond(res,data,stream){
  if(!stream){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(data));return}
@@ -180,7 +203,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
  if(agentBusy)return {error:'opencode_busy',engine:'direct_fallback',requests:0};
  if(!smoke&&!ready(env))return {error:'opencode_runtime_unverified',engine:'direct_fallback',requests:0};
  const provider=String(selected).split(':')[0];
- if(!direct.PROVIDERS.some(p=>p.id===provider))return {error:'model_not_allowlisted',requests:0};
+ if(!direct.providersFor(env).some(p=>p.id===provider&&(!nativeGemini.enabled(env)||provider!=='gemini'||selected===p.id+':'+p.model)))return {error:'model_not_allowlisted',requests:0};
  const limit=Math.max(1,Math.min(2,maxRequests)),deadline=AbortSignal.timeout(Math.max(1000,Math.min(150000,timeoutMs)));
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
  const requestedSkills=new Set(),completedSkills=new Set(),turnTimings=[];
