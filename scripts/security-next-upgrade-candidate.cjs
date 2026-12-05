@@ -12,7 +12,7 @@ for(const p of ['src/app/layout.tsx','src/lib/home/model.ts','src/lib/services/m
 }
 edit('src/app/faq/page.tsx',s=>replace(s,'export function generateMetadata():Metadata','export async function generateMetadata():Promise<Metadata>').replace(/\bgetLocale\(\)/g,'await getLocale()'));
 edit('src/app/packages/page.tsx',s=>replace(replace(s,'generateMetadata = () =>','generateMetadata = async () =>'),'export default function PackagesPage','export default async function PackagesPage').replace(/\bgetLocale\(\)/g,'await getLocale()'));
-edit('src/app/insights/[slug]/page.tsx',s=>s.replace(/params:\{slug:string\}/g,'params:Promise<{slug:string}>').replace(/\bgetLocale\(\)/g,'await getLocale()').replace(/params\.slug/g,'(await params).slug'));
+edit('src/app/insights/[slug]/page.tsx',s=>s.replace(/params:\{slug:string\}/g,'params:Promise<{slug:string}>').replace(/\bgetLocale\(\)/g,'await getLocale()').replace(/params\.slug/g,'slug').replace('Promise<Metadata>{','Promise<Metadata>{\n const {slug}=await params;').replace('params:Promise<{slug:string}>}){','params:Promise<{slug:string}>}){\n const {slug}=await params;'));
 // Await the dynamic route params before any lookup; preserve 404 and HEAD.
 edit('src/app/llms/[...parts]/route.ts',s=>replace(replace(s,'export const GET=(req:Request,{params}:{params:{parts:string[]}})=>{','export const GET=async(req:Request,{params}:{params:Promise<{parts:string[]}>})=>{'),' const sel=parseKnowledgePath(params.parts);',' const {parts}=await params;\n const sel=parseKnowledgePath(parts);').replace('params.parts.join','parts.join'));
 edit('next.config.js',s=>replace(s,'  swcMinify: true,\n',''));
