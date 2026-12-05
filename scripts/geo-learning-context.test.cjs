@@ -80,3 +80,20 @@ assert(!focusMeasuredGoals(measuredGoals,[{evidence_ids:['goal_d']}],0,3,signals
 assert.equal(focusMeasuredGoals([{...measuredGoals[0],priority:'critical'},...measuredGoals.slice(1)],[],0,3,signals)[0].id,'a');
 assert.deepEqual(focusMeasuredGoals(measuredGoals,[],0,3,{'/en/packages':evidence(1,2)}),focusActionableGoals(measuredGoals,[],0,3));
 console.log('PASS evidence-ranked strategic priorities require complete measured page data, preserve owner priority and exploration');
+
+const {planAuditQueue}=require('../src/lib/geo-audit-queue.cjs');
+const h=3600000, auditNow=Date.parse('2026-12-05T06:00:00Z');
+const row=(key,digest='v1',hasImprovement=false)=>({key,digest,hasImprovement});
+const rec=(key,age,status='uncertain',digest='v1')=>({key,digest,status,checked_at:new Date(auditNow-age*h).toISOString()});
+const rows=[row('new-a'),row('new-b'),row('new-c'),row('new-d'),row('retry'),row('cool'),row('source'),row('changed','v2'),row('done'),row('old')];
+const auditRecords=[rec('retry',7),rec('cool',3),rec('source',7,'source_unavailable'),rec('changed',1),rec('done',12,'repaired'),rec('old',721,'no_issue_found')];
+const qPlan=planAuditQueue(rows,auditRecords,auditNow);
+assert.equal(qPlan.selected.length,4);assert.equal(qPlan.retrySelected,1);assert.equal(qPlan.freshSelected,3);
+assert.equal(qPlan.cooling,2);assert.equal(qPlan.ready,7);assert.equal(qPlan.outstanding,9);
+assert.equal(qPlan.selected[0].key,'retry');
+assert(!qPlan.selected.some(r=>['cool','source','done'].includes(r.key)));
+assert.equal(planAuditQueue([row('a')],[rec('a',7),rec('a',16),rec('a',16)],auditNow).cooling,1);
+assert.equal(planAuditQueue([row('a','new')],[rec('a',1)],auditNow).selected.length,1);
+assert.equal(planAuditQueue([row('a')],[rec('a',13,'source_unavailable')],auditNow).retrySelected,1);
+assert.equal(planAuditQueue([row('a'),row('a')],[],auditNow,99).selected.length,1);
+console.log('PASS post-publication queue retains fresh work, exponential retry cooldown, immediate changed-copy review and separate unresolved totals');

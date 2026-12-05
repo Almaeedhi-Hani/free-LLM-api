@@ -6,6 +6,7 @@ on:
       - 'scripts/geo-official-evidence.test.cjs'
       - 'src/lib/geo-claim-evidence.ts'
       - 'src/lib/geo-learning-context.cjs'
+      - 'src/lib/geo-audit-queue.cjs'
       - 'src/lib/geo-growth-context.ts'
       - 'scripts/geo-learning-context.test.cjs'
       - 'src/lib/provider-usage-observer.cjs'
@@ -110,22 +111,3 @@ jobs:
           node scripts/install-geo-opencode.cjs
           node -e 'const a=require("./scripts/geo-opencode-agent.cjs"); const m=require("./.geo-opencode-cli/verified-runtime.json"); if(m.version!==a.version||m.smoke!=="actual_cli_skill_roundtrip")process.exit(1)'
 
-  gemini-catalog-verification:
-    # Only this explicitly authorized same-repository PR can access the key.
-    # Never run on forks, pull_request_target, or arbitrary branches.
-    if: github.event_name == 'pull_request' && github.repository == 'Almaeedhi-Hani/free-LLM-api' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/gemini-free-quota-11-12' && github.event.pull_request.number == 420
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Verify updated Gemini credential using metadata only
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: node scripts/geo-gemini-model-discovery.cjs

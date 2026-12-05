@@ -408,17 +408,12 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const improvements=new Map<string,EditorialItem[]>();
  for(const item of c.editorialItems){const target=routeImprovementTarget(item,c.editorialItems);if(target){const key='editorial:'+target.id;improvements.set(key,[...(improvements.get(key)||[]),item]);}}
  const digestOf=(x:typeof all[number])=>createHash('sha256').update(JSON.stringify([localeFor(x.candidate),identityFields(x.candidate),...(improvements.get(x.key)||[]).map(i=>[i.id,i.title,i.summary,i.body])])).digest('hex');
- const last=new Map(records.map(x=>[x.key,x]));
- const due=all.filter(x=>{const p=last.get(x.key);return !p||p.digest!==digestOf(x)||(['uncertain','source_unavailable'].includes(p.status)&&Date.parse(now)-Date.parse(p.checked_at)>=3*3600000)||Date.parse(now)-Date.parse(p.checked_at)>=30*24*3600000;});
- const priority=(entry:typeof all[number])=>{const previous=last.get(entry.key);return !!previous&&previous.status==='uncertain'&&/timeframe|timeline|duration|fees?|cost|unsupported|unverified|requirement|رسوم|تكلف|مد[ةه]|شرط|费用|期限|要求/i.test(previous.reason)};
- due.sort((a,b)=>(last.get(a.key)?.checked_at||'').localeCompare(last.get(b.key)?.checked_at||'')||Number(improvements.has(b.key))-Number(improvements.has(a.key)));
- // Reserve one slot for evidence-related unresolved claims, while the other
- // three advance through the unreviewed inventory. No retry of this slot
- // before the existing three-hour cooldown.
- const urgent=due.find(priority);
- const selected=urgent?[urgent,...due.filter(e=>e.key!==urgent.key).slice(0,3)]:due.slice(0,4);
- if(!selected.length)return {...empty,status:'nothing_due'};
- const out={...empty,status:'partial',selected:selected.length,remaining:due.length};
+ const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
+ const byKey=new Map(all.map(x=>[x.key,x]));
+ const selected=queue.selected.map(x=>byKey.get(x.key)!);
+ const queueMetrics={readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0};
+ if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
+ const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now);
  const visibility=Promise.all(selected.map(entry=>auditPublicCopy(entry.candidate)));
  const packets=await Promise.all(selected.map(async (entry,slot)=>{
@@ -436,6 +431,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  }));
  out.searchRequests=searchContext.requests;out.searchProviders=Array.from(searchContext.providers);out.searchConfigured=searchContext.configured;
  const ready=packets.filter((p):p is NonNullable<typeof p>=>p!==null);
+ out.sourceReady=ready.length;
  const audits:PostAuditRecord[]=[];
  for(let i=0;i<selected.length;i++)if(!packets[i])audits.push({key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]});
  const faqs=[...c.faqs],drafts=[...c.drafts],editorialItems=[...c.editorialItems];
@@ -551,6 +547,8 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  }catch{return {...out,status:'save_conflict_or_unavailable'};}
  out.repaired=audits.filter(a=>a.status==='repaired').length;
  out.uncertain=audits.filter(a=>a.status==='uncertain'||a.status==='source_unavailable').length;
- out.remaining=Math.max(0,due.length-audits.filter(a=>a.status==='repaired'||a.status==='no_issue_found').length);
+ out.readyRemaining=Math.max(0,queue.ready-selected.length);
+ out.cooldownRemaining=queue.cooling+out.uncertain;
+ out.remaining=out.readyRemaining+out.cooldownRemaining;
  return {...out,status:out.reviewed===0?'saved_partial_audit':out.uncertain?'saved_partial_audit':'saved_skill_audit'};
 }
