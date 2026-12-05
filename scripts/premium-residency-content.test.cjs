@@ -36,7 +36,7 @@ test('page keeps public FAQs consistent with schema and avoids editorial proposa
 
 test('Premium Residency is discoverable through localized desktop and mobile menus',()=>{
  const layout=fs.readFileSync('src/components/layout/SiteHeader.tsx','utf8');
- assert(fs.readFileSync('src/app/layout.tsx','utf8').includes('<SiteHeader lang={lang} hasGuides={hasGuides} />'));
+ assert(fs.readFileSync('src/app/layout.tsx','utf8').includes('<SiteHeader lang={lang} hasGuides={hasGuides} guideLocales={guideLocales} />'));
  const mobile=fs.readFileSync('src/components/MobileFloatingNav.tsx','utf8');
  assert.equal(layout.split('localizedPath(lang,"/services/premium-residency")').length-1,2);
  assert.match(layout,/الإقامة المميزة/);

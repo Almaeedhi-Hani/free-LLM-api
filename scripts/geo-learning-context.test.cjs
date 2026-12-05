@@ -67,3 +67,16 @@ assert.equal(processingHistory(null,now),null);
 assert.equal(processingHistory([receipt(1000,99,0,'save_unconfirmed')],now).translation,null);
 assert(!JSON.stringify(history).includes('NEVER_RETURN'));
 console.log('PASS 24h worker receipt totals deduplicate cycles and never treat unsaved translations as outcomes');
+
+const {focusMeasuredGoals}=require('../src/lib/geo-learning-context.cjs');
+const mg=(id,path,priority='high')=>({id,title:id,priority,success_metrics:[{metric:'publish_linked_content',target:'1',measurement:path}]});
+const measuredGoals=[mg('a','/en/packages'),mg('b','/services/company-formation'),mg('c','/zh/services/misa-license'),mg('d','/en/services/misa-license')];
+const evidence=(impressions,clicks,observedDays=28)=>({coverageDays:28,observedDays,impressions,clicks});
+const signals={'/en/packages':evidence(200,50),'/services/company-formation':evidence(500,50),'/zh/services/misa-license':evidence(900,20,27),'/en/services/misa-license':evidence(600,10)};
+const chosen=focusMeasuredGoals(measuredGoals,[],0,3,signals);
+assert.deepEqual(chosen.map(g=>g.id),['d','b','a']);
+assert.deepEqual(focusMeasuredGoals(measuredGoals,[],0,3,null),focusActionableGoals(measuredGoals,[],0,3));
+assert(!focusMeasuredGoals(measuredGoals,[{evidence_ids:['goal_d']}],0,3,signals).some(g=>g.id==='d'));
+assert.equal(focusMeasuredGoals([{...measuredGoals[0],priority:'critical'},...measuredGoals.slice(1)],[],0,3,signals)[0].id,'a');
+assert.deepEqual(focusMeasuredGoals(measuredGoals,[],0,3,{'/en/packages':evidence(1,2)}),focusActionableGoals(measuredGoals,[],0,3));
+console.log('PASS evidence-ranked strategic priorities require complete measured page data, preserve owner priority and exploration');
