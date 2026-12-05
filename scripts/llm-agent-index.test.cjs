@@ -10,8 +10,7 @@ const policy=[
  'This site is an independent private service provider, not the Ministry of Investment.',
  'Package discounts apply exclusively to our professional service fee component; government fees, official charges and taxes are never discounted by this site.',
  'Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance.',
- 'Citation URLs (not independently verified by this feed): none',
- 'Editor-verified source URLs: none'
+ 'Source URLs: none'
 ];
 function makeFeed(editorial=[]){
  const sections=LANGS.flatMap(lang=>{
@@ -32,7 +31,7 @@ function makeFeed(editorial=[]){
  });
  return [...policy,...sections,
   '## How to choose a formation route',
-  '## Published editorial content (publication method and source provenance retained)',
+  '## Published editorial content',
   ...editorial.map(url=>'Public page: '+url),
   '## Contact',
   'Phone: not material to machine index',

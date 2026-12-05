@@ -1,3 +1,4 @@
+import {hasPublicCopyNotice} from './public-copy-policy';
 /**
  * Minimum editorial safeguards for machine-generated GEO draft FAQ copy.
  * This is a quality heuristic, NOT fact verification or authorization to publish.
@@ -49,7 +50,7 @@ export function assessGeoDraftCopy(q:string,a:string):DraftCopyAssessment {
   if(ques.enRatio<0.85)issues.push('English question mixes another writing system.');
   if(res.en<50||res.enRatio<0.85)issues.push('English answer mixes another writing system.');
  }
- if(GENERIC.some(p=>p.test(answer.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,''))))issues.push('Generic competitor-observation filler is not a service answer.');
+ if(hasPublicCopyNotice(question)||hasPublicCopyNotice(answer)||GENERIC.some(p=>p.test(answer.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,''))))issues.push('Generic competitor-observation filler is not a service answer.');
  if(/(?:guaranteed approval|\b100%\s+(?:approval|license)|مضمون\s+100%)/i.test(answer))
    issues.push('Unverified guarantee of official outcome.');
  return {locale,publishable:issues.length===0,issues};
@@ -92,5 +93,5 @@ export function faqLocale(f:{q:string;a:string;lang?:GeoDraftLocale}):GeoDraftLo
  return fits(ratios(f.q))&&fits(ratios(f.a))?lang:null;
 }
 export function faqsForLocale<T extends {q:string;a:string;lang?:GeoDraftLocale}>(items:readonly T[],lang:GeoDraftLocale):T[]{
- return items.filter(f=>faqLocale(f)===lang);
+ return items.filter(f=>faqLocale(f)===lang&&!hasPublicCopyNotice(f.q)&&!hasPublicCopyNotice(f.a));
 }

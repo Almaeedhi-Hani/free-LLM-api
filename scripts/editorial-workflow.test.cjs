@@ -139,3 +139,9 @@ assert(editorialPublicationIssues({kind:'packages',body:'Starter package: SAR 5,
 assert.equal(editorialPublicationIssues({kind:'packages',body:'الرسوم الحكومية والضرائب وتكاليف الأطراف الخارجية منفصلة عن أتعابنا المهنية.'}).length,0);
 assert.equal(editorialPublicationIssues({kind:'service',body:'يجب تقديم المستندات المطلوبة ضمن طلب التسجيل.'}).length,0);
 console.log('PASS owner concise visitor policy rejects research handoffs, internal instructions and invented package amounts');
+
+const {hasPublicCopyNotice}=require('../.editorial-test-build/lib/public-copy-policy.js');
+for(const notice of ['نُشر هذا المحتوى آليًا، وقد لا تكون مصادره متحققة استقلاليًا. تحقّق من الجهات الرسمية قبل اتخاذ أي قرار استثماري.','Automatically published; references may not be independently verified.','本文由自动系统发布，参考资料可能未经独立核实。','التفاصيل التنظيمية قيد التحقق.'])assert(hasPublicCopyNotice(notice));
+assert(!hasPublicCopyNotice('تختلف الرسوم حسب نوع النشاط، وتحدد الجهات المختصة الموافقات.'));
+assert(!approvedEditorial([{...approved,body:approved.body+' Automatically published; references may not be independently verified.'}],approved.lang).length);
+console.log('PASS shared public-copy boundary omits leaked notices without changing the underlying evidence record');

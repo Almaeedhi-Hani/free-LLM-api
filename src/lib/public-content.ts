@@ -1,4 +1,8 @@
 import {cache} from "react";
 import {getContent} from "@/lib/content-store";
-/** Request-local server cache; no cross-request staleness. */
-export const getPublicContent=cache(getContent);
+import {hasPublicCopyNotice} from "./public-copy-policy";
+/** Request-local public projection; never alter admin/evidence history. */
+export const getPublicContent=cache(async()=>{
+ const c=await getContent();
+ return {...c,goldenParagraph:hasPublicCopyNotice(c.goldenParagraph)?'':c.goldenParagraph,faqs:c.faqs.filter(f=>!hasPublicCopyNotice(f.q)&&!hasPublicCopyNotice(f.a))};
+});
