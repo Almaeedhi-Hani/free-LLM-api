@@ -63,7 +63,26 @@ function packTranslationRows(entries,size,canPair){
  }
  return out;
 }
+// Selection age is deliberately distinct from a real inference attempt.
+// Rotate work that could not fit the budget, while changed source versions
+// become eligible immediately. Old state without selection receipts is safe.
+function translationQueueAge(job,scheduled,attempted,nowMs){
+ const receipt=scheduled?.[job.id];
+ if(receipt&&receipt.digest!==job.digest)return '';
+ const valid=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=nowMs?new Date(v).toISOString():'';
+ const at=valid(receipt?.at),tried=valid(attempted?.[job.id]);
+ return at>tried?at:tried;
+}
+function nextTranslationSelections(jobs,selected,scheduled,now){
+ const active=new Map(jobs.map(j=>[j.id,j.digest]));
+ const out=Object.create(null);
+ for(const [id,receipt] of Object.entries(scheduled||{})){
+  if(active.has(id)&&receipt?.digest===active.get(id)&&Number.isFinite(Date.parse(receipt.at))&&Date.parse(receipt.at)<=Date.parse(now))out[id]=receipt;
+ }
+ for(const j of selected)if(active.get(j.id)===j.digest)out[j.id]={digest:j.digest,at:now};
+ return out;
+}
 function emptyResearch(data){
  return !!data&&['opportunities','goals','drafts','editorial_actions'].every(k=>Array.isArray(data[k])&&data[k].length===0);
 }
-module.exports={taskKind,bindTask,localSkillTurn,actionableTarget,estimatedOutputChars,shouldSplit,packTranslationRows,emptyResearch,TASK_SKILLS};
+module.exports={taskKind,bindTask,localSkillTurn,actionableTarget,estimatedOutputChars,shouldSplit,packTranslationRows,translationQueueAge,nextTranslationSelections,emptyResearch,TASK_SKILLS};
