@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {createSkillTracker,buildSkillLearning,skillVersion}=require('../src/lib/geo-skill-learning.cjs');
-const {formatCycleReport}=require('../src/lib/geo-cycle-report.cjs');
+const {formatCycleReport,cycleHtml}=require('../src/lib/geo-cycle-report.cjs');
 const tracker=createSkillTracker(),bytes=Buffer.from('version 1');
 tracker.register('content-strategy',bytes);tracker.register('../secret',bytes);
 const call=(id,name)=>({id,function:{name:'skill',arguments:JSON.stringify({name})}});
@@ -33,5 +33,7 @@ const c=buildSkillLearning({slot,current,history:[row('2026-12-04T00:00:00Z',pri
 assert.deepEqual(c.catalog_changes,{added:['growth-learning'],updated:['content-strategy'],removed:[]});
 assert.equal(c.catalog_count,2);
 assert.equal(buildSkillLearning({slot,current,history:[],historyAvailable:true,catalog:inventory}).catalog_changes,null);
-assert(formatCycleReport({now:slot,audit:{status:'audit_unavailable',reviewed:0,selected:0,remaining:0}}).includes('المراجعة: غير مؤكد / غير مؤكد'));
+assert(formatCycleReport({now:slot,audit:{status:'audit_unavailable',reviewed:0,selected:0,remaining:0}}).includes('تمت مراجعة: غير مؤكد من غير مؤكد'));
+assert.equal(cycleHtml('🧠 عنوان\n<unsafe>&'),'<b>🧠 عنوان</b>\n&lt;unsafe&gt;&amp;');
+assert(cycleHtml(report).length<3800);
 console.log('PASS named skill version receipts, daily comparison, unknown/legacy counts, repeated failure proposals, no per-skill credit for shared attempts and concise Telegram report');

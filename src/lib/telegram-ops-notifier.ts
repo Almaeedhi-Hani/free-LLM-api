@@ -70,8 +70,9 @@ export async function markDelivery(key:string,state:'sent'|'uncertain',id?:numbe
  const result=await ledger('?delivery_key=eq.'+encodeURIComponent(key),'PATCH',{state,...(state==='sent'?{sent_at:new Date().toISOString(),...(id?{telegram_message_id:id}:{})}:{})},'return=representation');
  if(!Array.isArray(result)||result.length!==1||result[0].state!==state)throw Error('telegram_delivery_readback_unverified');
 }
-async function sendOne(cfg:NonNullable<ReturnType<typeof core.config>>,message:string,inline?:ReviewButton[][]){
- const r=await fetch('https://api.telegram.org/bot'+cfg.token+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:cfg.chat,text:message.slice(0,3800),link_preview_options:{is_disabled:true},...(inline?.length?{reply_markup:{inline_keyboard:inline}}:{})}),signal:AbortSignal.timeout(5000),redirect:'error',cache:'no-store'});
+async function sendOne(cfg:NonNullable<ReturnType<typeof core.config>>,message:string,inline?:ReviewButton[][],html=false){
+ if(html&&message.length>3800)throw Error('telegram_formatted_report_oversized');
+ const r=await fetch('https://api.telegram.org/bot'+cfg.token+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:cfg.chat,text:message.slice(0,3800),...(html?{parse_mode:'HTML'}:{}),link_preview_options:{is_disabled:true},...(inline?.length?{reply_markup:{inline_keyboard:inline}}:{})}),signal:AbortSignal.timeout(5000),redirect:'error',cache:'no-store'});
  const j=await r.json();if(!r.ok||j?.ok!==true||String(j.result?.chat?.id)!==cfg.chat||!Number.isSafeInteger(j.result?.message_id))throw Error('telegram_delivery_unconfirmed');return Number(j.result.message_id);
 }
 async function reconcileReviewSubscription(cfg:NonNullable<ReturnType<typeof core.config>>,now:string){
@@ -94,7 +95,7 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  const d=await snapshot(now);
  const since=new Date(Date.parse(now)-3*3600000).toISOString();
  const day=phase.dailyKey(now);
- const candidates:{key:string;kind:'daily'|'alert';text:string;inline_keyboard?:ReviewButton[][]}[]=[...(day?[{key:day,kind:'daily' as const,text:'الإحاطة اليومية\n'+core.render('/brief',{...d,healthSummary:phase.healthText(d)})}]:[]),...phase.alerts(d).map(x=>({...x,kind:'alert' as const}))];
+ const candidates:{key:string;kind:'daily'|'alert';text:string;inline_keyboard?:ReviewButton[][];html?:boolean}[]=[...(day?[{key:day,kind:'daily' as const,text:'الإحاطة اليومية\n'+core.render('/brief',{...d,healthSummary:phase.healthText(d)})}]:[]),...phase.alerts(d).map(x=>({...x,kind:'alert' as const}))];
  if(reviewEvidence.status==='saved_verified'||reviewEvidence.status==='unverified'){
   const [editorial,faq]=await Promise.all(['geo_publication_events','geo_faq_publication_events'].map((table,i)=>rows(table+'?select='+ (i?'id,after_draft,published_faq':'id,language,after_item')+'&status=eq.published&rolled_back_at=is.null&published_at=gte.'+encodeURIComponent(since)+'&order=id.asc&limit=1000')));
   const complete=editorial!==null&&faq!==null&&editorial.length<1000&&faq.length<1000;
@@ -120,11 +121,11 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  const audit=storedAudit??await runPostPublicationAudit(now).catch(()=>({status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]}));
  const [credit,tavily]=await creditPromise;
  const geminiText=await geminiQuotaText(now).catch(()=> 'Gemini: رصيد الحصة غير مؤكد');
- const balance=(v:CreditBalance)=>typeof v.remaining==='number'?'متبقي '+v.remaining+' من حصة '+v.plan+' | احتياطي '+v.reserve+' | '+(v.blocked?'متوقف: '+v.status:'متاح'):'غير مؤكد ('+v.status+')';
+ const balance=(v:CreditBalance)=>typeof v.remaining==='number'?'متبقٍ '+v.remaining+' من '+v.plan+' — '+(v.blocked?'متوقف: '+v.status:'متاح'):'غير مؤكد ('+v.status+')';
  // Learning is a separate outcome: report confirmed central-cycle learning even when no audit was due.
  if(reviewEvidence.skill_learning||(audit.status!=='already_checked'&&audit.status!=='nothing_due')){
-  const {formatCycleReport}=require('./geo-cycle-report.cjs') as {formatCycleReport:(v:Record<string,unknown>)=>string};
-  candidates.unshift({key:'geo-post-skill-audit:'+Math.floor(Date.parse(now)/(3*3600000)),kind:'alert',text:formatCycleReport({now,audit,translation,goals:goalProgress,learning:reviewEvidence.skill_learning,credit:'Firecrawl: '+balance(credit),tavily:'Tavily: '+balance(tavily),geminiText,label:opsStatus})});
+  const {formatCycleReport,cycleHtml}=require('./geo-cycle-report.cjs') as {formatCycleReport:(v:Record<string,unknown>)=>string;cycleHtml:(v:string)=>string};
+  candidates.unshift({key:'geo-post-skill-audit:'+Math.floor(Date.parse(now)/(3*3600000)),kind:'alert',html:true,text:cycleHtml(formatCycleReport({now,audit,translation,goals:goalProgress,learning:reviewEvidence.skill_learning,research:reviewEvidence.research_previous,credit:'Firecrawl: '+balance(credit),tavily:'Tavily: '+balance(tavily),geminiText,label:opsStatus}))});
  }
  // Reuse the existing signed tick and delivery ledger, no new schedule.
  if(process.env.TELEGRAM_OPS_ADVANCED_ENABLED==='true'){
@@ -149,7 +150,7 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  let sent=0,uncertain=0;
  for(const item of candidates.filter(x=>!seen.has(x.key)).slice(0,4)){
   if(!await claimDelivery(item.key,item.kind))continue;
-  try{const id=await sendOne(cfg,item.text,item.inline_keyboard);await markDelivery(item.key,'sent',id);sent++;}
+  try{const id=await sendOne(cfg,item.text,item.inline_keyboard,item.html);await markDelivery(item.key,'sent',id);sent++;}
   catch{uncertain++;try{await markDelivery(item.key,'uncertain');}catch{}}
  }
  return {status:uncertain?'delivery_uncertain':'checked',sent,uncertain,review_evidence:reviewEvidence,review_subscription:await subscription};

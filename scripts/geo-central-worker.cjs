@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),Module=require('node:modul
 const {validSlot,receiptId,readyCredentials}=require('../src/lib/geo-external-worker-contract.cjs');
 const root=path.resolve(__dirname,'..'),src=path.join(root,'src');
 const {SKILLS,skillVersion,buildSkillLearning}=require('../src/lib/geo-skill-learning.cjs');
+const {summarizeResearch,researchBrief}=require('../src/lib/geo-research-learning.cjs');
 function registerServerTypeScript(){
  const ts=require('typescript'),resolve=Module._resolveFilename;
  Module._resolveFilename=function(request,...args){
@@ -62,6 +63,15 @@ async function insertReceipt(origins,env,slot,kind,metadata){
  if(!Array.isArray(rows)||rows.length>1||rows.length===1&&rows[0].id!==id)throw Error('worker_receipt_unverified');
  return rows.length===1;
 }
+async function recordResearch(env,slot,artifact){
+ if(!trusted(env)||env.GITHUB_RUN_ATTEMPT!=='1'||!/^\d{1,18}$/.test(env.GITHUB_RUN_ID||'')||!validSlot(slot))throw Error('research_runner_unverified');
+ const origins=getOrigins(env),runId=env.GITHUB_RUN_ID;
+ const summary=await rest(origins,env,'audit_logs?select=metadata&id=eq.'+receiptId(slot,'summary')+'&action=eq.geo_external_worker_summary&limit=1');
+ if(!Array.isArray(summary)||summary.length!==1||summary[0].metadata?.run_id!==runId)throw Error('research_worker_summary_unverified');
+ const result=summarizeResearch(artifact,slot);
+ if(!await insertReceipt(origins,env,slot,'research',{run_id:runId,...result}))throw Error('research_receipt_conflict');
+ return {status:'saved',requests:result.requests};
+}
 async function run(env,workers,slot){
  if(!trusted(env)||env.GITHUB_RUN_ATTEMPT!=='1'||!/^\d{1,18}$/.test(env.GITHUB_RUN_ID||'')||!validSlot(slot))throw Error('worker_slot_or_runner_unverified');
  const check=await preflight(env,workers);if(check.status!=='ready'){log('GEO_EXTERNAL_WORKER_PREFLIGHT',check);throw Error('worker_credentials_unverified');}
@@ -98,6 +108,15 @@ async function run(env,workers,slot){
  const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
+ // Research follows the central worker in this existing workflow; report only
+ // the preceding slot's receipt, never claim it is a current-cycle result.
+ try{
+  const previous=new Date(Date.parse(slot)-10800000).toISOString().replace('.000Z','Z');
+  const rows=await rest(origins,env,'audit_logs?select=metadata&id=eq.'+receiptId(previous,'research')+'&action=eq.geo_external_worker_research&limit=1');
+  const m=Array.isArray(rows)&&rows.length===1?rows[0].metadata:null;
+  if(m?.slot===previous){const brief=researchBrief(m);if(brief)report.review.research_previous={slot:previous,...brief};}
+ }catch{}
+
  let catalog=[];
  for(const name of SKILLS){
   const file=path.join(root,'.opencode','skills',name,'SKILL.md');
@@ -122,10 +141,11 @@ async function main(){
  if(mode==='--check-modules'){loadWorkers();log('GEO_EXTERNAL_WORKER_MODULES',{status:'loaded',inference_requests:0});return;}
  if(!trusted(env))throw Error('worker_runner_untrusted');
  env.NODE_ENV='production';
+ if(mode==='--record-research'){const artifact=JSON.parse(fs.readFileSync(path.join(root,'market-intel','geo-persisted-results.json'),'utf8'));log('GEO_RESEARCH_LEARNING',await recordResearch(env,process.argv[3],artifact));return;}
  const workers=loadWorkers();
  if(mode==='--preflight'){log('GEO_EXTERNAL_WORKER_PREFLIGHT',await preflight(env,workers));return;}
  if(mode!=='--run')throw Error('worker_mode_invalid');
  await run(env,workers,process.argv[3]);
 }
 if(require.main===module)main().catch(()=>{log('GEO_EXTERNAL_WORKER_RESULT',{status:'failed_or_unconfirmed'});process.exitCode=1;});
-module.exports={loadWorkers,preflight,run,trusted,getOrigins};
+module.exports={loadWorkers,preflight,run,recordResearch,trusted,getOrigins};

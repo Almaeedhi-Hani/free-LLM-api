@@ -7,7 +7,7 @@ function validSlot(slot,now=Date.now()){
  return Number.isFinite(ms)&&new Date(ms).toISOString().replace('.000Z','Z')===slot&&ms%PERIOD===0&&ms<=now&&now-ms<PERIOD;
 }
 function receiptId(slot,kind){
- if(!['claim','summary'].includes(kind))throw Error('invalid_receipt_kind');
+ if(!['claim','summary','research'].includes(kind))throw Error('invalid_receipt_kind');
  const h=createHash('sha256').update('geo-external-worker-v1|'+kind+'|'+slot).digest('hex');
  return h.slice(0,8)+'-'+h.slice(8,12)+'-5'+h.slice(13,16)+'-a'+h.slice(17,20)+'-'+h.slice(20,32);
 }
