@@ -115,6 +115,7 @@ async function discover(x:Candidate,context?:OfficialSearchContext){
  const targets=x.kind==='editorial'?Array.from(new Set([x.item.related_service||x.item.target,...evidence.faqTopicTargets([title,x.item.primary_keyword||''].join(' '))])):evidence.faqTopicTargets(title);
  const query=officialSourceQueries({title,lang,target:targets[0],...(x.kind==='editorial'?{primary_keyword:x.item.primary_keyword}:{})})[0];
  const saved=(x.item.evidence_refs||[]).map(r=>evidence.safeUrl(r.url)).filter((u):u is string=>!!u);
+ const reviewed=x.kind==='editorial'&&x.item.status==='approved'?(x.item.verified_sources||[]).map(evidence.safeUrl).filter((u):u is string=>!!u):[];
  let discovered:string[]=[];
  if(query&&context){
   // Serialize requests from the four parallel candidates: one bounded shared
@@ -144,9 +145,11 @@ async function discover(x:Candidate,context?:OfficialSearchContext){
  }catch{context?.providers.add('bing:unavailable');}
  // Search snippets never become evidence: every candidate is fetched from
  // its allowlisted official origin and only live excerpts go to the skills.
- const base=evidence.selectOfficialCandidates(targets,saved,discovered);
- if(!context||!discovered.length)return base;
- return Array.from(new Set([discovered[0],...base,...discovered])).slice(0,3);
+ const base=evidence.selectOfficialCandidates(targets,[...reviewed,...saved],discovered);
+ // A prior specific official reference is a candidate only; fetch it live
+ // under the same three-URL cap, leaving room for fresh discovery.
+ const priorSpecific=reviewed.find(u=>new URL(u).pathname!=='/'||new URL(u).search.length>0);
+ return Array.from(new Set([...(priorSpecific?[priorSpecific]:[]),...(context&&discovered.length?[discovered[0]]:[]),...base,...discovered])).slice(0,3);
 }
 type SourcePage={url:string;sentences:string[]};
 async function check(x:Candidate,collectPacket?:(packet:SemanticPacket)=>void,collectPages?:(pages:SourcePage[])=>void,providedPages?:SourcePage[],allowCatalogRepair=true):Promise<Candidate>{

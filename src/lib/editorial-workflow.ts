@@ -14,6 +14,17 @@ const safeText=(v:unknown,min:number,max:number)=>typeof v==='string'&&v.trim().
 // Chinese ideographs carry substantially more meaning per character than English prose.
 // These minima validate unpublished draft substance only; human review is still required.
 const editorialMin=(lang:EditorialLocale,latin:number,chinese:number)=>lang==='zh'?chinese:latin;
+/** Bounds sent to the translation model, in the same order as localized
+ * fields. They describe the existing validator, not permission to pad facts. */
+export function editorialTranslationBounds(e:EditorialItem,lang:EditorialLocale):Array<[number,number]>{
+ const bounds:Array<[number,number]>=[[editorialMin(lang,12,6),170],[30,360],[editorialMin(lang,100,80),10000]];
+ for(const section of e.sections||[]){
+  bounds.push([editorialMin(lang,6,4),170],[editorialMin(lang,70,20),5000]);
+  for(const sub of section.subsections||[])bounds.push([editorialMin(lang,6,4),170],[editorialMin(lang,60,20),4000]);
+ }
+ for(const _ of e.internal_links||[])bounds.push([editorialMin(lang,5,3),120]);
+ return bounds;
+}
 /** Canonicalize known model-facing topic routes/IDs to existing service slugs.
  * Reject unknown routes downstream: never create a new service implicitly. */
 export function canonicalServiceTarget(value:string):string {

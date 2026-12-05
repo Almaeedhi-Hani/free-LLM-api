@@ -387,3 +387,13 @@ test('source-less candidates cannot consume the four existing repair slots',()=>
  assert.equal(r.repairInputStatus([inputs[5]],false),'repair_credential_missing');
  assert.equal(r.repairInputStatus([inputs[5]],true),'repair_inputs_ready');
 });
+
+test('official requirements in content lists are usable evidence, navigation and hidden list items are not',async()=>{
+ const e=require('../src/lib/telegram-ops-advanced-evidence.cjs');
+ const html='<nav><li>Navigation content should never become evidence.</li></nav><main><p>Investment registration is required before investment.</p><ul><li>Submit the company commercial registration document.</li><li hidden>Hidden misleading material must not be included.</li><li><a href="/x">A navigation link must not be included.</a></li></ul><dl><dd>Provide financial statements for the previous fiscal year.</dd></dl></main>';
+ const result=await e.page('https://misa.gov.sa/',async()=>new Response(html,{headers:{'content-type':'text/html'}}));
+ assert(result.includes('Submit the company commercial registration document'));
+ assert(result.includes('Provide financial statements for the previous fiscal year'));
+ assert(!result.some(x=>/navigation|hidden/i.test(x)));
+ assert.equal((await e.page('https://example.com/',async()=>{assert.fail('unapproved origin')})).length,0);
+});

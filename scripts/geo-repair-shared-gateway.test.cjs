@@ -171,6 +171,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{
    opts.onRequest();translationCalls++;
    const entries=JSON.parse(prompt).entries;
+   if(translationCalls===2){assert.equal(entries.length,1);assert.equal(entries[0].retry_feedback,'Preserve numeric values in each field exactly.');}
    return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:e.fields.map((f,i)=>translationCalls===1&&e.slot===1&&i===0?'bad':f)}))}};
   },proposalReview:assert.fail});
  assert.equal(checkedTranslations.requests,2);
