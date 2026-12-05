@@ -9,6 +9,12 @@ on:
       - 'src/lib/geo-audit-queue.cjs'
       - 'src/lib/geo-growth-context.ts'
       - 'scripts/geo-learning-context.test.cjs'
+      - 'src/lib/geo-skill-learning.cjs'
+      - 'scripts/geo-skill-learning.test.cjs'
+      - 'scripts/geo-central-worker.cjs'
+      - 'scripts/geo-central-worker.test.cjs'
+      - 'src/lib/geo-cycle-report.cjs'
+      - 'src/lib/telegram-ops-notifier.ts'
       - 'src/lib/provider-usage-observer.cjs'
       - 'src/lib/geo-gemini-quota-policy.cjs'
       - 'src/lib/geo-gemini-native-quota.cjs'
@@ -101,7 +107,7 @@ jobs:
       - name: Editorial review and publication gate integration
         run: npm run test:editorial
       - name: Verify quota pacing, exact service route contract and learning scope
-        run: node scripts/provider-usage-observer.test.cjs && node scripts/geo-generated-output-guard.test.cjs && node scripts/geo-learning-context.test.cjs
+        run: node scripts/provider-usage-observer.test.cjs && node scripts/geo-generated-output-guard.test.cjs && node scripts/geo-learning-context.test.cjs && node scripts/geo-skill-learning.test.cjs && node scripts/geo-central-worker.test.cjs
       - name: Verify staged Gemini quota policy and metadata discovery (fixtures only)
         run: node scripts/geo-gemini-quota-policy.test.cjs && node scripts/geo-gemini-native-quota.test.cjs
       - name: Verify shared task contract and bounded repair gateway

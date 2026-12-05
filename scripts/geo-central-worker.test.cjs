@@ -18,6 +18,7 @@ const orig=global.fetch;
 global.fetch=async(url,opts)=>{
  if(url.includes('provider-usage?'))return response({provider:'groq',blocked:false});
  if(url.includes('/audit_logs?select=id'))return response([{id:'existing'}]);
+ if(url.includes('/audit_logs?select=created_at,entity_id,metadata'))return response([]);
  if(url.includes('/audit_logs?on_conflict=')){
   const row=JSON.parse(opts.body);
   if(stored.has(row.id))return response([]);
@@ -40,6 +41,7 @@ global.fetch=async(url,opts)=>{
  const result=stored.get(receiptId(slot,'summary')).metadata;
  assert.equal(result.run_id,'123');assert.equal(result.review.translation.status,'translations_saved');
  assert.equal(result.audit.status,'saved_skill_audit');
+ assert.equal(result.review.skill_learning.current.cycles,1);assert.equal(result.review.skill_learning.inference_requests_added,0);
  await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
  assert.equal(calls.length,8);
  console.log('PASS external worker preflight, durable claim, exact ordering, single receipt, rerun rejection and lightweight notification');

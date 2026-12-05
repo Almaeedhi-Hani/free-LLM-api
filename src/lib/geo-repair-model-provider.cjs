@@ -136,11 +136,11 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-12000),startupMs:Math.min(40000,time-22000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
     if(attempt.data){
      out.reviewed=true;out.proposals=readProposals([attempt],entries);
-     note({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
+     note({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'opencode_agent',skill_calls:attempt.skillCalls||0,skill_refs:attempt.skillRefs||[]});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
      continue;
     }
-    note({provider:p.id,result:attempt.error||'opencode_no_result',engine:'opencode_agent',skill_calls:attempt.skillCalls||0});
+    note({provider:p.id,result:attempt.error||'opencode_no_result',engine:'opencode_agent',skill_calls:attempt.skillCalls||0,skill_refs:attempt.skillRefs||[]});
     // Never repeat a request already charged to the same provider.
     if(attempt.requests>0||out.requests>=limit)continue;
     // Fallback after a local runtime failure only. Do not bypass a quota,
