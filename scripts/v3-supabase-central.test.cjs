@@ -80,7 +80,9 @@ const notification=fs.readFileSync('src/app/api/geo/worker-notify/route.ts','utf
 assert(route.includes("process.env.GEO_EXTERNAL_WORKERS_ENABLED==='true'")&&route.includes("mode==='tick'&&!externalWorkers?runReviewEvidenceBatch()")&&route.includes("mode==='tick'&&!externalWorkers?review.then"));
 assert(route.includes("if(externalWorkers&&task==='W02')")&&route.includes("{external_workers:'true'}"));
 assert(worker.includes("insertReceipt(origins,env,slot,'claim'")&&worker.includes("worker_slot_already_claimed")&&worker.includes("GITHUB_RUN_ATTEMPT!=='1'"));
-assert(worker.includes("runReviewEvidenceBatch()")&&worker.includes("runGeoTranslations(slot)")&&worker.includes("runPostPublicationAudit(slot)")&&worker.includes("reconcileGrowthGoals("));
+assert(worker.includes("runReviewEvidenceBatch(history.repair)")&&worker.includes("runGeoTranslations(slot,history.translation)")&&worker.includes("runPostPublicationAudit(slot,history.audit)")&&worker.includes("reconcileGrowthGoals("));
+assert(worker.includes("historicalPerformance(rows,Date.parse(slot))")&&worker.includes("GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED===\'true\'")&&worker.includes("limit=32"),"Bounded historical read remains opt-in");
+assert(worker.indexOf("await insertReceipt(origins,env,slot,\'claim\'")<worker.indexOf("historicalPerformance(rows,Date.parse(slot))"),"History follows durable admission");
 assert(worker.indexOf("await insertReceipt(origins,env,slot,'claim'")<worker.indexOf("workers.runRadar("));
 assert(notification.includes("receiptId(body.slot,'summary')")&&notification.includes("runTelegramTick(body.slot,report.review,report.audit)"));
 assert(fs.readFileSync('src/lib/telegram-ops-notifier.ts','utf8').includes('storedAudit??await runPostPublicationAudit(now)'));
