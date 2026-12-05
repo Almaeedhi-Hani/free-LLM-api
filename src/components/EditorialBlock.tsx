@@ -21,7 +21,7 @@ export function EditorialBlock({items,lang,kind,target,inside=false}:{items:Edit
    }).slice(0,4).map(link=><DiscoveryLink key={link.node_id} href={localizedPath(lang,siteTopicPath(link.node_id)!)} title={link.anchor}/>)}
    {(!e.internal_links||e.internal_links.length===0)&&e.topic_node_id&&topicRelatedLiveNodes(e.topic_node_id).filter(node=>node.route!==target&&node.route!=='/services/'+target&&(node.route!=='/insights'||approvedEditorial(items,lang).some(a=>a.kind==='guide'||a.kind==='comparison'))).slice(0,3).map(node=><DiscoveryLink key={node.id} href={localizedPath(lang,node.route!)} title={node.primary_keyword[lang]}/>)}
    {e.risk_level==='high'&&e.approval_method==='automated'&&e.source_verification!=='independently_checked'&&<p><small>{lang==='ar'?'التفاصيل التنظيمية قيد التحقق.':lang==='zh'?'监管细节尚在核实。':'Regulatory details are being checked.'}</small></p>}
-   {Array.from(new Set([...(e.verified_sources||[]),...(e.cited_sources||[])])).map((url,i)=><p key={url}><a href={url} target="_blank" rel="noopener noreferrer nofollow">{e.source_verification==='independently_checked'||e.approval_method==='human'?(lang==='ar'?'المصدر':lang==='zh'?'来源':'Source'):(lang==='ar'?'مرجع مرتبط':lang==='zh'?'相关参考资料':'Related reference')} {i+1}</a></p>)}
+   {Array.from(new Set(e.approval_method==='automated'?(e.cited_sources||[]):(e.verified_sources||[]))).map((url,i)=><p key={url}><a href={url} target="_blank" rel="noopener noreferrer nofollow">{e.source_verification==='independently_checked'||e.approval_method==='human'?(lang==='ar'?'المصدر':lang==='zh'?'来源':'Source'):(lang==='ar'?'مرجع مرتبط':lang==='zh'?'相关参考资料':'Related reference')} {i+1}</a></p>)}
   </article>)}
  </section>;
 }
