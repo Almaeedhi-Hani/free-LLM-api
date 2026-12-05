@@ -24,7 +24,7 @@ type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
 type PortfolioSummary={reviewed:number;measurable:number;actionable:number;awaiting_publication:number;legacy_linked:number;duplicate_candidates:number;needs_scope:number;metric_candidates:number;excluded:number};
 type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number;lane?:string}>;upgrades:Array<{id:string;target:string}>;lanes:Record<string,number>};
-const {focusMeasuredGoals,learningSnapshot,reviewGoalPortfolio,legacyLane,processingHistory}=require('./geo-learning-context.cjs') as {processingHistory:(rows:unknown[]|null,nowMs:number)=>{cycles:number;translation:number[]|null;audit:number[]|null}|null;legacyLane:(g:AgentGoal)=>string;focusMeasuredGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit:number,signals:Record<string,{coverageDays:number;observedDays:number;impressions:number;clicks:number}>|null)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number;completedPublicationGoals?:number|null})=>Record<string,unknown>};
+const {focusMeasuredGoals,learningSnapshot,reviewGoalPortfolio,legacyLane,processingHistory}=require('./geo-learning-context.cjs') as {processingHistory:(rows:unknown[]|null,nowMs:number)=>{cycles:number;translation:number[]|null;audit:number[]|null;attempts:number[];unknown:number[];zeroOutcome:number[];queue:number[]|null;topRejections:Array<[string,number]>}|null;legacyLane:(g:AgentGoal)=>string;focusMeasuredGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit:number,signals:Record<string,{coverageDays:number;observedDays:number;impressions:number;clicks:number}>|null)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number;completedPublicationGoals?:number|null})=>Record<string,unknown>};
 type EditorialItemLike={evidence_ids?:string[]};
 const LANGS=['ar','en','zh'] as const;
 const day=86400000;
@@ -88,7 +88,7 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   read('content',()=>getContent()),
   read('feedback',()=>getGeoFeedbackIndex()),
   read('completed_goals',()=>readRows<AgentGoal>('agent_goals',{select:'id,title,success_metrics,status,completed_at',status:'eq.done',completed_at:'gte.'+new Date(now.getTime()-28*day).toISOString()})),
-  read('worker_history',()=>readRows<{created_at:string;metadata:unknown}>('audit_logs',{select:'created_at,metadata',action:'eq.geo_external_worker_summary',created_at:'gte.'+new Date(now.getTime()-day).toISOString(),order:'created_at.asc'},32))
+  read('worker_history',()=>readRows<{created_at:string;entity_id:string;metadata:unknown}>('audit_logs',{select:'created_at,entity_id,metadata',action:'eq.geo_external_worker_summary',created_at:'gte.'+new Date(now.getTime()-day).toISOString(),order:'created_at.asc'},32))
  ]);
  // If reviewer memory is unavailable, no potentially rejected text is sent.
  if(!memory)return {status:'partial',items:[],sources};
@@ -151,12 +151,16 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
    // A last-tick snapshot is NOT a 24-hour translation total. Prefer the
    // saved worker receipts; preserve unknown when coverage is unavailable.
    delete learning.site_translation_24h;
+   delete learning.site_audit_24h;
    const snippet=JSON.stringify({...learning,site_worker_history_24h:history?.cycles??null});
    if(snippet.length<=290)push({id:'learning_'+lang,type:'learning',source:'stored_processing_outcomes',language:lang,name:'Historical processing outcomes; not factual verification or traffic',snippet,observed_at:now.toISOString()});
   }
   // The model sees bounded numeric process outcomes, never reviewer text,
   // customer data, provider prompts or invented causal conclusions.
-  if(history)push({id:'processing_'+lang,type:'learning',source:'geo_external_worker_summary',language:lang,name:'Sitewide 24h saved worker outcomes; coverage is observed cycles',snippet:JSON.stringify({cycles:history.cycles,translation_fields:'cycles,created,updated,requests,missing',translation:history.translation,audit_fields:'cycles,reviewed,repaired,uncertain,requests,remaining',audit:history.audit}),observed_at:now.toISOString()});
+  if(history){
+   push({id:'processing_'+lang,type:'learning',source:'geo_external_worker_summary',language:lang,name:'Sitewide 24h: saved outcomes; all reported attempts',snippet:JSON.stringify({cycles:history.cycles,t:history.translation,a:history.audit,calls:history.attempts,unknown:history.unknown,zero:history.zeroOutcome,queue:history.queue}),observed_at:now.toISOString()});
+   if(history.topRejections.length)push({id:'processing_rejections_'+lang,type:'learning',source:'worker_rejection_counts',language:lang,name:'Translation validation rejection events (not unique items)',snippet:JSON.stringify(history.topRejections),observed_at:now.toISOString()});
+  }
   const liveTitles=published.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const pendingTitles=pending.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const liveFaq=(content?.faqs||[]).filter(f=>inferFeedbackLanguage(f.q)===lang&&!excludesFaq(memory,f.q)&&clean(f.q)).slice(-1).map(f=>short(f.q,65));
