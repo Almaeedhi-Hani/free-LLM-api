@@ -397,3 +397,17 @@ test('official requirements in content lists are usable evidence, navigation and
  assert(!result.some(x=>/navigation|hidden/i.test(x)));
  assert.equal((await e.page('https://example.com/',async()=>{assert.fail('unapproved origin')})).length,0);
 });
+
+test('official source reads coalesce concurrent duplicates within one stage, fail closed and never persist across stages',async()=>{
+ const {cyclePageReader}=require('../src/lib/telegram-ops-advanced-evidence.cjs');
+ const url='https://misa.gov.sa/',other='https://mc.gov.sa/';
+ const calls=[];
+ const reader=cyclePageReader(async u=>{calls.push(u);if(u===other)throw Error('unavailable');return ['Official source excerpt.'];});
+ const results=await Promise.all([reader.read(url),reader.read(url),reader.read(other),reader.read(other),reader.read('https://example.com/')]);
+ assert.deepEqual(results,[['Official source excerpt.'],['Official source excerpt.'],[],[],[]]);
+ assert.equal(calls.length,2);assert.deepEqual(reader.stats(),{fetched:2,reused:2});
+ assert.deepEqual(await reader.read(other),[]);
+ assert.equal(calls.length,2);
+ const next=cyclePageReader(async u=>{calls.push(u);return ['Fresh official excerpt.'];});
+ assert.deepEqual(await next.read(url),['Fresh official excerpt.']);assert.equal(calls.length,3);
+});
