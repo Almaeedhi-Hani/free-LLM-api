@@ -30,3 +30,9 @@ const leaked={...next,goldenParagraph:'نُشر هذا المحتوى آليًا
 for(const sel of [{kind:'full'},{kind:'index'},{kind:'locale',locale:'en'},{kind:'topic',topic:'faq'},{kind:'page',locale:'en',page:'/insights/fixture-guide'}]){const out=renderKnowledge(leaked,sel,site,[]);assert(out);for(const marker of ['Publication method:','Source status:','not independently verified','Automatically published','Leaked fixture','leaked-fixture','leaked question','نُشر هذا المحتوى'])assert(!out.includes(marker),marker);}
 assert.equal(renderKnowledge(leaked,{kind:'page',locale:'en',page:'/insights/leaked-fixture'},site,[]),null);
 console.log('PASS knowledge export contains no publishing boilerplate or leaked dynamic copy');
+
+const {violations}=require('./check-public-copy.cjs');
+assert(violations('نُشر هذا المحتوى آليًا، وقد لا تكون مصادره متحققة استقلاليًا.').length);
+assert(violations('Publication method: automated').length);
+assert(!violations('The company requires an authorised signatory.').length);
+assert(!violations(renderKnowledge(leaked,{kind:'full'},site,[])).length);

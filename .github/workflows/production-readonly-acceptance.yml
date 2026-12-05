@@ -39,3 +39,10 @@ jobs:
           SEO_TEST_BASE_URL: https://free-llm-api-1-didl.onrender.com
           SITE_URL: https://free-llm-api-1-didl.onrender.com
         run: node scripts/check-public-seo.cjs
+
+      - name: Scan all live sitemap pages and every public LLM knowledge feed after deployment
+        if: github.event_name != 'pull_request'
+        env:
+          SEO_TEST_BASE_URL: https://free-llm-api-1-didl.onrender.com
+          SITE_URL: https://free-llm-api-1-didl.onrender.com
+        run: node scripts/check-public-copy.cjs
