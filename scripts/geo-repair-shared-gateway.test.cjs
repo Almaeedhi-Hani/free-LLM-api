@@ -35,6 +35,16 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   }finally{workspace.cleanup();fs.rmSync(fixtureRoot,{recursive:true,force:true});}
  }
  const task=require('../src/lib/geo-task-contract.cjs');
+ const queueNow='2026-12-05T12:00:00.000Z',previousAt='2026-12-05T09:00:00.000Z',jobs=[{id:'a',digest:'v1'},{id:'b',digest:'v1'},{id:'c',digest:'v2'}];
+ const previousSelections={a:{digest:'v1',at:previousAt},c:{digest:'v1',at:previousAt},removed:{digest:'v1',at:previousAt}};
+ assert.equal(task.translationQueueAge(jobs[0],previousSelections,{},Date.parse(queueNow)),previousAt);
+ assert.equal(task.translationQueueAge(jobs[1],previousSelections,{},Date.parse(queueNow)),'');
+ assert.equal(task.translationQueueAge(jobs[2],previousSelections,{c:previousAt},Date.parse(queueNow)),'');
+ const receipts=task.nextTranslationSelections(jobs,[jobs[0]],previousSelections,queueNow);
+ assert.deepEqual({...receipts},{a:{digest:'v1',at:queueNow}});
+ assert.equal(task.translationQueueAge(jobs[0],receipts,{},Date.parse(queueNow)),queueNow);
+ assert.equal(task.translationQueueAge(jobs[1],{b:{digest:'v1',at:'2099-01-01'}},{},Date.parse(queueNow)),'');
+ console.log('PASS version-bound translation selection rotation does not count deferred work as inference');
  const auditTask=JSON.stringify({task:'Audit the full published visitor copy',entries:[{slot:0}]});
  assert.equal(task.taskKind(auditTask),'audit');
  assert.equal(task.taskKind('fixture'),null);
