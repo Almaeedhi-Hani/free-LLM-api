@@ -19,30 +19,43 @@ const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 // Read only completed, saved worker summaries. Avoid treating a repeated
 // run, an attempted model response or a last-tick count as 24h performance.
 function processingHistory(rows,nowMs){
- if(!Array.isArray(rows)||rows.length>=1000||!Number.isFinite(nowMs))return null;
+ if(!Array.isArray(rows)||rows.length>=32||!Number.isFinite(nowMs))return null;
  const slots=new Map();
  for(const row of rows){
-  const at=Date.parse(row?.created_at),m=row?.metadata;
-  if(!Number.isFinite(at)||at>nowMs||nowMs-at>=86400000||!m||typeof m!=='object')continue;
-  const slot=Math.floor(at/PERIOD);
-  if(slots.has(slot))continue; // earliest confirmed summary is the canonical receipt
-  slots.set(slot,{at,m});
+  const at=Date.parse(row?.created_at),slot=Date.parse(row?.entity_id),m=row?.metadata;
+  // Use the durable UTC cycle identity, never the receipt arrival bucket.
+  if(!Number.isFinite(at)||!Number.isFinite(slot)||slot%PERIOD!==0||slot>at||at>nowMs||nowMs-slot>=86400000||at-slot>=PERIOD||!m||typeof m!=='object')continue;
+  const prev=slots.get(slot);
+  if(!prev||at<prev.at)slots.set(slot,{slot,at,m});
  }
- const summaries=[...slots.values()].sort((a,b)=>a.at-b.at);
- let tr=0,ar=0,created=0,updated=0,treq=0,reviewed=0,repaired=0,uncertain=0,areq=0;
- let missing=null,remaining=null;
+ const summaries=[...slots.values()].sort((a,b)=>a.slot-b.slot);
+ let tr=0,ar=0,created=0,updated=0,treq=0,reviewed=0,repaired=0,uncertain=0,areq=0,unknownT=0,unknownA=0,zeroT=0,zeroA=0;
+ let missing=null,remaining=null,ready=null,cooling=null;
+ const rejectionKeys=['translation_slot_missing','translation_locale_mismatch','translation_faq_quality','translation_editorial_schema','translation_fields_invalid','translation_numeric_mismatch','translation_duplicate','translation_source_policy','translation_not_saved'];
+ const rejects=Object.fromEntries(rejectionKeys.map(k=>[k,0]));
  for(const {m} of summaries){
   const t=m.review?.translation,a=m.audit;
-  if(['translations_saved','nothing_due'].includes(t?.status)&&[t.created,t.updated,t.requests].every(x=>count(x)!==null)){
-   tr++;created+=t.created;updated+=t.updated;treq+=t.requests;
+  // Count real bounded attempts even if nothing was saved. Unknown is not zero.
+  const tCalls=count(t?.requests),aCalls=count(a?.requests);
+  if(tCalls!==null&&tCalls<=4)treq+=tCalls;else unknownT++;
+  if(aCalls!==null&&aCalls<=4)areq+=aCalls;else unknownA++;
+  if(['translations_saved','nothing_due'].includes(t?.status)&&[t.created,t.updated].every(x=>count(x)!==null)&&t.created+t.updated<=6){
+   tr++;created+=t.created;updated+=t.updated;
    if(count(t.remainingMissing)!==null)missing=t.remainingMissing;
+   else if(t.status==='nothing_due'&&t.missing===0)missing=0;
   }
-  if(['saved_skill_audit','saved_partial_audit'].includes(a?.status)&&[a.reviewed,a.repaired,a.uncertain,a.requests].every(x=>count(x)!==null)){
-   ar++;reviewed+=a.reviewed;repaired+=a.repaired;uncertain+=a.uncertain;areq+=a.requests;
+  if(tCalls>0&&tCalls<=4&&(t?.status!=='translations_saved'||t.created+t.updated===0))zeroT++;
+  // Rejections are bounded diagnostic counts, not unique tasks or successful saves.
+  for(const k of rejectionKeys){const n=count(t?.rejected?.[k]);if(n!==null&&n<=100)rejects[k]+=n;}
+  if(['saved_skill_audit','saved_partial_audit','nothing_due'].includes(a?.status)&&[a.reviewed,a.repaired,a.uncertain].every(x=>count(x)!==null&&x<=4)&&a.repaired<=a.reviewed){
+   ar++;reviewed+=a.reviewed;repaired+=a.repaired;uncertain+=a.uncertain;
    if(count(a.remaining)!==null)remaining=a.remaining;
+   if(count(a.readyRemaining)!==null&&count(a.cooldownRemaining)!==null&&a.readyRemaining+a.cooldownRemaining===a.remaining){ready=a.readyRemaining;cooling=a.cooldownRemaining;}else{ready=null;cooling=null;}
   }
+  if(aCalls>0&&aCalls<=4&&(!['saved_skill_audit','saved_partial_audit'].includes(a?.status)||a.repaired===0))zeroA++;
  }
- return {cycles:summaries.length,translation:tr?[tr,created,updated,treq,missing]:null,audit:ar?[ar,reviewed,repaired,uncertain,areq,remaining]:null};
+ const topRejections=Object.entries(rejects).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,3);
+ return {cycles:summaries.length,translation:tr?[tr,created,updated,treq,missing]:null,audit:ar?[ar,reviewed,repaired,uncertain,areq,remaining]:null,attempts:[treq,areq],unknown:[unknownT,unknownA],zeroOutcome:[zeroT,zeroA],queue:ready===null?null:[ready,cooling],topRejections};
 }
 function learningSnapshot(content,{nowMs,goals,opportunities,live,pending,completedPublicationGoals}){
  const t=content?.geoTranslationProgress;
