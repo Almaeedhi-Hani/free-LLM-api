@@ -6,6 +6,7 @@ on:
       - 'scripts/geo-official-evidence.test.cjs'
       - 'src/lib/geo-claim-evidence.ts'
       - 'src/lib/geo-learning-context.cjs'
+      - 'src/lib/geo-audit-queue.cjs'
       - 'src/lib/geo-growth-context.ts'
       - 'scripts/geo-learning-context.test.cjs'
       - 'src/lib/provider-usage-observer.cjs'
