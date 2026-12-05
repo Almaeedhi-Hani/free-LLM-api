@@ -347,7 +347,8 @@ test('known fee-boundary FAQ uses actual deployed disclosure and remains exact-p
  const refs=[{url:catalog.url,kind:'first_party_catalog'}];const receipt=await e.livePublicationReceipt([answer],result.proofs,refs,lane,catalog,()=>assert.fail('catalog proof needs no external request'));
  assert(receipt);assert(!e.matchPublication([answer+' Guaranteed approval.'],[],lane,catalog).complete);
  assert.equal(await e.livePublicationReceipt([answer],result.proofs,refs,lane,{...catalog,sentences:[]},()=>assert.fail()),null);
- const quality=load('src/lib/geo-draft-quality.ts',require);assert(quality.assessGeoDraftCopy(q,answer).publishable);
+ const policy=load('src/lib/public-copy-policy.ts',p=>{assert.equal(p,'../data/public-copy-policy.json');return require('../src/data/public-copy-policy.json');});
+ const quality=load('src/lib/geo-draft-quality.ts',p=>{if(p==='./public-copy-policy')return policy;return require(p);});assert(quality.assessGeoDraftCopy(q,answer).publishable);
  const worker=fs.readFileSync('src/lib/telegram-ops-advanced-evidence.ts','utf8');
  assert(worker.includes('autoPublicationBlockReason(verified,true)===null')&&worker.includes('reviewContentPolicy(x)'));
  assert(fs.readFileSync('src/lib/telegram-ops-advanced.ts','utf8').includes('review_preflight.archived===true'));
