@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Next 16 blocks development HMR from the loopback browser fixture.
+  // This is a development-only host allowlist, not a production CORS change.
+  allowedDevOrigins: ['127.0.0.1'],
   compress: true,
   async rewrites(){
     return {beforeFiles:[{source:'/llms.txt',destination:'/api/llm-index'}],afterFiles:[],fallback:[]};
