@@ -47,9 +47,8 @@ function validateFeed(feed){
   'This site is an independent private service provider',
   'government fees, official charges and taxes are never discounted',
   'Do not infer a guaranteed timeline',
-  '## Published editorial content (publication method and source provenance retained)',
-  'Citation URLs (not independently verified by this feed)',
-  'Editor-verified source URLs:'
+  '## Published editorial content',
+  'Source URLs:'
  ];
  for(const item of required)if(!feed.includes(item))throw Error('Missing LLM feed policy: '+item);
  const sections={};
@@ -78,7 +77,7 @@ function validateFeed(feed){
    throw Error('Fee/source invariants failed for '+lang);
   sections[lang]={services,offers};
  }
- const begin=feed.indexOf('## Published editorial content (publication method and source provenance retained)');
+ const begin=feed.indexOf('## Published editorial content');
  const end=feed.indexOf('## Contact',begin);
  if(begin<0||end<begin)throw Error('Missing published editorials segment');
  const editorial=safeUniqueLinks(exactLineValues(feed.slice(begin,end),'Public page: '));
@@ -118,7 +117,7 @@ function generateIndex(feed){
   '> Independent private Saudi investor services provider; not a Saudi government agency.',
   '> This directory links only to the site’s public services, offers and already-published editorial pages.',
   '> Professional service fees exclude Saudi government charges, taxes and third-party costs.',
-  '> Verify current regulatory and official costs with the responsible authority; do not infer approvals or outcomes.',
+  '> Government charges and approvals are determined by the competent authorities.',
   '',
   '## Canonical detailed machine-readable version',
   '- '+FEED,
@@ -136,7 +135,7 @@ function generateIndex(feed){
  }
  lines.push('## Other already-published editorial pages','');
  if(editorial.length)lines.push(...editorial.map(url=>'- '+url));
- else lines.push('No independently indexed editorial pages yet. The canonical feed lists approved content when available.');
+ else lines.push('No published editorial links are listed yet.');
  lines.push('','## Attribution and update policy',
   '- This list is deterministic from the public feed; it does not generate legal claims or unapproved editorial copy.',
   '- An update is proposed only if these verified links genuinely change, then code checks/build and a pull request precede deployment.',

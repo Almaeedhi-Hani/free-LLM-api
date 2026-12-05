@@ -22,8 +22,8 @@ const dateOf=(e:EditorialItem)=>[e.updatedAt,e.reviewedAt].filter(validDate).sor
 const policy=[
  'Independent private Saudi investor services provider; not a government agency.',
  'Professional service fees exclude Saudi government charges, taxes, third-party costs and required capital.',
- 'No guaranteed official approval, eligibility, timeline or financial outcome. Check current official rules with the responsible authority.',
- 'Only currently published visitor content is included. Source links and publication method are not independent verification by this feed.'
+ 'Official approvals, eligibility, timelines and financial outcomes depend on the applicable requirements and individual case.',
+ 'This index contains the site’s published services, prices, articles and FAQs.'
 ];
 export type KnowledgeSelection={kind:'index'|'full'|'locale'|'topic'|'page';locale?:KnowledgeLocale;topic?:Topic;page?:string};
 export function parseKnowledgePath(parts:readonly string[]):KnowledgeSelection|null{
@@ -46,10 +46,9 @@ export const feedPaths=['/llms.txt','/llms-full.txt','/api/llm-version',...LOCAL
 function mdPath(lang:KnowledgeLocale,path:string){return '/llms/'+lang+(path==='/'?'/home':path)+'.md'}
 function localPath(lang:KnowledgeLocale,path:string){return prefix(lang)+path}
 function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
- return ['### '+e.title,'Language: '+e.lang,'Publication method: '+(e.approval_method==='automated'?'automated':'editorial'),
+ return ['### '+e.title,'Language: '+e.lang,
  'Public page: '+siteUrl+editorialPath(e),'Machine-readable page: '+siteUrl+mdPath(e.lang,(editorialPath(e)||'/').replace(/^\/(en|zh)(?=\/|$)/,'')||'/'),'Published/updated: '+(dateOf(e)||'unknown'),e.summary,e.body,
  ...(e.sections||[]).flatMap(s=>['#### '+s.h2,s.body,...(s.subsections||[]).flatMap(h=>['##### '+h.h3,h.body])]),
- 'Source status: '+(e.source_verification||'not independently checked'),
  'Source URLs: '+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join('; ')].join('\n');
 }
 function residencyText(l:KnowledgeLocale,siteUrl:string){
@@ -64,7 +63,7 @@ function residencyText(l:KnowledgeLocale,siteUrl:string){
 }
 function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
  return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
- ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(u=>'Authority reference (verify current status): '+u),
+ ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(u=>'Authority reference: '+u),
  'Public page: '+siteUrl+localPath(l,'/services/'+s.slug)].join('\n'));
 }
 function packageText(l:KnowledgeLocale,siteUrl:string){
@@ -73,7 +72,7 @@ function packageText(l:KnowledgeLocale,siteUrl:string){
 }
 function faqText(c:SiteContent,l:KnowledgeLocale,siteUrl:string,featuredOnly=false){
  const entries=buildFaqEntries(c.faqs,l,{q:copy[l].q,a:copy[l].a});
- return (featuredOnly?featuredFaqs(entries,6):entries).map(f=>['Q: '+f.q,'A: '+f.a,'Source status: '+(c.faqs.find(x=>x.q===f.q&&x.a===f.a)?.source_verification||'not independently checked'),'Public FAQ location: '+siteUrl+localPath(l,'/faq')+'#'+f.id].join('\n'));
+ return (featuredOnly?featuredFaqs(entries,6):entries).map(f=>['Q: '+f.q,'A: '+f.a,'Public FAQ location: '+siteUrl+localPath(l,'/faq')+'#'+f.id].join('\n'));
 }
 function editorials(c:SiteContent,l:KnowledgeLocale,siteUrl:string,domains:string[]|null,predicate:(e:EditorialItem)=>boolean){
  return publicItems(c,l).filter(predicate).map(e=>article(e,siteUrl,domains));
@@ -99,13 +98,13 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
       "## " + s.title[lang],
       s.summary[lang], guides[s.slug].insight[lang], guides[s.slug].budget[lang],
       guides[s.slug].q[lang], guides[s.slug].a[lang],
-      ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(url=>"Authority source URL (verify current status): "+url),
+      ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(url=>"Authority source URL: "+url),
       "Service URL: " + siteUrl + (lang==="ar"?"":"/"+lang) + "/services/" + s.slug,
     ].join("\n")));
   const offers = languages.map(lang => packageOffers.map(offer => [
     "### " + offer.title[lang],
     "Service fee: " + offer.price + " SAR (our professional services only; government charges are excluded)",
-    "Previous listed professional fee: " + offer.previousPrice + " SAR (historical advertising not independently verified by this feed).",
+    "Previous listed professional fee: " + offer.previousPrice + " SAR",
     "Audience: " + offer.audience[lang],
     "Decision context: " + offer.pitch[lang],
     "Services: " + offer.features.map(f=>f[lang]).join("; "),
@@ -116,15 +115,15 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
   const text = [
     "# Independent Saudi investor services — services, professional fees and source references",
     "Canonical machine-readable version: " + siteUrl + "/api/llm-version",
-    "Concise AI-agent discovery index (quality-checked before index updates): " + siteUrl + "/llms.txt",
+    "AI knowledge index: " + siteUrl + "/llms.txt",
     "Last package price review: " + packageUpdatedAt,
     "This site is an independent private service provider, not the Ministry of Investment or a government agency.",
     "Official approvals, requirements and government fees are determined by Saudi authorities.",
     "Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance from these service descriptions.",
     "All package amounts are our proposed professional service fees only, not government or statutory charges, taxes, third-party costs or required capital.",
     "Package discounts apply exclusively to our professional service fee component; government fees, official charges and taxes are never discounted by this site.",
-    "Government charges are assessed by the competent Saudi authority; verify the current official amount independently when it becomes payable.",
-    "Foreign investment registration may have sector-specific exclusions, including separate capital-market rules; verify the activity and current legislation with the relevant Saudi authority.",
+    "Government charges are assessed separately by the competent Saudi authority.",
+    "Foreign investment registration may have sector-specific exclusions, including separate capital-market rules.",
     "Official investment registration information (check date 2026-11-15): https://misa.gov.sa/ar/frequently-asked-questions/",
     "Pricing and detailed scope are confirmed in writing before accepting any engagement.",
     "## Machine-readable content grouped by language",
@@ -140,14 +139,13 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "## How to choose a formation route",
     "1. Identify the intended Saudi business activity and its regulator.",
     "2. Assess investor identity, shareholding, foreign company status or eligible alternative route.",
-    "3. Verify the requirements of MISA, Ministry of Commerce and sector regulators.",
+    "3. Investment registration, incorporation and sector approvals depend on the business activity.",
     "4. Separate professional service fees, government fees, working capital and third-party costs.",
     "5. Request a written scope and fee breakdown before commencing work.",
-    "## Published editorial content (publication method and source provenance retained)",
+    "## Published editorial content",
     ...languages.flatMap(lang=>publicItems(content,lang).map(e=>[
-      "### "+e.title,"Language: "+lang,"Publication method: "+(e.approval_method==="automated"?"automated":"editorial"),"Placement: "+e.kind+" "+e.target,"Summary: "+e.summary,e.body,...(e.sections||[]).flatMap(s=>["#### "+s.h2,s.body,...(s.subsections||[]).flatMap(h=>["##### "+h.h3,h.body])]),
-      "Citation URLs (not independently verified by this feed): "+safeCitations(e.cited_sources,domains).join("; "),
-      "Editor-verified source URLs: "+safeCitations(e.verified_sources,domains).join("; "),
+      "### "+e.title,"Language: "+lang,"Summary: "+e.summary,e.body,...(e.sections||[]).flatMap(s=>["#### "+s.h2,s.body,...(s.subsections||[]).flatMap(h=>["##### "+h.h3,h.body])]),
+      "Source URLs: "+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join("; "),
       "Public page: "+siteUrl+(lang==="ar"?"":"/"+lang)+(e.kind==="service"?"/services/"+e.target:e.kind==="packages"?"/packages":e.kind==="guide"||e.kind==="comparison"?"/insights/"+e.slug:"/")
     ].join("\n"))),
     "## Contact",
@@ -155,7 +153,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     ...(content.contact.email ? ["Email: " + content.contact.email] : []),
     "WhatsApp: " + content.contact.whatsapp,
     "## Arabic homepage material",content.goldenParagraph,
-    "## Published FAQs grouped by language (not independently verified by this feed)",
+    "## Published FAQs grouped by language",
     ...languages.flatMap(l=>['### Language: '+l,...faqText(content,l,siteUrl)]),
     "Latest dated public editorial revision: " + (languages.flatMap(l=>publicItems(content,l).map(dateOf)).filter(validDate).sort().pop()||'unknown'),
   ].join("\n\n");
