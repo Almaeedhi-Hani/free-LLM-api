@@ -23,7 +23,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const lang = getLocale();
+  const lang = await getLocale();
   const content = await getContent();
   const { contact } = content;
   const whatsappHref=whatsAppUrlForLanguage(contact,lang);

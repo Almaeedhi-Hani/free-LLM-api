@@ -101,6 +101,9 @@ jobs:
         run: |
           NODE_PATH=/tmp/cinematic-tools/node_modules node scripts/cinematic-homepage.browser.cjs
           NODE_PATH=/tmp/cinematic-tools/node_modules node scripts/investor-experience.browser.cjs
+      - name: Report fixture runtime errors on browser failure
+        if: failure()
+        run: tail -100 /tmp/cinematic-dev.log
       - name: Upload screenshots and browser results
         if: always()
         uses: actions/upload-artifact@v4

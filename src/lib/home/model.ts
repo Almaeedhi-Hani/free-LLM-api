@@ -6,7 +6,7 @@ import {buildFaqEntries,featuredFaqs} from "@/lib/faq-center";
 
 /** Server-only homepage data preparation and structured data. */
 export async function loadHomeModel() {
-  const lang = getLocale();
+  const lang = await getLocale();
   const content = await getContent();
   const t = copy[lang];
   const serviceList = services;

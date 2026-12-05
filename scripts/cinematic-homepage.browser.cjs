@@ -26,6 +26,12 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
       });
       const page=await context.newPage();
       const name=lang.id+'-'+viewport.width;
+      const diagnostics=[];
+      const capture=(kind,value)=>{if(diagnostics.length<40)diagnostics.push({kind,value:String(value).slice(0,700)});};
+      page.on('pageerror',e=>capture('pageerror',e.message));
+      page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')capture(m.type(),m.text());});
+      page.on('requestfailed',r=>{if(new URL(r.url()).origin===origin)capture('requestfailed',new URL(r.url()).pathname+' '+r.failure()?.errorText);});
+      page.on('response',r=>{if(r.status()>=400&&new URL(r.url()).origin===origin)capture('http_error',r.status()+' '+new URL(r.url()).pathname);});
       try {
         const response=await page.goto(base+lang.path,{waitUntil:'domcontentloaded',timeout:90000});
         assert.equal(response.status(),200,name);
@@ -261,6 +267,10 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
           await page.screenshot({path:path.join(output,name+'-residency.png'),fullPage:true,animations:'disabled'});
         }
         console.log('PASS',name);
+      }catch(error){
+        console.error('BROWSER_FAILURE '+JSON.stringify({name,url:page.url(),diagnostics,document:await page.evaluate(()=>({lang:document.documentElement.lang,dir:document.documentElement.dir,dialog:document.querySelector('[aria-labelledby="cookie-title"]')?.textContent||null,buttons:[...document.querySelectorAll('button')].slice(0,20).map(b=>b.textContent),scripts:[...document.scripts].map(s=>s.getAttribute('src')).filter(Boolean).slice(0,25),consentPresent:document.cookie.includes('site-cookie-consent=')})).catch(()=>null)}));
+        await page.screenshot({path:path.join(output,name+'-failure.png'),fullPage:true}).catch(()=>{});
+        throw error;
       }finally{await context.close();}
     }
   }finally{

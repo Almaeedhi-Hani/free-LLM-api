@@ -6,7 +6,7 @@ import { guides, guideLabels } from "@/lib/service-guides";
 import { siteUrl } from "@/lib/site-seo";
 
 export async function loadServiceModel(slug:string) {
-  const lang = getLocale();
+  const lang = await getLocale();
   const content = await getContent();
   const t = copy[lang];
   const serviceList = services;

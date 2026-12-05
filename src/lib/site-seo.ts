@@ -4,8 +4,8 @@ import { services, copy } from "./service-catalog";
 export const siteUrl = (
   process.env.SITE_URL || "https://free-llm-api-1-didl.onrender.com"
 ).replace(/\/$/, "");
-export function pageMetadata(slug?: string): Metadata {
-  const lang = getLocale();
+export async function pageMetadata(slug?: string): Promise<Metadata> {
+  const lang = await getLocale();
   const service = services.find((s) => s.slug === slug);
   const path = service ? `/services/${service.slug}` : "/";
   const title = service
