@@ -29,7 +29,7 @@ const snapshots=[observation('one','2026-12-05T06:00:00Z'),observation('two','20
 const research=planCompetitorQueryResearch([rival],snapshots,kw,[],marketNow);
 assert.equal(research.length,1);
 assert.deepEqual(research[0].related_keywords,['alias-a']);
-assert.equal(planCompetitorQueryResearch([rival],snapshots,kw,[opp('existing',['alias-b'])],marketNow).length,0);
+assert.equal(planCompetitorQueryResearch([rival],snapshots,kw,[{...opp('existing',['alias-b']),title:'Existing keyword opportunity'}],marketNow).length,0);
 assert.equal(planCompetitorQueryResearch([rival],[snapshots[0],observation('same','2026-12-05T07:00:00Z')],kw,[],marketNow).length,0);
 assert.equal(planCompetitorQueryResearch([rival],[snapshots[0],observation('port','2026-12-05T09:00:00Z','https://example.test:8443/service')],kw,[],marketNow).length,0);
 console.log('PASS exact multilingual query alias deduplication, repeated-cycle evidence and active destination versus capacity reporting');
