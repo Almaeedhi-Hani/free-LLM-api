@@ -2,5 +2,9 @@
   "نشر هذا المحتوى (?:اليا|آليا)|مصادره (?:غير متحققة|متحققة استقلاليا)|التفاصيل التنظيمية قيد التحقق",
   "automatically published|references may not be independently verified|not independently verified by this feed|regulatory details are being checked|publication method:|source status: not independently checked",
   "自动系统发布|本文由自动系统发布|未经独立核实|监管细节尚在核实",
-  "(?:تحقق|يرجى (?:التحقق|مراجعة)|ينصح بالتحقق|ارجع) (?:من |الى |إلى )?(?:المصادر الرسمية|الجهات الرسمية) (?:قبل|للتأكد)|check (?:current official rules|with official authorities) before|verify current (?:official rules|regulatory and official costs)|verify official sources before|建议查阅官方来源|请查阅官方来源|请再次核对主管部门"
+  "(?:تحقق|يرجى (?:التحقق|مراجعة)|ينصح بالتحقق|ارجع) (?:من |الى |إلى )?(?:المصادر الرسمية|الجهات الرسمية) (?:قبل|للتأكد)|check (?:current official rules|with official authorities) before|verify current (?:official rules|regulatory and official costs)|verify official sources before|建议查阅官方来源|请查阅官方来源|请再次核对主管部门",
+  "未经独立核验|may not have been independently verified|قد لا تكون مصادرها متحققة استقلاليا",
+  "(?:ينصح|يوصى) بالتحقق من (?:أحدث|القوانين الحالية|الشروط الحالية|المتطلبات الحالية)|(?:يجب|ينبغي) الرجوع إلى (?:المصادر الرسمية|الشروط الحالية)|(?:تحقق|يرجى التحقق) من (?:أحدث القوانين|الشروط الحالية|المتطلبات الحالية)",
+  "(?:always |carefully |please )?verify (?:the )?(?:latest|current) (?:official|authority|requirements|terms|criteria|licensing)|(?:please )?refer to (?:the )?official (?:sources|MISA portal)|consult (?:the )?official (?:MISA|Ministry|sources|website)|check (?:the )?latest terms with the relevant authority",
+  "(?:请|建议).{0,18}(?:核实|核对).{0,14}(?:最新|现行)|建议查阅|请务必定期查阅官方更新"
 ]

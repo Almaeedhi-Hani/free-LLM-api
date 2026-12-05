@@ -36,3 +36,5 @@ assert(violations('نُشر هذا المحتوى آليًا، وقد لا تك�
 assert(violations('Publication method: automated').length);
 assert(!violations('The company requires an authorised signatory.').length);
 assert(!violations(renderKnowledge(leaked,{kind:'full'},site,[])).length);
+
+assert(!violations(renderKnowledge(next,{kind:'full'},site,[])).length,'All static knowledge and published fixture text pass the expanded public notice policy');
