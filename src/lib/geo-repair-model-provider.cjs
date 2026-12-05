@@ -120,7 +120,10 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
   if(!cfg.eligible.includes(p.id)||heldProviders.includes(p.id)||out.requests>=limit||Date.now()+1000>=stop)continue;
   let trial,attemptStarted=Date.now(),requestsBefore=out.requests;
   const note=record=>{
-   out.attempts.push({...record,model:record.model||p.model,inference_requests:out.requests-requestsBefore,elapsed_ms:Math.max(0,Date.now()-attemptStarted)});
+   const proposals=record.result==='proposed'?out.proposals:[];
+   const validatedSlots=new Set(proposals.map(p=>p.slot)).size;
+   const usefulSlots=new Set(proposals.filter(p=>mode!=='audit'||p.verdict==='rewrite'||p.verdict==='no_issue_found').map(p=>p.slot)).size;
+   out.attempts.push({...record,model:record.model||p.model,inference_requests:out.requests-requestsBefore,elapsed_ms:Math.max(0,Date.now()-attemptStarted),offered_slots:entries.length,validated_slots:validatedSlots,useful_slots:usefulSlots});
    requestsBefore=out.requests;attemptStarted=Date.now();
   };
   try{

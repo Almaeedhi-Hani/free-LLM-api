@@ -93,7 +93,8 @@ function adaptiveOrder(preferred,history){
  return ids.map((id,index)=>{
   const h=history?.[id],n=h?.attempted,a=h?.accepted;
   if(!num(n)||!num(a)||a>n||n===0)return {id,index,score:.5};
-  const quality=(a+2)/(n+4);
+  const measured=num(h.slots)&&num(h.usefulSlots)&&h.slots>0&&h.usefulSlots<=h.slots;
+  const quality=measured?(h.usefulSlots+2)/(h.slots+4):(a+2)/(n+4);
   const speed=Number.isFinite(h.latencyMs)&&h.latencyMs>=0?1/(1+h.latencyMs/15000):.5;
   // Avoid concentrating all attempts on one vendor; never infer its quota.
   return {id,index,score:.75*quality+.25*speed-Math.min(.18,n*.04)};
@@ -106,7 +107,13 @@ function addAttempt(history,a){
  if(!['groq','gemini','openrouter'].includes(a?.provider)||!num(a.inference_requests)||a.inference_requests<1||a.inference_requests>4||!Number.isFinite(a.elapsed_ms)||a.elapsed_ms<0||a.elapsed_ms>85000)return;
  const prev=history[a.provider]||{attempted:0,accepted:0,latencyMs:0};
  const attempted=prev.attempted+a.inference_requests;
- history[a.provider]={attempted,accepted:prev.accepted+(a.result==='proposed'?1:0),latencyMs:(prev.latencyMs*prev.attempted+a.elapsed_ms)/attempted};
+ const next={attempted,accepted:prev.accepted+(a.result==='proposed'?1:0),latencyMs:(prev.latencyMs*prev.attempted+a.elapsed_ms)/attempted};
+ // Legacy receipts lack slot outcomes. Never assume all slots succeeded.
+ if(num(prev.slots)&&num(prev.usefulSlots)&&prev.usefulSlots<=prev.slots){next.slots=prev.slots;next.usefulSlots=prev.usefulSlots;}
+ if(num(a.offered_slots)&&a.offered_slots>=1&&a.offered_slots<=3&&num(a.useful_slots)&&a.useful_slots<=a.offered_slots&&num(a.validated_slots)&&a.validated_slots>=a.useful_slots&&a.validated_slots<=a.offered_slots&&(a.result==='proposed'||a.validated_slots===0)){
+  next.slots=(next.slots||0)+a.offered_slots;next.usefulSlots=(next.usefulSlots||0)+a.useful_slots;
+ }
+ history[a.provider]=next;
 }
 function historicalPerformance(rows,now=Date.now()){
  const out={repair:Object.create(null),translation:Object.create(null),audit:Object.create(null)};
