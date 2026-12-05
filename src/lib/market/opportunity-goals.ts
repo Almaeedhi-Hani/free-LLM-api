@@ -2,6 +2,8 @@ import {RADAR_QUERIES} from '../radar-query-plan';
 import type {AgentGoal,CreateGoalInput,CreateOpportunityInput,Competitor,CompetitorObservation,Keyword,Language,Opportunity} from './types';
 
 const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+const queryKey=(k:Pick<Keyword,'language'|'term'>)=>k.language+'|'+norm(k.term);
+const routeKey=(path:string)=>path.replace(/\/$/,'')||'/';
 const mapping=new Map<string,string>();
 for(const lang of ['ar','en','zh'] as const){
  for(const entry of RADAR_QUERIES[lang]){
@@ -17,8 +19,8 @@ const descriptions:Record<Language,string>={ar:'إعداد تحسين أصلي �
 export function planOpportunityGoals(opportunities:readonly Opportunity[],keywords:readonly Keyword[],goals:readonly AgentGoal[],limit=3){
  const byId=new Map(keywords.map(k=>[k.id,k]));
  const linked=new Set(goals.map(g=>g.related_opportunity_id).filter(Boolean));
- const plans:Array<{opportunity_id:string;goal:CreateGoalInput;language:Language}>=[];let eligible=0;
- const activeTargets=new Set(goals.filter(g=>['open','in_progress'].includes(g.status)).flatMap(g=>(g.success_metrics||[]).filter(m=>m.metric==='publish_linked_content'&&m.target==='1').map(m=>m.measurement)));
+ const plans:Array<{opportunity_id:string;goal:CreateGoalInput;language:Language}>=[];let eligible=0,activeDestination=0,capacityDeferred=0;
+ const activeTargets=new Set(goals.filter(g=>['open','in_progress'].includes(g.status)).flatMap(g=>(g.success_metrics||[]).filter(m=>m.metric==='publish_linked_content'&&m.target==='1').map(m=>routeKey(m.measurement))));
  const candidates=opportunities.filter(o=>(o.type==='keyword_gap'||(o.type==='content_gap'&&o.evidence?.every(e=>e.source==='competitor_query_repeated'&&e.origin==='competitor')))&&['new','triaged','planned'].includes(o.status)&&!linked.has(o.id)&&o.evidence?.length&&o.related_keywords?.length).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
  for(const o of candidates){
   const terms=o.related_keywords.map(id=>byId.get(id));
@@ -32,11 +34,12 @@ export function planOpportunityGoals(opportunities:readonly Opportunity[],keywor
   const paths=new Set(mapped.map(m=>m.path));
   if(paths.size!==1||mapped.length!==terms.length)continue;
   const {k,path}=mapped[0];eligible++;
-  if(plans.length>=Math.max(0,Math.min(3,limit))||activeTargets.has(path))continue;
-  activeTargets.add(path);
+  if(activeTargets.has(routeKey(path))){activeDestination++;continue;}
+  if(plans.length>=Math.max(0,Math.min(3,limit))){capacityDeferred++;continue;}
+  activeTargets.add(routeKey(path));
   plans.push({opportunity_id:o.id,language:k.language,goal:{title:label[k.language]+k.term,description:descriptions[k.language],priority:o.priority,evidence:o.evidence.slice(0,5),confidence:o.confidence,related_opportunity_id:o.id,success_metrics:[{metric:'publish_linked_content',target:'1',measurement:path}]}});
  }
- return {eligible,plans};
+ return {eligible,plans,activeDestination,capacityDeferred};
 }
 
 /** Repeated observed investor queries are research signals, not proof of
@@ -45,15 +48,19 @@ export function planOpportunityGoals(opportunities:readonly Opportunity[],keywor
 export function planCompetitorQueryResearch(competitors:readonly Competitor[],observations:readonly CompetitorObservation[],keywords:readonly Keyword[],existing:readonly Opportunity[],now=new Date(),limit=3):CreateOpportunityInput[]{
  const time=now.getTime();if(!Number.isFinite(time))return [];
  const domains=new Map(competitors.filter(c=>c.status==='active').map(c=>[c.id,c.domain.toLowerCase().replace(/^www\./,'')]));
- const byTerm=new Map(keywords.filter(k=>mapping.has(k.language+'|'+norm(k.term))).map(k=>[k.language+'|'+norm(k.term),k]));
+ const byTerm=new Map<string,Keyword>();
+ // Exact normalized term + locale only. Never merge distinct search intent.
+ // A stable representative is chosen without modifying stored keyword IDs.
+ for(const k of [...keywords].sort((a,b)=>a.id.localeCompare(b.id)))if(mapping.has(queryKey(k))&&!byTerm.has(queryKey(k)))byTerm.set(queryKey(k),k);
  const occupied=new Set(existing.flatMap(o=>o.related_keywords||[]));
+ const occupiedQueries=new Set(keywords.filter(k=>occupied.has(k.id)).map(queryKey));
  const titles=new Set(existing.map(o=>norm(o.title)));
  const groups=new Map<string,Map<number,CompetitorObservation>>();
  for(const o of observations){
   const key=o.language+'|'+norm(o.query||''),keyword=byTerm.get(key),domain=domains.get(o.competitor_id),at=Date.parse(o.observed_at);
-  if(!keyword||occupied.has(keyword.id)||!domain||!Number.isFinite(at)||at>time||time-at>=30*86400000||!o.url)continue;
+  if(!keyword||occupiedQueries.has(key)||!domain||!Number.isFinite(at)||at>time||time-at>=30*86400000||!o.url)continue;
   if(o.raw?.evidence_status!=='candidate'&&o.raw?.rank_status!=='verified_serp')continue;
-  try{const u=new URL(o.url);if(u.protocol!=='https:'||u.username||u.password||u.hostname.toLowerCase().replace(/^www\./,'')!==domain)continue}catch{continue}
+  try{const u=new URL(o.url);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hostname.toLowerCase().replace(/^www\./,'')!==domain)continue}catch{continue}
   const slots=groups.get(key)||new Map<number,CompetitorObservation>(),slot=Math.floor(at/10800000);
   const prev=slots.get(slot);if(!prev||Date.parse(prev.observed_at)<at)slots.set(slot,o);
   groups.set(key,slots);

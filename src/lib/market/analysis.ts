@@ -99,7 +99,7 @@ export async function runMarketAnalysis(triggeredBy: TriggeredBy = 'manual'): Pr
       keywords_analyzed: keywords.length,
       opportunities_created: opportunitiesCreated,
       goals_created: goalsCreated,
-      measurable_handoff:{eligible:handoff.eligible,selected:handoff.plans.length,remaining:Math.max(0,handoff.eligible-handoff.plans.length)},
+      measurable_handoff:{eligible:handoff.eligible,selected:handoff.plans.length,remaining:Math.max(0,handoff.eligible-handoff.plans.length),active_destination:handoff.activeDestination,capacity_deferred:handoff.capacityDeferred},
       competitor_names_analyzed: competitors.map(c=>c.domain),
       keyword_terms_analyzed: keywords.map(k=>k.term),
       opportunity_titles_created: opportunityTitles,
