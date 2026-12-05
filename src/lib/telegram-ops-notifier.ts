@@ -121,7 +121,8 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  const [credit,tavily]=await creditPromise;
  const geminiText=await geminiQuotaText(now).catch(()=> 'Gemini: رصيد الحصة غير مؤكد');
  const balance=(v:CreditBalance)=>typeof v.remaining==='number'?'متبقي '+v.remaining+' من حصة '+v.plan+' | احتياطي '+v.reserve+' | '+(v.blocked?'متوقف: '+v.status:'متاح'):'غير مؤكد ('+v.status+')';
- if(audit.status!=='already_checked'&&audit.status!=='nothing_due'){
+ // Learning is a separate outcome: report confirmed central-cycle learning even when no audit was due.
+ if(reviewEvidence.skill_learning||(audit.status!=='already_checked'&&audit.status!=='nothing_due')){
   const {formatCycleReport}=require('./geo-cycle-report.cjs') as {formatCycleReport:(v:Record<string,unknown>)=>string};
   candidates.unshift({key:'geo-post-skill-audit:'+Math.floor(Date.parse(now)/(3*3600000)),kind:'alert',text:formatCycleReport({now,audit,translation,goals:goalProgress,learning:reviewEvidence.skill_learning,credit:'Firecrawl: '+balance(credit),tavily:'Tavily: '+balance(tavily),geminiText,label:opsStatus})});
  }
