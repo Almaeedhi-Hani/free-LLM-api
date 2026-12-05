@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const {validSlot,receiptId,readyCredentials}=require('../src/lib/geo-external-worker-contract.cjs');
 const root=path.resolve(__dirname,'..'),src=path.join(root,'src');
+const {SKILLS,buildSkillLearning}=require('../src/lib/geo-skill-learning.cjs');
 function registerServerTypeScript(){
  const ts=require('typescript'),resolve=Module._resolveFilename;
  Module._resolveFilename=function(request,...args){
@@ -83,19 +84,22 @@ async function run(env,workers,slot){
  // writes. Do not run a second repair or translation if any result is unclear.
  // One bounded storage read; no extra search or model request. Missing
  // historical evidence means the original deterministic provider order.
- let history={};
- if(env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'){
-  try{
-   const from=new Date(Date.parse(slot)-86400000).toISOString();
-   const rows=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&created_at=gte.'+encodeURIComponent(from)+'&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.asc&limit=32');
-   history=require('../src/lib/geo-gemini-quota-policy.cjs').historicalPerformance(rows,Date.parse(slot));
-  }catch{}
- }
+ let history={},learningRows=[],historyAvailable=false;
+ try{
+  const from=new Date(Date.parse(slot)-2*86400000).toISOString();
+  const rows=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&created_at=gte.'+encodeURIComponent(from)+'&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.asc&limit=32');
+  if(Array.isArray(rows)&&rows.length<32){
+   learningRows=rows;historyAvailable=true;
+   if(env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true')history=require('../src/lib/geo-gemini-quota-policy.cjs').historicalPerformance(rows,Date.parse(slot));
+  }
+ }catch{}
  const review=await stage('review',()=>workers.runReviewEvidenceBatch(history.repair),{status:'unverified',processed:0,ready:0});
  const translation=await stage('translation',()=>workers.runGeoTranslations(slot,history.translation),{status:'translation_unavailable'});
  const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
+ const catalogCount=SKILLS.filter(name=>{try{return fs.lstatSync(path.join(root,'.opencode','skills',name,'SKILL.md')).isFile();}catch{return false;}}).length;
+ report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalogCount});
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
  // The web app sends the existing Telegram notification from the stored
  // receipt; it never invokes a model or repeats the worker's audit.

@@ -12,7 +12,7 @@ const {freeOpenRouterModels,parseAnswer}=require('../src/lib/geo-free-review-pro
 const {taskKind,bindTask,localSkillTurn}=require('../src/lib/geo-task-contract.cjs');
 const root=process.cwd();
 const version='1.19.5';
-const skills=['evidence-verification','content-strategy','saudi-investment-expert','content-architecture','geo-ai-visibility','competitor-intelligence','keyword-research','technical-seo','conversion-optimization','performance-analytics','growth-decision','statistical-analysis','human-behavior-communication','growth-learning','ai-knowledge-optimization','skill-improvement'];
+const {SKILLS:skills,createSkillTracker}=require('../src/lib/geo-skill-learning.cjs');
 const installed=path.join(root,'.geo-opencode-cli','node_modules','.bin','opencode');
 const marker=path.join(root,'.geo-opencode-cli','verified-runtime.json');
 // Only disposable package/model metadata cache is shared; session DB, HOME,
@@ -206,7 +206,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
  if(!direct.providersFor(env).some(p=>p.id===provider&&(!nativeGemini.enabled(env)||provider!=='gemini'||selected===p.id+':'+p.model)))return {error:'model_not_allowlisted',requests:0};
  const limit=Math.max(1,Math.min(2,maxRequests)),deadline=AbortSignal.timeout(Math.max(1000,Math.min(150000,timeoutMs)));
  let requests=0,active=false,successful=0,lastError='opencode_no_result',skillCalls=0;
- const requestedSkills=new Set(),completedSkills=new Set(),turnTimings=[];
+ const requestedSkills=new Set(),completedSkills=new Set(),turnTimings=[],skillTracker=createSkillTracker();
  const token=crypto.randomBytes(24).toString('hex');
  const kind=taskKind(prompt);
  let taskBound=false,localSkillRouted=false;
@@ -224,7 +224,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
    let body=JSON.parse(raw);gatewayHits++;
    if(firstGatewayMs===null){firstGatewayMs=Date.now()-startedAt;clearTimeout(startupTimer);}
    if(body.model!=='worker')return fail(403,'model_not_allowlisted');
-   for(const message of (Array.isArray(body.messages)?body.messages:[]))if(message?.role==='tool'&&requestedSkills.has(message.tool_call_id)&&typeof message.content==='string'&&message.content.length>100)completedSkills.add(message.tool_call_id);
+   for(const message of (Array.isArray(body.messages)?body.messages:[])){skillTracker.result(message);if(message?.role==='tool'&&requestedSkills.has(message.tool_call_id)&&typeof message.content==='string'&&message.content.length>100)completedSkills.add(message.tool_call_id);}
    // Bind the complete task, even when --file is represented as an attachment.
    if(kind){
     const bound=bindTask(body,prompt);
@@ -235,7 +235,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
      if(local){
       localSkillRouted=true;
       const call=local.data.choices[0].message.tool_calls[0];
-      requestedSkills.add(call.id);skillCalls++;
+      requestedSkills.add(call.id);skillTracker.request(call);skillCalls++;
       turnTimings.push({elapsedMs:0,status:'local_skill_dispatch'});
       respond(res,local.data,body.stream);return;
      }
@@ -247,7 +247,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
    turnTimings.push({elapsedMs:Date.now()-turnStarted,status:result?.data?'response':result?.error||'provider_unavailable'});
    if(!result?.data){lastError=result?.error||'provider_unavailable';return fail(400,lastError)}
    successful++;
-   for(const t of result.data.choices?.[0]?.message?.tool_calls||[])if(t.function?.name==='skill'){skillCalls++;requestedSkills.add(t.id);}
+   for(const t of result.data.choices?.[0]?.message?.tool_calls||[])if(t.function?.name==='skill'){skillCalls++;requestedSkills.add(t.id);skillTracker.request(t);}
    respond(res,result.data,body.stream);
   }catch{lastError='agent_gateway_error';if(!res.headersSent)fail(400,lastError)}finally{active=false}
  });
@@ -259,7 +259,7 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
    const src=path.join(root,'.opencode','skills',skill,'SKILL.md');
    if(!fs.existsSync(src)||!fs.lstatSync(src).isFile()||fs.statSync(src).size>16000)continue;
    const dest=path.join(workspace.workDir,'.opencode','skills',skill);
-   fs.mkdirSync(dest,{recursive:true});fs.copyFileSync(src,path.join(dest,'SKILL.md'));
+   fs.mkdirSync(dest,{recursive:true});const bytes=fs.readFileSync(src);fs.writeFileSync(path.join(dest,'SKILL.md'),bytes);skillTracker.register(skill,bytes);
   }
   seedConfigDependencies(workspace);configDepsSeeded=true;
   fs.mkdirSync(packageCache,{recursive:true,mode:0o700});
@@ -287,14 +287,14 @@ async function runAgent(prompt,selected,{env=process.env,timeoutMs=45000,startup
   const data=[...texts].reverse().map(parseAnswer).find(Boolean)||parseAnswer(texts.join('\n'));
   // Classify diagnostics without emitting raw CLI output, prompts, tokens or URLs.
   const diagnostic=(s)=>/file not found|no such file|ENOENT/i.test(s)?'cli_file_not_found':/invalid config|configuration is invalid|unrecognized key/i.test(s)?'cli_config_invalid':/provider.*not found|model.*not found/i.test(s)?'cli_model_not_found':/permission.*denied/i.test(s)?'cli_permission_denied':/error.*(install|package)|failed to install/i.test(s)?'cli_dependency_unavailable':null;
-  const diagnostics={exitCode,gatewayHits,successful,taskKind:kind,taskBound,localSkillRouted,skillRequests:skillCalls,skillCalls:completedSkills.size,toolUsed:toolUsed||completedSkills.size>0,textEvents:texts.length,firstGatewayMs,spawnMs,spawnError,stdoutBytes,stderrBytes,configDepsSeeded,lastStartupService,startupExpired,startupLimitMs:startupMs,sessionLimitMs:timeoutMs,elapsedMs:Date.now()-startedAt,turnTimings,cliError:diagnostic(diagnosticText+'\n'+output)};
+  const diagnostics={exitCode,gatewayHits,successful,taskKind:kind,taskBound,localSkillRouted,skillRequests:skillCalls,skillCalls:completedSkills.size,skillRefs:skillTracker.refs(),toolUsed:toolUsed||completedSkills.size>0,textEvents:texts.length,firstGatewayMs,spawnMs,spawnError,stdoutBytes,stderrBytes,configDepsSeeded,lastStartupService,startupExpired,startupLimitMs:startupMs,sessionLimitMs:timeoutMs,elapsedMs:Date.now()-startedAt,turnTimings,cliError:diagnostic(diagnosticText+'\n'+output)};
   if(!smoke)logSession({...diagnostics,provider,requests,freeAccountFlags:{groq:env.GEO_REPAIR_GROQ_FREE_ONLY==='true',gemini:env.GEO_REPAIR_GEMINI_FREE_ONLY==='true'}});
-  if(data&&successful>0&&requests>0&&(!kind||taskBound)&&(!localSkillRouted||completedSkills.size>0))return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
+  if(data&&successful>0&&requests>0&&(!kind||taskBound)&&(!localSkillRouted||completedSkills.size>0))return {data,model:selected,provider,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRefs:skillTracker.refs(),skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
   const error=spawnError?'opencode_runtime_error':(startupExpired||(deadline.aborted&&gatewayHits===0))?'opencode_startup_timeout':deadline.aborted?(requests>0?'timeout':lastError==='opencode_no_result'?'provider_preflight_timeout':lastError):lastError;
   // A startup fault is independent of the provider. Try the CLI at most once
   // before the next existing three-hour cycle; retain strict API quota checks.
   if(!smoke&&requests===0&&gatewayHits===0&&isLocalFailure(error))retryAfter=Date.now()+150*60000;
-  return {error,model:selected,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
+  return {error,model:selected,engine:'opencode_agent',requests,skillCalls:completedSkills.size,skillRefs:skillTracker.refs(),skillRequests:skillCalls,toolUsed:toolUsed||completedSkills.size>0,diagnostics};
  }catch{if(!smoke){logSession({provider,requests,gatewayHits,phase:configDepsSeeded?'workspace_or_gateway_failure':'config_dependencies_unverified',configDepsSeeded,elapsedMs:Date.now()-startedAt});if(requests===0)retryAfter=Date.now()+150*60000;}return {error:'opencode_runtime_error',engine:'opencode_agent',requests}}
  finally{clearTimeout(startupTimer);agentBusy=false;server.closeAllConnections?.();server.close();workspace.cleanup()}
 }
