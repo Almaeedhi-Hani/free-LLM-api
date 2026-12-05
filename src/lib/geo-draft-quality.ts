@@ -21,6 +21,9 @@ export function detectGeoDraftLocale(q:string):GeoDraftLocale {
  return 'en';
 }
 const GENERIC=[
+ /نشر هذا المحتوى اليا|نشر هذا المحتوى آليا|نحافظ على تخطيط (?:الحزمة|الباقة)|مع التأكد من أن (?:المشترين|العملاء|الزوار|المستخدمين) يفهم|(?:يرجى|ينصح|يجب|ينبغي|عليك) (?:ب)?(?:التحقق|مراجعة|الرجوع إلى|الرجوع الى) (?:من )?(?:المصادر الرسمية|الجهات الرسمية|القوانين الحالية)|تحقق من الجهات الرسمية قبل|تحقق من المصادر الرسمية قبل/,
+ /(?:自动发布|自动系统发布|建议查阅官方来源|请查阅官方来源|请再次核对主管部门|建议在做决定前核实当前法律|套餐页面应|不修改.{0,25}(?:布局|视觉)|核实官方来源前)/,
+ /\b(?:automatically published|AI-generated content|references may not be independently verified|check with official authorities before|verify (?:the )?current rules with the competent authority|verify official sources before|consult official sources (?:to verify|before)|review official sources (?:to confirm|before)|preserve the (?:existing|current) three-stage (?:layout|presentation)|we maintain the (?:existing|current) three-stage (?:layout|presentation)|ensure (?:buyers|visitors|users) understand)\b/i,
  /observed competitor guides/i,
  /observed competitor pages/i,
  /competitors observed/i,
@@ -46,7 +49,7 @@ export function assessGeoDraftCopy(q:string,a:string):DraftCopyAssessment {
   if(ques.enRatio<0.85)issues.push('English question mixes another writing system.');
   if(res.en<50||res.enRatio<0.85)issues.push('English answer mixes another writing system.');
  }
- if(GENERIC.some(p=>p.test(answer)))issues.push('Generic competitor-observation filler is not a service answer.');
+ if(GENERIC.some(p=>p.test(answer.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,''))))issues.push('Generic competitor-observation filler is not a service answer.');
  if(/(?:guaranteed approval|\b100%\s+(?:approval|license)|مضمون\s+100%)/i.test(answer))
    issues.push('Unverified guarantee of official outcome.');
  return {locale,publishable:issues.length===0,issues};

@@ -1,15 +1,13 @@
 ---
 name: content-strategy
-description: Create original multilingual investor service content briefs with official references, user intent, accuracy and human approval for sensitive claims.
+description: Ground concise multilingual investor answers in current official evidence and approved commercial scope.
 ---
-
 # Content Strategy
 ## Workflow
-1. Ground each brief in a real customer question, keyword intent, service page and verified knowledge gap.
-2. Build a useful original structure covering eligibility, documents, process, competent authority, realistic variable costs/timelines, and our assistance boundaries. No copied competitor text.
-3. Draft separately in Arabic, English and Simplified Chinese using natural local terminology; flag any needed expert translation review.
-4. Include current official sources next to sensitive claims; distinguish facts from suggestions, assumptions and commercial offers.
-5. Include one clear consultation/WhatsApp CTA that does not promise guaranteed approvals.
-6. Classify licensing, law, fees, visas/residency and banking as high risk. Route to human review; do not publish automatically.
+1. Match a real investor question, keyword intent, existing service and verified gap; improve rather than duplicate content.
+2. Answer first in plain Arabic, English or Simplified Chinese. Short heading, factual summary, one or two brief paragraphs; guides add only useful details.
+3. Give applicable requirements, documents, fees, timelines and service limits only when supported. Check official facts ourselves; omit unsupported claims and record research internally.
+4. No agent/SEO/layout notes, AI notices, verification handoffs, filler or repeated summaries. Package amounts, names and terms come only from the approved catalogue.
+5. Record real evidence IDs, official sources and dates. Respect risk and owner publication policy; no copied text or guaranteed approvals.
 ## Output
-Target persona; search intent; target page; outline; supported claims with URLs; unanswered questions; draft; risk; review checklist; proposed success metric.
+Intent; route; supported facts and sources; finished visitor copy; risk; internal gaps; measurable outcome.

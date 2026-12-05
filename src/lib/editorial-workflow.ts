@@ -36,6 +36,9 @@ export function approvedEditorial(items:readonly EditorialItem[]|undefined,lang:
 export function editorialPublicationIssues(item:Pick<EditorialItem,'body'|'sections'|'kind'>&Partial<Pick<EditorialItem,'title'|'summary'|'internal_links'>>):string[]{
  const parts=[item.title||'',item.summary||'',item.body,...(item.sections||[]).flatMap(s=>[s.h2,s.body,...(s.subsections||[]).flatMap(h=>[h.h3,h.body])]),...(item.internal_links||[]).map(l=>l.anchor)];
  const patterns=[
+ /نشر هذا المحتوى اليا|نشر هذا المحتوى آليا|نحافظ على تخطيط (?:الحزمة|الباقة)|مع التأكد من أن (?:المشترين|العملاء|الزوار|المستخدمين) يفهم|(?:يرجى|ينصح|يجب|ينبغي|عليك) (?:ب)?(?:التحقق|مراجعة|الرجوع إلى|الرجوع الى) (?:من )?(?:المصادر الرسمية|الجهات الرسمية|القوانين الحالية)|تحقق من الجهات الرسمية قبل|تحقق من المصادر الرسمية قبل/,
+ /(?:自动发布|自动系统发布|建议查阅官方来源|请查阅官方来源|请再次核对主管部门|建议在做决定前核实当前法律|套餐页面应|不修改.{0,25}(?:布局|视觉)|核实官方来源前)/,
+ /\b(?:automatically published|AI-generated content|references may not be independently verified|check with official authorities before|verify (?:the )?current rules with the competent authority|verify official sources before|consult official sources (?:to verify|before)|review official sources (?:to confirm|before)|preserve the (?:existing|current) three-stage (?:layout|presentation)|we maintain the (?:existing|current) three-stage (?:layout|presentation)|ensure (?:buyers|visitors|users) understand)\b/i,
   /خطة المحتوى|ملاحظات تحريرية|ملاحظات داخلية|تعليمات الكتابة|اقتراح العنوان|الكلمة المفتاحية الرئيسية|مقترح تحريري|مراجعة تحريرية قبل النشر|خاضع[ة]? للمراجعة التحريرية|قبل النشر|العنوان الحالي|ترتيبها البصري|دون تغيير العرض الحالي|يقترح هذا القسم|يمكن تنظيم المعلومات على الصفحة|ويفضل عرض هذه العناصر|ويُفضل عرض هذه العناصر|سياسة داخلية|تعليمات الوكيل|المسارات المنشورة فعليًا/,
   /内部备注|写作指令|编辑计划|编辑提案|内容提案|发布前.{0,12}(?:审核|审查)|保留.{0,12}(?:标题|布局|设计)|不改变.{0,12}(?:页面|布局|套餐)|首页决策支持模块|服务页强化|内部指令|主关键词|建议.{0,10}(?:页面|模块).{0,10}(?:展示|添加)/,
   /\b(?:editorial proposal|content proposal|editorial review before publication|retain the current (?:title|layout|design)|without changing the (?:current |existing )?(?:layout|design|page title)|decision-support (?:block|section) for the (?:live |homepage)|fee-and-scope explanation section for the live|internal instructions)\b/i,
@@ -48,7 +51,8 @@ export function editorialPublicationIssues(item:Pick<EditorialItem,'body'|'secti
   /\b(?:the H1 suggestion is for review|primary keyword is taken from the site tree|demand is unverified)\b/i
  ];
  const issues:string[]=[];
- if(parts.some(p=>patterns.some(rx=>rx.test(p))))issues.push('Draft contains writing instructions or internal SEO planning notes, not publishable visitor copy.');
+ if(parts.some(p=>patterns.some(rx=>rx.test(p.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'')))))issues.push('Visitor copy contains internal instructions, publication notes or delegated verification instead of the answer.');
+ if(item.kind==='packages'&&parts.some(p=>/(?:\b(?:SAR|USD|AED|EUR|GBP)\s*[\d٠-٩۰-۹]|[\d٠-٩۰-۹][\d٠-٩۰-۹,.٬،\s]*\s*(?:SAR\b|ريال(?:ا|اً| سعودي)?|ر\.س|里亚尔|美元))/i.test(p)))issues.push('Package amounts belong only to the approved package catalogue.');
  if(item.kind==='internal_link'||item.kind==='technical_seo')issues.push('SEO tasks must never be published as visitor content.');
  return issues;
 }
