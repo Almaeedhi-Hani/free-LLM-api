@@ -43,6 +43,7 @@ jobs:
       - name: Scan all live sitemap pages and every public LLM knowledge feed after deployment
         if: github.event_name != 'pull_request'
         env:
+          EXPECTED_DEPLOY_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha || '' }}
           SEO_TEST_BASE_URL: https://free-llm-api-1-didl.onrender.com
           SITE_URL: https://free-llm-api-1-didl.onrender.com
         run: node scripts/check-public-copy.cjs
