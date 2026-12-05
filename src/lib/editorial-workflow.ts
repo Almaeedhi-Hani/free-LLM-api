@@ -1,3 +1,4 @@
+import {hasEditorialPublicCopyNotice} from './public-copy-policy';
 import {normalizeClaimEvidence} from './geo-claim-evidence';
 import {topicNodeById,siteTopicPath} from './content-tree';
 /** Reviewed or transparently labeled automatic publication surfaces. */
@@ -29,7 +30,7 @@ export function canonicalServiceTarget(value:string):string {
 }
 export function safeSlug(slug:string):boolean{return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)&&slug.length<=90}
 export function approvedEditorial(items:readonly EditorialItem[]|undefined,lang:EditorialLocale,kind?:EditorialKind,target?:string):EditorialItem[]{
- return (items||[]).filter(x=>x.status==='approved'&&x.reviewedAt&&x.lang===lang&&(!kind||x.kind===kind)&&(!target||x.target===target)&&(x.approval_method==='automated'||Boolean(x.verified_sources?.length)));
+ return (items||[]).filter(x=>x.status==='approved'&&x.reviewedAt&&x.lang===lang&&(!kind||x.kind===kind)&&(!target||x.target===target)&&(x.approval_method==='automated'||Boolean(x.verified_sources?.length))&&!hasEditorialPublicCopyNotice(x));
 }
 /** Publication gate: reject planning instructions accidentally saved as visitor-facing copy.
  * Run only on new approvals; pending legacy proposals remain editable and preserved. */
@@ -51,7 +52,7 @@ export function editorialPublicationIssues(item:Pick<EditorialItem,'body'|'secti
   /\b(?:the H1 suggestion is for review|primary keyword is taken from the site tree|demand is unverified)\b/i
  ];
  const issues:string[]=[];
- if(parts.some(p=>patterns.some(rx=>rx.test(p.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'')))))issues.push('Visitor copy contains internal instructions, publication notes or delegated verification instead of the answer.');
+ if(hasEditorialPublicCopyNotice({...item,title:item.title||'',summary:item.summary||''})||parts.some(p=>patterns.some(rx=>rx.test(p.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'')))))issues.push('Visitor copy contains internal instructions, publication notes or delegated verification instead of the answer.');
  if(item.kind==='packages'&&parts.some(p=>/(?:\b(?:SAR|USD|AED|EUR|GBP)\s*[\d٠-٩۰-۹]|[\d٠-٩۰-۹][\d٠-٩۰-۹,.٬،\s]*\s*(?:SAR\b|ريال(?:ا|اً| سعودي)?|ر\.س|里亚尔|美元))/i.test(p)))issues.push('Package amounts belong only to the approved package catalogue.');
  if(item.kind==='internal_link'||item.kind==='technical_seo')issues.push('SEO tasks must never be published as visitor content.');
  return issues;

@@ -7,6 +7,8 @@
  * Unsupported editorial page kinds/targets must be rejected, not guessed.
  */
 const tree=require('../src/data/content-tree.json');
+const publicNoticeRules=require('../src/data/public-copy-policy.json').map(p=>new RegExp(p,'i'));
+const hasPublicCopyNotice=value=>typeof value==='string'&&publicNoticeRules.some(r=>r.test(value.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/\s+/g,' ')));
 const knownNodes=new Map(tree.nodes.map(n=>[n.id,n]));
 const serviceNodes=tree.nodes.filter(n=>typeof n.route==='string'&&/^\/services\/[a-z0-9-]+$/.test(n.route));
 const SERVICE_TARGETS=Object.freeze(serviceNodes.map(n=>n.route.slice('/services/'.length)));
@@ -95,7 +97,7 @@ function eligibleEditorial(item){
   /(?:^|[.!?]\s+)(?:describe|explain|list|include|add|write|mention|outline|provide a (?:general |brief )?(?:checklist|overview))\s+(?:the|a|an|how|what|tasks|steps|information|proposed|current|practical)\b/i,
   /\b(?:the H1 suggestion is for review|primary keyword is taken from the site tree|demand is unverified)\b/i
   ];
-  if(parts.some(p=>typeof p==='string'&&patterns.some(rx=>rx.test(p.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'')))))return 'requires_finished_visitor_copy';
+  if(parts.some(hasPublicCopyNotice)||parts.some(p=>typeof p==='string'&&patterns.some(rx=>rx.test(p.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'')))))return 'requires_finished_visitor_copy';
   if(item.kind==='packages'&&parts.some(p=>typeof p==='string'&&/(?:\b(?:SAR|USD|AED|EUR|GBP)\s*[\d٠-٩۰-۹]|[\d٠-٩۰-۹][\d٠-٩۰-۹,.٬،\s]*\s*(?:SAR\b|ريال(?:ا|اً| سعودي)?|ر\.س|里亚尔|美元))/i.test(p)))return 'package_amount_outside_catalogue';
  }
  return null;
@@ -174,7 +176,7 @@ function draftQualityReason(q,a){
   if(ques.enRatio<0.85)return 'question_mixed_language';
   if(res.en<50||res.enRatio<0.85)return 'answer_mixed_language';
  }
- if(DRAFT_GENERIC.some(re=>re.test(answer.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,''))))return 'generic_competitor_filler';
+ if(hasPublicCopyNotice(question)||hasPublicCopyNotice(answer)||DRAFT_GENERIC.some(re=>re.test(answer.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,''))))return 'generic_competitor_filler';
  if(/(?:guaranteed approval|\b100%\s+(?:approval|license)|مضمون\s+100%)/i.test(answer))
   return 'unverified_guarantee';
  return null;

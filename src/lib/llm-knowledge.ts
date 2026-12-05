@@ -1,3 +1,4 @@
+import {hasPublicCopyNotice} from './public-copy-policy';
 import type {SiteContent} from './content-store';
 import {faqLocale,faqsForLocale} from './geo-draft-quality';
 import {buildFaqEntries,featuredFaqs} from './faq-center';
@@ -83,7 +84,7 @@ function scoped(c:SiteContent,l:KnowledgeLocale,t:Topic|undefined,siteUrl:string
  if(!t||t==='packages')out.push('## Packages',...packageText(l,siteUrl),...editorials(c,l,siteUrl,domains,e=>e.kind==='packages'));
  if(!t||t==='faq')out.push('## FAQs',...faqText(c,l,siteUrl));
  if(!t||t==='insights')out.push('## Guides and comparisons',...editorials(c,l,siteUrl,domains,e=>e.kind==='guide'||e.kind==='comparison'));
- if(!t){out.push('## Homepage',...(l==='ar'?[c.goldenParagraph]:[]),...editorials(c,l,siteUrl,domains,e=>e.kind==='home'||e.kind==='trust'))}
+ if(!t){out.push('## Homepage',...(l==='ar'?[(hasPublicCopyNotice(c.goldenParagraph)?'':c.goldenParagraph)]:[]),...editorials(c,l,siteUrl,domains,e=>e.kind==='home'||e.kind==='trust'))}
  if(t==='updates'){
   out.push('## Current published revisions (not a historical event log)','Package price review: '+packageUpdatedAt);
   out.push(...publicItems(c,l).filter(e=>dateOf(e)).sort((a,b)=>dateOf(b)!.localeCompare(dateOf(a)!)).slice(0,20).map(e=>dateOf(e)+' — '+e.title+' — '+siteUrl+editorialPath(e)));
@@ -152,7 +153,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "Phone: " + content.contact.phoneDisplay,
     ...(content.contact.email ? ["Email: " + content.contact.email] : []),
     "WhatsApp: " + content.contact.whatsapp,
-    "## Arabic homepage material",content.goldenParagraph,
+    "## Arabic homepage material",(hasPublicCopyNotice(content.goldenParagraph)?'':content.goldenParagraph),
     "## Published FAQs grouped by language",
     ...languages.flatMap(l=>['### Language: '+l,...faqText(content,l,siteUrl)]),
     "Latest dated public editorial revision: " + (languages.flatMap(l=>publicItems(content,l).map(dateOf)).filter(validDate).sort().pop()||'unknown'),
@@ -175,7 +176,7 @@ export function renderKnowledge(c:SiteContent,sel:KnowledgeSelection,siteUrl:str
  if(sel.kind==='page'&&sel.locale&&sel.page){
   const l=sel.locale,p=sel.page,path=localPath(l,p);
   let body:string[]=[];
-  if(p==='/')body=[...(l==='ar'?[c.goldenParagraph]:[]),...editorials(c,l,siteUrl,domains,e=>e.kind==='home'||e.kind==='trust'),...faqText(c,l,siteUrl,true)];
+  if(p==='/')body=[...(l==='ar'?[(hasPublicCopyNotice(c.goldenParagraph)?'':c.goldenParagraph)]:[]),...editorials(c,l,siteUrl,domains,e=>e.kind==='home'||e.kind==='trust'),...faqText(c,l,siteUrl,true)];
   else if(p==='/faq')body=faqText(c,l,siteUrl);
   else if(p==='/packages')body=[...packageText(l,siteUrl),...editorials(c,l,siteUrl,domains,e=>e.kind==='packages')];
   else if(p.startsWith('/services/'))body=[...serviceText(l,siteUrl,p.slice(10)),...editorials(c,l,siteUrl,domains,e=>editorialPath(e)===path)];
