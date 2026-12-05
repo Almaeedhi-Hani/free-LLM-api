@@ -15,6 +15,11 @@ edit('src/app/packages/page.tsx',s=>replace(replace(s,'generateMetadata = () =>'
 edit('src/app/insights/[slug]/page.tsx',s=>s.replace(/params:\{slug:string\}/g,'params:Promise<{slug:string}>').replace(/\bgetLocale\(\)/g,'await getLocale()').replace(/params\.slug/g,'slug').replace('Promise<Metadata>{','Promise<Metadata>{\n const {slug}=await params;').replace('params:Promise<{slug:string}>}){','params:Promise<{slug:string}>}){\n const {slug}=await params;'));
 // Await the dynamic route params before any lookup; preserve 404 and HEAD.
 edit('src/app/llms/[...parts]/route.ts',s=>replace(replace(s,'export const GET=(req:Request,{params}:{params:{parts:string[]}})=>{','export const GET=async(req:Request,{params}:{params:Promise<{parts:string[]}>})=>{'),' const sel=parseKnowledgePath(params.parts);',' const {parts}=await params;\n const sel=parseKnowledgePath(parts);').replace('params.parts.join','parts.join'));
+// Residency model feeds all localized child components; resolve the locale at its source.
+edit('src/lib/residency/model.ts',s=>replace(s,'const lang=getLocale();','const lang=await getLocale();'));
+edit('src/app/services/premium-residency/page.tsx',s=>replace(replace(s,'export function generateMetadata(){','export async function generateMetadata(){'),'const lang=getLocale(), base=pageMetadata','const lang=await getLocale(), base=await pageMetadata'));
+// Preserve immediate cache expiry semantics in the protected webhook.
+edit('src/app/api/revalidate/route.ts',s=>replace(replace(s,'if (secret !== process.env.REVALIDATION_SECRET)','if (!process.env.REVALIDATION_SECRET || secret !== process.env.REVALIDATION_SECRET)'),'revalidateTag(tag);','revalidateTag(tag, { expire: 0 });'));
 edit('next.config.js',s=>replace(s,'  swcMinify: true,\n',''));
 edit('package.json',s=>{const p=JSON.parse(s);assert(p.scripts.build.endsWith('next build'));p.scripts.build=p.scripts.build.replace(/next build$/,'next build --webpack');p.scripts.dev='next dev --webpack';p.engines={...p.engines,node:'>=20.9.0'};return JSON.stringify(p,null,2)+'\n';});
 console.log('SECURITY_MIGRATION_SOURCE_PREPARED');
