@@ -114,6 +114,15 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
           await page.screenshot({path:path.join(output,name+'-full.png'),fullPage:true,animations:'disabled'});
         }
         assert(geometry.heroScroll<=geometry.heroClient+1,name+' hero horizontal overflow');
+        if(geometry.documentScroll>geometry.viewport+1){
+          const overflow=await page.evaluate(()=>[...document.querySelectorAll('body *')].flatMap(el=>{
+            const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+            if(!el.getClientRects().length||s.visibility==='hidden'||s.display==='none'||(r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1))return [];
+            return [{tag:el.tagName,id:el.id,className:typeof el.className==='string'?el.className:'',left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scroll:el.scrollWidth,client:el.clientWidth,overflowX:s.overflowX,position:s.position}];
+          }).slice(0,60));
+          console.error('HORIZONTAL_OVERFLOW '+name+' '+JSON.stringify({geometry,overflow}));
+          await page.screenshot({path:path.join(output,name+'-overflow.png'),fullPage:true,animations:'disabled'});
+        }
         assert(geometry.documentScroll<=geometry.viewport+1,name+' page horizontal overflow');
         for(const rect of [geometry.title,geometry.cta,geometry.secondary])assert(rect.left>=-1&&rect.right<=viewport.width+1,name+' clipped content');
         assert(geometry.cta.height>=44&&geometry.secondary.height>=44,name+' CTA target size');

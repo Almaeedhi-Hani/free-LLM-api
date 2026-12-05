@@ -1,5 +1,5 @@
 import {RADAR_QUERIES} from '../radar-query-plan';
-import type {AgentGoal,CreateGoalInput,Keyword,Language,Opportunity} from './types';
+import type {AgentGoal,CreateGoalInput,CreateOpportunityInput,Competitor,CompetitorObservation,Keyword,Language,Opportunity} from './types';
 
 const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
 const mapping=new Map<string,string>();
@@ -19,7 +19,7 @@ export function planOpportunityGoals(opportunities:readonly Opportunity[],keywor
  const linked=new Set(goals.map(g=>g.related_opportunity_id).filter(Boolean));
  const plans:Array<{opportunity_id:string;goal:CreateGoalInput;language:Language}>=[];let eligible=0;
  const activeTargets=new Set(goals.filter(g=>['open','in_progress'].includes(g.status)).flatMap(g=>(g.success_metrics||[]).filter(m=>m.metric==='publish_linked_content'&&m.target==='1').map(m=>m.measurement)));
- const candidates=opportunities.filter(o=>o.type==='keyword_gap'&&['new','triaged','planned'].includes(o.status)&&!linked.has(o.id)&&o.evidence?.length&&o.related_keywords?.length).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+ const candidates=opportunities.filter(o=>(o.type==='keyword_gap'||(o.type==='content_gap'&&o.evidence?.every(e=>e.source==='competitor_query_repeated'&&e.origin==='competitor')))&&['new','triaged','planned'].includes(o.status)&&!linked.has(o.id)&&o.evidence?.length&&o.related_keywords?.length).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
  for(const o of candidates){
   const terms=o.related_keywords.map(id=>byId.get(id));
   // An unavailable or excluded linked term must not be silently ignored.
@@ -37,4 +37,35 @@ export function planOpportunityGoals(opportunities:readonly Opportunity[],keywor
   plans.push({opportunity_id:o.id,language:k.language,goal:{title:label[k.language]+k.term,description:descriptions[k.language],priority:o.priority,evidence:o.evidence.slice(0,5),confidence:o.confidence,related_opportunity_id:o.id,success_metrics:[{metric:'publish_linked_content',target:'1',measurement:path}]}});
  }
  return {eligible,plans};
+}
+
+/** Repeated observed investor queries are research signals, not proof of
+ * a competitor weakness, organic rank, traffic, or a gap in our own content.
+ * Reuse only already collected observations and exact mapped keywords. */
+export function planCompetitorQueryResearch(competitors:readonly Competitor[],observations:readonly CompetitorObservation[],keywords:readonly Keyword[],existing:readonly Opportunity[],now=new Date(),limit=3):CreateOpportunityInput[]{
+ const time=now.getTime();if(!Number.isFinite(time))return [];
+ const domains=new Map(competitors.filter(c=>c.status==='active').map(c=>[c.id,c.domain.toLowerCase().replace(/^www\./,'')]));
+ const byTerm=new Map(keywords.filter(k=>mapping.has(k.language+'|'+norm(k.term))).map(k=>[k.language+'|'+norm(k.term),k]));
+ const occupied=new Set(existing.flatMap(o=>o.related_keywords||[]));
+ const titles=new Set(existing.map(o=>norm(o.title)));
+ const groups=new Map<string,Map<number,CompetitorObservation>>();
+ for(const o of observations){
+  const key=o.language+'|'+norm(o.query||''),keyword=byTerm.get(key),domain=domains.get(o.competitor_id),at=Date.parse(o.observed_at);
+  if(!keyword||occupied.has(keyword.id)||!domain||!Number.isFinite(at)||at>time||time-at>=30*86400000||!o.url)continue;
+  if(o.raw?.evidence_status!=='candidate'&&o.raw?.rank_status!=='verified_serp')continue;
+  try{const u=new URL(o.url);if(u.protocol!=='https:'||u.username||u.password||u.hostname.toLowerCase().replace(/^www\./,'')!==domain)continue}catch{continue}
+  const slots=groups.get(key)||new Map<number,CompetitorObservation>(),slot=Math.floor(at/10800000);
+  const prev=slots.get(slot);if(!prev||Date.parse(prev.observed_at)<at)slots.set(slot,o);
+  groups.set(key,slots);
+ }
+ const results:Array<{n:number;item:CreateOpportunityInput}>=[];
+ for(const [key,slots] of Array.from(groups)){
+  if(slots.size<2)continue;
+  const k=byTerm.get(key)!;
+  const title='Review observed competitor query: '+k.term+' ('+k.language+')';
+  if(titles.has(norm(title)))continue;
+  const recent=Array.from(slots.values()).sort((a,b)=>b.observed_at.localeCompare(a.observed_at)).slice(0,5);
+  results.push({n:slots.size,item:{title,type:'content_gap',confidence:'low',languages:[k.language],related_keywords:[k.id],related_competitors:Array.from(new Set(recent.map(o=>o.competitor_id))),evidence:recent.map(o=>({source:'competitor_query_repeated',origin:'competitor',url:o.url,observed_at:o.observed_at})),estimated_impact:'Repeated query appearances warrant reviewing our own content and official evidence; no verified weakness or ranking is inferred.'}});
+ }
+ return results.sort((a,b)=>b.n-a.n||a.item.title.localeCompare(b.item.title)).slice(0,Math.max(0,Math.min(3,Math.floor(limit)||0))).map(x=>x.item);
 }
