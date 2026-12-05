@@ -22,8 +22,8 @@ export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];s
 type QueryRow=GscPageRecord;
 type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
-type PortfolioSummary={reviewed:number;measurable:number;actionable:number;awaiting_publication:number;legacy_linked:number;duplicate_candidates:number;needs_scope:number;metric_candidates:number;excluded:number};
-type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number;lane?:string}>;upgrades:Array<{id:string;target:string}>;lanes:Record<string,number>};
+type PortfolioSummary={reviewed:number;measurable:number;actionable:number;awaiting_publication:number;legacy_linked:number;duplicate_candidates:number;needs_scope:number;metric_candidates:number;excluded:number;existing_route_review:number;shared_route_review:number};
+type PortfolioPlan={totals:PortfolioSummary;rows:Array<{id:string;state:string;target?:string;canonical_id?:string;linked_pending?:number;linked_published?:number;lane?:string}>;upgrades:Array<{id:string;target:string}>;lanes:Record<string,number>;routeReviewGroups:Array<{target:string;canonical_id:string;goal_ids:string[]}>};
 const {focusMeasuredGoals,learningSnapshot,reviewGoalPortfolio,legacyLane,processingHistory}=require('./geo-learning-context.cjs') as {processingHistory:(rows:unknown[]|null,nowMs:number)=>{cycles:number;translation:number[]|null;audit:number[]|null;attempts:number[];unknown:number[];zeroOutcome:number[];queue:number[]|null;topRejections:Array<[string,number]>}|null;legacyLane:(g:AgentGoal)=>string;focusMeasuredGoals:(rows:AgentGoal[],pending:EditorialItemLike[],nowMs:number,limit:number,signals:Record<string,{coverageDays:number;observedDays:number;impressions:number;clicks:number}>|null)=>AgentGoal[];reviewGoalPortfolio:(goals:AgentGoal[],progress:Map<string,GoalProgress>,liveRoutes:string[],canonical:(p:unknown)=>string|null,limit?:number)=>PortfolioPlan;learningSnapshot:(content:unknown,context:{nowMs:number;goals:AgentGoal[];opportunities:Opportunity[];live:number;pending:number;completedPublicationGoals?:number|null})=>Record<string,unknown>};
 type EditorialItemLike={evidence_ids?:string[]};
 const LANGS=['ar','en','zh'] as const;
@@ -213,7 +213,7 @@ export async function reconcileGrowthGoals(memory:FeedbackIndex):Promise<{closed
   // including duplicates and unresolved goals. Never delete or merge evidence.
   const tick=String(Math.floor(Date.now()/10800000));
   const previous=await readRows<{id:string}>('audit_logs',{select:'id',action:'eq.geo_goal_portfolio_review',entity_type:'eq.strategic_memory',entity_id:'eq.'+tick},10);
-  const portfolioSaved=previous.length>0||await logAudit('geo_goal_portfolio_review','strategic_memory',tick,'growth_learning',{version:2,reviewed_at:new Date().toISOString(),totals:portfolio.totals,lanes:portfolio.lanes,upgraded,rows:portfolio.rows});
+  const portfolioSaved=previous.length>0||await logAudit('geo_goal_portfolio_review','strategic_memory',tick,'growth_learning',{version:3,reviewed_at:new Date().toISOString(),totals:portfolio.totals,lanes:portfolio.lanes,upgraded,rows:portfolio.rows,route_review_groups:portfolio.routeReviewGroups});
   const summary={portfolio:portfolio.totals,portfolio_lanes:portfolio.lanes,upgraded,portfolio_saved:portfolioSaved,active:goals.length,measurable:progress.filter(p=>p.milestone.measurable).length+upgraded,linked:progress.filter(p=>p.milestone.linked_published>0).length,legacyLinked:progress.filter(p=>!p.milestone.measurable&&p.milestone.linked_published>0).length,pendingLinked:progress.filter(p=>p.milestone.linked_pending>0).length};
   // Scan all eligible goals first, then bound actual writes. No first-ten
   // starvation; never change an old research goal's meaning.

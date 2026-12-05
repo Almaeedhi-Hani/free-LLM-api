@@ -48,6 +48,12 @@ function planAuditQueue(rows,records,nowMs,limit=4){
  // If there are fresh items, at most one unresolved retry takes priority.
  // Otherwise use the available slots on eligible retry work.
  if(cap&&retry.length&&fresh.length){result.selected.push(retry.shift().row);result.retrySelected++;}
+ // One eligible route improvement gets a fresh-work slot even when the
+ // other new items have never been inspected. No bypass of retry cooldown.
+ if(result.selected.length<cap){
+  const i=fresh.findIndex(x=>x.row.hasImprovement===true);
+  if(i>=0){result.selected.push(fresh.splice(i,1)[0].row);result.freshSelected++;}
+ }
  while(result.selected.length<cap&&fresh.length){result.selected.push(fresh.shift().row);result.freshSelected++;}
  while(result.selected.length<cap&&retry.length){result.selected.push(retry.shift().row);result.retrySelected++;}
  return result;

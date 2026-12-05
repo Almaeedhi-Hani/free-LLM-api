@@ -101,6 +101,21 @@ const LEGACY_TARGETS=new Map([
  ['تحسين محتوى صفحة تأسيس شركة في السعودية','/services/company-formation']
 ].map(([title,path])=>[normalizeTitle(title),path]));
 function legacyTarget(goal){return LEGACY_TARGETS.get(normalizeTitle(goal?.title))||null;}
+// Exact, inspected legacy guide titles only. Existing guides need an
+// improvement review, not another publish-new-page metric. Keep goals open,
+// never infer completion, never collapse different linked opportunities.
+const EXISTING_GUIDE_SCOPES=new Map([
+ ['Develop comprehensive MISA registration guide','/en/insights/misa-registration-guide'],
+ ['Deliver a complete MISA registration guide for foreign investors','/en/insights/misa-registration-guide'],
+ ['Develop authoritative MISA registration guide','/en/insights/misa-registration-guide'],
+ ['Create Comprehensive MISA Registration Guide','/en/insights/misa-registration-guide'],
+ ['Enhance MISA Registration Guide','/en/insights/misa-registration-guide'],
+ ['إعداد دليل شامل لتسجيل MISA للمستثمرين الأجانب','/insights/misa-registration-guide']
+].map(([title,path])=>[normalizeTitle(title),path]));
+function existingGuideScope(g){
+ if(!g||g.related_opportunity_id||!Array.isArray(g.success_metrics)||g.success_metrics.length||g.description!=='OpenCode candidate; human and evidence review required')return null;
+ return EXISTING_GUIDE_SCOPES.get(normalizeTitle(g.title))||null;
+}
 // Triage labels are for review only, never success metrics or permission to
 // close a goal. Conservative precedence protects research and ranking goals.
 function legacyLane(goal){
@@ -115,11 +130,11 @@ function legacyLane(goal){
 function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
  const allowed=new Set(liveRoutes.map(canonical).filter(Boolean));
  const occupied=new Set(goals.filter(measurable).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
- const rows=[],upgrades=[],seen=new Map(),lanes={explicit_page_copy:0,research_verification:0,performance_measurement:0,technical_review:0,publication_scope_review:0,manual_scope:0};
+ const rows=[],upgrades=[],seen=new Map(),routeReviewGroups=new Map(),lanes={explicit_page_copy:0,research_verification:0,performance_measurement:0,technical_review:0,publication_scope_review:0,manual_scope:0};
  // Measured goals retain precedence. Exact title duplicates are grouped,
  // not removed; different linked opportunities or metrics remain distinct.
  const sorted=goals.slice().sort((a,b)=>Number(measurable(b))-Number(measurable(a))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
- const totals={reviewed:0,measurable:0,actionable:0,awaiting_publication:0,legacy_linked:0,duplicate_candidates:0,needs_scope:0,metric_candidates:0,excluded:0};
+ const totals={reviewed:0,measurable:0,actionable:0,awaiting_publication:0,legacy_linked:0,duplicate_candidates:0,needs_scope:0,metric_candidates:0,excluded:0,existing_route_review:0,shared_route_review:0};
  for(const g of sorted){
   const p=progress.get(g.id);
   totals.reviewed++;
@@ -137,6 +152,17 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
   }else{
    row.lane=legacyLane(g);lanes[row.lane]++;
    if(p.linked_published>0)totals.legacy_linked++;
+   const guide=canonical(existingGuideScope(g));
+   if(guide&&allowed.has(guide)&&p.linked_pending===0&&p.linked_published===0){
+    const prior=routeReviewGroups.get(guide);
+    if(prior){
+     prior.goal_ids.push(g.id);row.state='shared_route_review';row.canonical_id=prior.canonical_id;totals.shared_route_review++;
+    }else{
+     routeReviewGroups.set(guide,{target:guide,canonical_id:g.id,goal_ids:[g.id]});
+     row.state='existing_route_review';totals.existing_route_review++;
+    }
+    row.target=guide;totals.needs_scope++;rows.push(row);continue;
+   }
    const target=legacyTarget(g);
    if(target&&allowed.has(target)&&!occupied.has(target)&&p.linked_published===0&&Array.isArray(g.success_metrics)&&g.success_metrics.length===0){
     row.state='metric_candidate';row.target=target;totals.metric_candidates++;occupied.add(target);
@@ -148,7 +174,7 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
   }
   rows.push(row);
  }
- return {totals,rows,upgrades,lanes};
+ return {totals,rows,upgrades,lanes,routeReviewGroups:[...routeReviewGroups.values()]};
 }
 // Select existing measurable work ahead of legacy investigation. Do not
 // starve goals whose exact pending publication is already in the queue.
@@ -176,4 +202,4 @@ function focusMeasuredGoals(rows,pending,nowMs,limit=3,signals=null){
  const chosen=measuredRows.slice(0,Math.min(2,limit-1)).map(x=>x.g);
  return [...chosen,...fallback.filter(g=>!chosen.some(x=>x.id===g.id))].slice(0,limit);
 }
-module.exports={focusMeasuredGoals,processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
+module.exports={existingGuideScope,focusMeasuredGoals,processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
