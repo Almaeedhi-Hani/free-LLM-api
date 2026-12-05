@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {run,preflight}=require('./geo-central-worker.cjs');
+const {run,preflight,recordResearch}=require('./geo-central-worker.cjs');
 const {receiptId}=require('../src/lib/geo-external-worker-contract.cjs');
 const slot=new Date(Math.floor(Date.now()/10800000)*10800000).toISOString().replace('.000Z','Z');
 const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Almaeedhi-Hani/free-LLM-api',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_RUN_ID:'123',SUPABASE_URL:'https://nqryjtohneqjehqmddki.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',GEO_API_KEY:'fixture',GEO_API_URL:'https://free-llm-api-1-didl.onrender.com'};
@@ -19,6 +19,7 @@ global.fetch=async(url,opts)=>{
  if(url.includes('provider-usage?'))return response({provider:'groq',blocked:false});
  if(url.includes('/audit_logs?select=id'))return response([{id:'existing'}]);
  if(url.includes('/audit_logs?select=created_at,entity_id,metadata'))return response([]);
+ if(url.includes('/audit_logs?select=metadata&id=eq.')){const id=new URL(url).searchParams.get('id').slice(3);const row=stored.get(id);return response(row?[{metadata:row.metadata}]:[]);}
  if(url.includes('/audit_logs?on_conflict=')){
   const row=JSON.parse(opts.body);
   if(stored.has(row.id))return response([]);
@@ -44,5 +45,10 @@ global.fetch=async(url,opts)=>{
  assert.equal(result.review.skill_learning.current.cycles,1);assert.equal(result.review.skill_learning.inference_requests_added,0);
  await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
  assert.equal(calls.length,8);
+ const artifact={pipeline_run:new Date().toISOString(),stage_results:{geo_analysis:{research_attempts:[],languages:{}}},stages:{},summary:{}};
+ assert.equal((await recordResearch(env,slot,artifact)).status,'saved');
+ assert.equal(stored.get(receiptId(slot,'research')).metadata.requests,0);
+ await assert.rejects(()=>recordResearch(env,slot,artifact),/conflict/);
+ await assert.rejects(()=>recordResearch({...env,GITHUB_RUN_ID:'456'},slot,artifact),/unverified/);
  console.log('PASS external worker preflight, durable claim, exact ordering, single receipt, rerun rejection and lightweight notification');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{global.fetch=orig});

@@ -112,6 +112,15 @@ jobs:
           node -e 'console.log("[GEO_FREE_ACCOUNT_FLAGS] "+JSON.stringify({groq:process.env.GEO_REPAIR_GROQ_FREE_ONLY==="true",gemini:process.env.GEO_REPAIR_GEMINI_FREE_ONLY==="true"}))'
           node scripts/opencode-geo-analysis.js --full-pipeline
 
+      - name: Record research skill outcomes from the completed local artifact
+        if: always() && !cancelled() && steps.cadence.outputs.run == 'true' && inputs.external_workers
+        env:
+          CENTRAL_SLOT: ${{ inputs.central_slot }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEO_API_URL: ${{ secrets.GEO_API_URL }}
+        run: node scripts/geo-central-worker.cjs --record-research "$CENTRAL_SLOT"
+
       - name: Classify verified execution outcome
         id: classify
         if: always() && steps.cadence.outputs.run == 'true'

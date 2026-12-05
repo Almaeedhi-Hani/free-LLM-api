@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {attempt,summarizeResearch,researchBrief}=require('../src/lib/geo-research-learning.cjs');
+const slot=new Date(Math.floor(Date.now()/10800000)*10800000).toISOString().replace('.000Z','Z');
+const ref={name:'growth-learning',sha256:'a'.repeat(64)};
+const a=attempt('ar','analysis','opencode_agent','groq',{requests:1,skillRefs:[ref],data:{opportunities:[],goals:[],drafts:[{}],editorial_actions:[]}});
+assert.equal(a.outcome,'structured_output');assert.deepEqual(a.skill_refs,[ref]);assert.equal(attempt('en','analysis','direct_api','groq',{requests:1,skillRefs:[ref]}).skill_refs.length,0);
+const report={pipeline_run:new Date().toISOString(),dashboard_synced:true,stage_results:{geo_analysis:{research_attempts:[a],languages:{ar:{status:'analyzed'}}}},stages:{drafts:{status:'success'}},summary:{persisted_drafts:1,persisted_editorial_actions:999}};
+const result=summarizeResearch(report,slot);
+assert.equal(result.requests,1);assert.equal(result.persisted.drafts,1);assert.equal(result.persisted.editorial_actions,null);
+assert.deepEqual(researchBrief(result),{requests:1,locales:1,agent_attempts:1,agent_structured:1,skills:['growth-learning'],editorial:null,drafts:1});
+assert.throws(()=>summarizeResearch({...report,stage_results:{geo_analysis:{research_attempts:Array(11).fill(a)}}},slot),/cap/);
+assert.throws(()=>summarizeResearch({...report,pipeline_run:'2000-01-01'},slot),/slot/);
+assert.equal(summarizeResearch({...report,stage_results:{geo_analysis:{research_attempts:[{...a,requests:null}]}}},slot).requests,null);
+console.log('PASS research skill receipt and known request caps, safe persisted counts and prior-slot summary');
