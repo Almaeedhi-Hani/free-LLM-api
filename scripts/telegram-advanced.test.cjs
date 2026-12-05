@@ -411,3 +411,20 @@ test('official source reads coalesce concurrent duplicates within one stage, fai
  const next=cyclePageReader(async u=>{calls.push(u);return ['Fresh official excerpt.'];});
  assert.deepEqual(await next.read(url),['Fresh official excerpt.']);assert.equal(calls.length,3);
 });
+
+test('multilingual official excerpts retain verbatim text, deduplicate and prioritize relevant distinct sources',()=>{
+ const {snippets}=require('../src/lib/geo-backlog-repair.cjs');
+ const chinese='外国投资登记所需文件包括公司商业登记证明。';
+ const other='外国投资登记所需文件必须满足适用要求。';
+ const irrelevant='网站导航联系我们服务中心。';
+ const input=[{url:'https://misa.gov.sa/',sentences:[irrelevant,chinese,chinese,...Array.from({length:22},(_,i)=>chinese+' '+i)]},{url:'https://mc.gov.sa/',sentences:[other]}];
+ const ranked=snippets('外国投资登记需要哪些文件？',input);
+ assert.equal(ranked.length,18);
+ assert.equal(ranked[0].text,chinese);
+ assert.equal(ranked[1].text,other);
+ assert.equal(ranked.filter(x=>x.text===chinese).length,1);
+ assert(ranked.every(x=>x.text!==irrelevant));
+ const ar='تسجيل الاستثمار يتطلب مستندات الشركة.';
+ assert.equal(snippets('تَسجيل الإستثمار ومستندات الشركة',[{url:'https://misa.gov.sa/',sentences:['خدمات الموقع والاتصال',ar]}])[0].text,ar);
+ assert.equal(snippets('company formation',[{url:'https://mc.gov.sa/',sentences:['Contact us and navigation','Company formation requirements']}])[0].text,'Company formation requirements');
+});
