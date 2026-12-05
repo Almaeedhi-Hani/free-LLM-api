@@ -107,6 +107,7 @@ jobs:
           fi
           SEO_TEST_BASE_URL=http://127.0.0.1:3000 node scripts/check-public-seo.cjs
           SEO_TEST_BASE_URL=http://127.0.0.1:3000 node scripts/llm-knowledge-http.test.cjs
+          SEO_TEST_BASE_URL=http://127.0.0.1:3000 node scripts/check-public-copy.cjs
           curl -fsS http://127.0.0.1:3000/api/llm-version > /tmp/seo-llm.txt
           grep -q "Service fee: 27000 SAR" /tmp/seo-llm.txt
           grep -q "Service fee: 77000 SAR" /tmp/seo-llm.txt

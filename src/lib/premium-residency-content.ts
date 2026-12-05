@@ -98,9 +98,9 @@ export const products: ResidencyProduct[] = [
       "zh": "取决于持续满足产权或使用权条件"
     },
     "eligibility": {
-      "ar": "عقار سكني قائم مملوك أو بحق انتفاع بقيمة 4 ملايين ريال على الأقل دون رهن، أو وحدة سكنية على الخارطة بالقيمة نفسها من مطور معتمد، مع سداد مليون ريال أو 10% أيهما أعلى، ودون تمويل عقاري أو رهن. راجع شروط انتقال الملكية واستمرارها.",
-      "en": "Qualifying existing residential property ownership or usufruct worth at least SAR 4 million without a mortgage, or an off-plan residential unit of that value from an approved developer, with at least SAR 1 million or 10% paid, whichever is higher, and no mortgage financing or pledge. Check ongoing ownership conditions.",
-      "zh": "符合条件的现房住宅所有权或用益权价值至少400万里亚尔且无抵押；或向获认可开发商购买同等价值的期房住宅，已支付至少100万里亚尔或房价10%（取较高者），无按揭融资或抵押。请核实产权转移及持续条件。"
+      "ar": "عقار سكني قائم مملوك أو بحق انتفاع بقيمة 4 ملايين ريال على الأقل دون رهن، أو وحدة سكنية على الخارطة بالقيمة نفسها من مطور معتمد، مع سداد مليون ريال أو 10% أيهما أعلى، ودون تمويل عقاري أو رهن. ويشترط استمرار الأهلية العقارية.",
+      "en": "Qualifying existing residential property ownership or usufruct worth at least SAR 4 million without a mortgage, or an off-plan residential unit of that value from an approved developer, with at least SAR 1 million or 10% paid, whichever is higher, and no mortgage financing or pledge. Continued property eligibility is required.",
+      "zh": "符合条件的现房住宅所有权或用益权价值至少400万里亚尔且无抵押；或向获认可开发商购买同等价值的期房住宅，已支付至少100万里亚尔或房价10%（取较高者），无按揭融资或抵押。居留须持续满足房产条件。"
     },
     "source": "https://pr.gov.sa/product-details-real-estate-residency"
   },
@@ -118,9 +118,9 @@ export const products: ResidencyProduct[] = [
       "zh": "5年，可续期；满足条件可申请永久居留"
     },
     "eligibility": {
-      "ar": "تستهدف الباحثين والكفاءات الصحية والعلمية والتنفيذيين. تختلف معايير عقد العمل والأجر والخبرة والمؤهلات والتوصية بحسب المسار؛ تحقق من الحدود التفصيلية الحالية.",
-      "en": "For researchers, healthcare and science specialists, and executives. Employment, salary, experience, qualifications and recommendation criteria differ by track; check the current detailed thresholds.",
-      "zh": "面向研究人员、医疗和科研专业人士及高管。劳动合同、薪酬、经验、学历及推荐条件因类别而异，请核实现行详细标准。"
+      "ar": "تستهدف الباحثين والكفاءات الصحية والعلمية والتنفيذيين. تختلف معايير عقد العمل والأجر والخبرة والمؤهلات والتوصية بحسب المسار.",
+      "en": "For researchers, healthcare and science specialists, and executives. Employment, salary, experience, qualifications and recommendation criteria differ by track.",
+      "zh": "面向研究人员、医疗和科研专业人士及高管。劳动合同、薪酬、经验、学历及推荐条件因类别而异。"
     },
     "source": "https://pr.gov.sa/product-details-apply-special-talent"
   },
@@ -179,9 +179,9 @@ export const documents = [
     "zh": "按详细规定，申请人及随行家属护照在提交时至少剩余180天有效期，并提供近期银行对账单等财务证明。"
   },
   {
-    "ar": "تشمل الشروط العامة بلوغ 21 سنة وفق النظام، وسجلًا جنائيًا خاليًا من السوابق وتقريرًا صحيًا يثبت الخلو من الأمراض المعدية لم يمض عليه أكثر من 6 أشهر، وإقامة نظامية للمتقدم من داخل المملكة. تحقق من أي ضوابط خاصة بالمنتج.",
-    "en": "General conditions include age 21 under the law, a clean criminal record, a medical report confirming freedom from communicable diseases issued within 6 months, and lawful residence for applicants inside Saudi Arabia. Check any product-specific rules.",
-    "zh": "通用条件包括依法年满21岁、无犯罪记录、6个月内出具的无传染病健康报告，以及境内申请人的合法居留证明。请核对产品专属规定。"
+    "ar": "تشمل الشروط العامة بلوغ 21 سنة وفق النظام، وسجلًا جنائيًا خاليًا من السوابق وتقريرًا صحيًا يثبت الخلو من الأمراض المعدية لم يمض عليه أكثر من 6 أشهر، وإقامة نظامية للمتقدم من داخل المملكة. ولكل منتج شروط إضافية.",
+    "en": "General conditions include age 21 under the law, a clean criminal record, a medical report confirming freedom from communicable diseases issued within 6 months, and lawful residence for applicants inside Saudi Arabia. Additional product-specific conditions apply.",
+    "zh": "通用条件包括依法年满21岁、无犯罪记录、6个月内出具的无传染病健康报告，以及境内申请人的合法居留证明。各产品另有专属条件。"
   },
   {
     "ar": "مستندات خاصة بالمنتج: إثبات الاستثمار أو الملكية أو التمويل أو العمل أو الموهبة بحسب الحالة.",
@@ -196,9 +196,9 @@ export const documents = [
 ];
 export const steps = [
   {
-    "ar": "اختيار المنتج ومراجعة شروطه الرسمية.",
-    "en": "Select the product and check its official criteria.",
-    "zh": "选择产品并核对官方资格条件。"
+    "ar": "اختيار المنتج المناسب للأهلية.",
+    "en": "Select the product that matches eligibility.",
+    "zh": "选择符合资格条件的产品。"
   },
   {
     "ar": "إنشاء حساب في منصة المركز وتعبئة الطلب وإرفاق الوثائق وسداد رسوم المعالجة المطبقة.",
@@ -397,9 +397,9 @@ export const labels = {
     "zh": "政府官方来源"
   },
   "notice": {
-    "ar": "هذا ملخص إرشادي، وليس قائمة أهلية كاملة أو قرار موافقة. استندت المعلومات إلى النسخ المتاحة من صفحات المركز؛ يجب الرجوع إلى الشروط الحالية قبل التقديم.",
-    "en": "This is a planning overview, not a complete eligibility assessment or approval decision. It draws on available copies of the Center's pages; check current official criteria before applying.",
-    "zh": "本页为准备申请的概览，并非完整资格评估或审批决定。内容依据可获取的官方页面版本；申请前请核对现行标准。"
+    "ar": "تختلف الأهلية بحسب المنتج وحالة المتقدم، ويصدر القرار النهائي عن مركز الإقامة المميزة.",
+    "en": "Eligibility depends on the product and the applicant’s circumstances. The Premium Residency Center makes the final decision.",
+    "zh": "资格取决于居留产品及申请人的具体情况，最终决定由高级居留中心作出。"
   }
 };
 export const sources = [
@@ -491,7 +491,7 @@ export const productReadiness:Record<string,Readiness>={
    {ar:'البيع على الخارطة: وحدة سكنية واحدة بقيمة 4,000,000 ريال على الأقل من مطور معتمد، وسداد الأكبر من 1,000,000 ريال أو 10%، دون تمويل عقاري أو رهن.',en:'Off-plan: one residential unit worth at least SAR 4,000,000 from an approved developer, with the greater of SAR 1,000,000 or 10% paid, without mortgage financing or pledge.',zh:'期房：从获认可开发商购买一套至少4,000,000里亚尔的住宅，已付款达到1,000,000里亚尔或10%中的较高者，不得使用按揭融资或抵押。'}
   ],
   prepare:[{ar:'راجع صك الملكية أو وثيقة الانتفاع والتقييم العقاري وحالة الرهن؛ وللبيع على الخارطة جهّز العقد وإيصالات السداد وتحقق من اعتماد المطور.',en:'Review title or usufruct records, property valuation and encumbrance status. For off-plan purchases, prepare the agreement and payment evidence and verify developer approval.',zh:'核对产权或用益权文件、房产估值及抵押状态；期房需准备购房合同和付款凭证，并核实开发商认可资质。'}],
-  check:{ar:'الإقامة مرتبطة باستمرار الشروط العقارية؛ قبل البيع أو إنهاء الانتفاع راجع ضوابط الاستبدال والمهل لدى المركز.',en:'Residence is tied to continued property eligibility; before sale or ending usufruct, check replacement rules and deadlines with the Center.',zh:'居留取决于持续满足房产条件；出售或终止用益权前，应向中心核对置换规则及期限。'}
+  check:{ar:'الإقامة مرتبطة باستمرار الشروط العقارية، ويخضع البيع أو إنهاء الانتفاع لضوابط الاستبدال والمهل.',en:'Residence is tied to continued property eligibility; sale or ending usufruct is subject to replacement rules and deadlines.',zh:'居留取决于持续满足房产条件；出售或终止用益权受置换规则及期限限制。'}
  },
  exceptional:{
   criteria:[
@@ -500,7 +500,7 @@ export const productReadiness:Record<string,Readiness>={
    {ar:'التنفيذيون: منصب قيادي من المستوى الأول أو الثاني لدى جهة مؤهلة، بأجر شهري إجمالي 80,000 ريال على الأقل وتوصية جهة العمل.',en:'Executives: first- or second-level leadership role with an eligible employer, gross monthly pay of at least SAR 80,000 and employer recommendation.',zh:'高管：符合条件机构的一、二级领导岗位，月总薪酬至少80,000里亚尔，并提供雇主推荐。'}
   ],
   prepare:[{ar:'رتّب ملف عقد العمل والأجر والمؤهلات والخبرة والتوصية، وأضف الأبحاث ذات الصلة عند اختيار مسار الباحثين.',en:'Organize employment, salary, qualification, experience and recommendation records; add relevant research for the researcher track.',zh:'整理劳动合同、薪酬、学历、经验证明和推荐材料；研究人员路径另准备相关研究成果。'}],
-  check:{ar:'الراتب وحده لا يكفي. تحقق من قائمة الجهات والتخصصات ومعايير النقاط؛ الانتقال للدائمة مشروط باستمرار الأهلية والإقامة 30 شهرًا خلال 5 سنوات.',en:'Salary alone is insufficient. Check eligible employers, specialties and points rules; permanent residency requires continued eligibility and 30 months of residence within 5 years.',zh:'仅薪酬达标并不充分。核对合资格机构、专业及积分要求；转永久居留须持续符合条件且5年内居留30个月。'}
+  check:{ar:'الراتب وحده لا يكفي. تشمل الأهلية الجهات والتخصصات ومعايير النقاط؛ الانتقال للدائمة مشروط باستمرار الأهلية والإقامة 30 شهرًا خلال 5 سنوات.',en:'Salary alone is insufficient. Eligibility includes employer, specialty and points criteria; permanent residency requires continued eligibility and 30 months of residence within 5 years.',zh:'仅薪酬达标并不充分。资格包括雇主、专业及积分要求；转永久居留须持续符合条件且5年内居留30个月。'}
  },
  gifted:{
   criteria:[

@@ -654,6 +654,46 @@ async function atest(name, fn) {
     assert.ok(summary.opportunities_created <= 10);
   });
 
+  await atest('repeated competitor query becomes one measurable research task, not a weakness or rank claim', async () => {
+    fresh();
+    const query='how to register a company in Saudi Arabia';
+    const key=await mi.upsertKeyword({term:query,language:'en',source:'manual',intent:'commercial'});
+    const comp=await mi.upsertCompetitor({name:'Fixture competitor',domain:'fixture-competitor.example.com',languages:['en']});
+    const at=offset=>new Date(Date.now()-offset*3600000).toISOString();
+    const observation={competitor_id:comp.id,language:'en',query,url:'https://fixture-competitor.example.com/service',rank:null,raw:{evidence_status:'candidate',rank_status:'unverified_provider_order'}};
+    await mi.recordObservation({...observation,observed_at:at(7)});
+    // A second record in the same three-hour slot must not inflate evidence.
+    await mi.recordObservation({...observation,observed_at:at(6.999)});
+    await mi.recordObservation({...observation,observed_at:at(1)});
+    const run=await mi.runMarketAnalysis('test');
+    const opps=await mi.listOpportunities();
+    const candidate=opps.find(o=>o.type==='content_gap'&&o.related_keywords.includes(key.id));
+    assert(candidate);assert(candidate.evidence.length>=2);
+    assert(candidate.evidence.every(e=>e.source==='competitor_query_repeated'&&e.origin==='competitor'));
+    assert.equal(run.summary.competitor_research.rank_claims,false);
+    const goals=await mi.listGoals();
+    const goal=goals.find(g=>g.related_opportunity_id===candidate.id);
+    assert(goal);assert.deepEqual(goal.success_metrics,[{metric:'publish_linked_content',target:'1',measurement:'/en/services/company-formation'}]);
+    const again=await mi.runMarketAnalysis('test');
+    assert.equal(again.summary.competitor_research.created,0);
+    assert.equal(again.summary.goals_created,0);
+    assert.equal((await mi.listGoals()).length,goals.length);
+  });
+  await atest('stale, foreign-domain and unretained competitor evidence cannot create an automatic content-gap task', async () => {
+    fresh();
+    const query='MISA foreign investor license requirements';
+    await mi.upsertKeyword({term:query,language:'en',source:'manual',intent:'informational'});
+    const comp=await mi.upsertCompetitor({name:'Fixture competitor',domain:'fixture-competitor.example.com',languages:['en']});
+    const at=offset=>new Date(Date.now()-offset*3600000).toISOString();
+    const base={competitor_id:comp.id,language:'en',query,rank:null,raw:{evidence_status:'candidate'}};
+    await mi.recordObservation({...base,url:'https://fixture-competitor.example.com/service',observed_at:at(800)});
+    await mi.recordObservation({...base,url:'https://other.example.com/service',observed_at:at(7)});
+    await mi.recordObservation({...base,observed_at:at(1)});
+    const run=await mi.runMarketAnalysis('test');
+    assert.equal(run.summary.competitor_research.created,0);
+    assert.equal((await mi.listOpportunities()).filter(o=>o.type==='content_gap').length,0);
+  });
+
   // cleanup
   rmrf(STORE_DIR);
 

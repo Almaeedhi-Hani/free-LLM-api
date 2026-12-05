@@ -6,13 +6,16 @@ import { getContent } from "@/lib/content-store";
 import {approvedEditorial} from "@/lib/editorial-workflow";
 import {residencyContentReviewedAt} from "@/lib/premium-residency-content";
 export const dynamic = "force-dynamic";
+// The shared public HTML and localized knowledge copy were revised on this date.
+const copyRevision='2026-12-05';
+const latest=(values:(string|undefined)[])=>values.filter((x):x is string=>typeof x==='string'&&Number.isFinite(Date.parse(x))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]||copyRevision;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const content = await getContent();
   const paths = ["/", "/packages", "/faq", ...services.map((s) => `/services/${s.slug}`)];
   const baseEntries = paths.flatMap((path) =>
     (["ar", "en", "zh"] as const).map((lang) => ({
       url: siteUrl + localizedPath(lang, path),
-      lastModified: path === "/" || path === "/faq" ? content.updatedAt : path === "/packages" ? "2026-11-15" : path === "/services/premium-residency" ? residencyContentReviewedAt : "2026-11-13",
+      lastModified: latest([copyRevision,path==='/'||path==='/faq'?content.updatedAt:undefined,path==='/services/premium-residency'?residencyContentReviewedAt:undefined,...approvedEditorial(content.editorialItems,lang).filter(e=>path==='/'?(e.kind==='home'||e.kind==='trust'):path==='/packages'?e.kind==='packages':path.startsWith('/services/')?e.kind==='service'&&e.target===path.slice(10):false).map(e=>e.updatedAt||e.reviewedAt)]),
       changeFrequency: "weekly" as const,
       priority: path === "/" ? 1 : 0.8,
       alternates: {
@@ -26,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   const guideEntries = (["ar","en","zh"] as const).flatMap(lang=>{
     const entries=approvedEditorial(content.editorialItems,lang).filter(x=>(x.kind==="guide"||x.kind==="comparison")&&x.slug);
-    return entries.map(e=>({url:siteUrl+localizedPath(lang,"/insights/"+e.slug),lastModified:e.updatedAt||e.reviewedAt||content.updatedAt,changeFrequency:"monthly" as const,priority:0.7,alternates:{languages:Object.fromEntries((["ar","en","zh"] as const).filter(l=>approvedEditorial(content.editorialItems,l).some(x=>(x.kind==='guide'||x.kind==='comparison')&&x.slug===e.slug)).map(l=>[l==='zh'?'zh-Hans':l,siteUrl+localizedPath(l,"/insights/"+e.slug)]))}}));
+    return entries.map(e=>({url:siteUrl+localizedPath(lang,"/insights/"+e.slug),lastModified:latest([copyRevision,e.updatedAt||e.reviewedAt||content.updatedAt]),changeFrequency:"monthly" as const,priority:0.7,alternates:{languages:Object.fromEntries((["ar","en","zh"] as const).filter(l=>approvedEditorial(content.editorialItems,l).some(x=>(x.kind==='guide'||x.kind==='comparison')&&x.slug===e.slug)).map(l=>[l==='zh'?'zh-Hans':l,siteUrl+localizedPath(l,"/insights/"+e.slug)]))}}));
   });
   const hubEntries = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison")).map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:content.updatedAt,changeFrequency:"weekly" as const,priority:0.75}));
   return [...baseEntries,...hubEntries,...guideEntries];

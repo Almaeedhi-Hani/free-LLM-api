@@ -7,6 +7,8 @@
  * Unsupported editorial page kinds/targets must be rejected, not guessed.
  */
 const tree=require('../src/data/content-tree.json');
+const publicNoticeRules=require('../src/data/public-copy-policy.json').map(p=>new RegExp(p,'i'));
+const hasPublicCopyNotice=value=>typeof value==='string'&&publicNoticeRules.some(r=>r.test(value.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/\s+/g,' ')));
 const knownNodes=new Map(tree.nodes.map(n=>[n.id,n]));
 const serviceNodes=tree.nodes.filter(n=>typeof n.route==='string'&&/^\/services\/[a-z0-9-]+$/.test(n.route));
 const SERVICE_TARGETS=Object.freeze(serviceNodes.map(n=>n.route.slice('/services/'.length)));
@@ -81,6 +83,9 @@ function eligibleEditorial(item){
   const sections=Array.isArray(item.sections)?item.sections:[];
   const parts=[item.title,item.summary,item.body,...sections.flatMap(s=>s&&typeof s==='object'?[s.h2,s.body,...(Array.isArray(s.subsections)?s.subsections:[]).flatMap(h=>h&&typeof h==='object'?[h.h3,h.body]:[])]:[]),...(Array.isArray(item.internal_links)?item.internal_links:[]).map(l=>l?.anchor)];
   const patterns=[
+ /نشر هذا المحتوى اليا|نشر هذا المحتوى آليا|نحافظ على تخطيط (?:الحزمة|الباقة)|مع التأكد من أن (?:المشترين|العملاء|الزوار|المستخدمين) يفهم|(?:يرجى|ينصح|يجب|ينبغي|عليك) (?:ب)?(?:التحقق|مراجعة|الرجوع إلى|الرجوع الى) (?:من )?(?:المصادر الرسمية|الجهات الرسمية|القوانين الحالية)|تحقق من الجهات الرسمية قبل|تحقق من المصادر الرسمية قبل/,
+ /(?:自动发布|自动系统发布|建议查阅官方来源|请查阅官方来源|请再次核对主管部门|建议在做决定前核实当前法律|套餐页面应|不修改.{0,25}(?:布局|视觉)|核实官方来源前)/,
+ /\b(?:automatically published|AI-generated content|references may not be independently verified|check with official authorities before|verify (?:the )?current rules with the competent authority|verify official sources before|consult official sources (?:to verify|before)|review official sources (?:to confirm|before)|preserve the (?:existing|current) three-stage (?:layout|presentation)|we maintain the (?:existing|current) three-stage (?:layout|presentation)|ensure (?:buyers|visitors|users) understand)\b/i,
   /خطة المحتوى|ملاحظات تحريرية|ملاحظات داخلية|تعليمات الكتابة|اقتراح العنوان|الكلمة المفتاحية الرئيسية|مقترح تحريري|مراجعة تحريرية قبل النشر|خاضع[ة]? للمراجعة التحريرية|قبل النشر|العنوان الحالي|ترتيبها البصري|دون تغيير العرض الحالي|يقترح هذا القسم|يمكن تنظيم المعلومات على الصفحة|ويفضل عرض هذه العناصر|ويُفضل عرض هذه العناصر|سياسة داخلية|تعليمات الوكيل|المسارات المنشورة فعليًا/u,
   /内部备注|写作指令|编辑计划|编辑提案|内容提案|发布前.{0,12}(?:审核|审查)|保留.{0,12}(?:标题|布局|设计)|不改变.{0,12}(?:页面|布局|套餐)|首页决策支持模块|服务页强化|内部指令|主关键词|建议.{0,10}(?:页面|模块).{0,10}(?:展示|添加)/u,
   /\b(?:editorial proposal|content proposal|editorial review before publication|retain the current (?:title|layout|design)|without changing the (?:current |existing )?(?:layout|design|page title)|decision-support (?:block|section) for the (?:live |homepage)|fee-and-scope explanation section for the live|internal instructions)\b/i,
@@ -92,7 +97,8 @@ function eligibleEditorial(item){
   /(?:^|[.!?]\s+)(?:describe|explain|list|include|add|write|mention|outline|provide a (?:general |brief )?(?:checklist|overview))\s+(?:the|a|an|how|what|tasks|steps|information|proposed|current|practical)\b/i,
   /\b(?:the H1 suggestion is for review|primary keyword is taken from the site tree|demand is unverified)\b/i
   ];
-  if(parts.some(p=>typeof p==='string'&&patterns.some(rx=>rx.test(p))))return 'requires_finished_visitor_copy';
+  if(parts.some(hasPublicCopyNotice)||parts.some(p=>typeof p==='string'&&patterns.some(rx=>rx.test(p.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'')))))return 'requires_finished_visitor_copy';
+  if(item.kind==='packages'&&parts.some(p=>typeof p==='string'&&/(?:\b(?:SAR|USD|AED|EUR|GBP)\s*[\d٠-٩۰-۹]|[\d٠-٩۰-۹][\d٠-٩۰-۹,.٬،\s]*\s*(?:SAR\b|ريال(?:ا|اً| سعودي)?|ر\.س|里亚尔|美元))/i.test(p)))return 'package_amount_outside_catalogue';
  }
  return null;
 }
@@ -135,6 +141,9 @@ function screenEditorial(items,lang){
 // Reject here *before* persistence so the existing one-repair allowance can
 // target real copy-quality errors without replaying ambiguous database writes.
 const DRAFT_GENERIC=[
+ /نشر هذا المحتوى اليا|نشر هذا المحتوى آليا|نحافظ على تخطيط (?:الحزمة|الباقة)|مع التأكد من أن (?:المشترين|العملاء|الزوار|المستخدمين) يفهم|(?:يرجى|ينصح|يجب|ينبغي|عليك) (?:ب)?(?:التحقق|مراجعة|الرجوع إلى|الرجوع الى) (?:من )?(?:المصادر الرسمية|الجهات الرسمية|القوانين الحالية)|تحقق من الجهات الرسمية قبل|تحقق من المصادر الرسمية قبل/,
+ /(?:自动发布|自动系统发布|建议查阅官方来源|请查阅官方来源|请再次核对主管部门|建议在做决定前核实当前法律|套餐页面应|不修改.{0,25}(?:布局|视觉)|核实官方来源前)/,
+ /\b(?:automatically published|AI-generated content|references may not be independently verified|check with official authorities before|verify (?:the )?current rules with the competent authority|verify official sources before|consult official sources (?:to verify|before)|review official sources (?:to confirm|before)|preserve the (?:existing|current) three-stage (?:layout|presentation)|we maintain the (?:existing|current) three-stage (?:layout|presentation)|ensure (?:buyers|visitors|users) understand)\b/i,
  /observed competitor guides/i,
  /observed competitor pages/i,
  /competitors observed/i,
@@ -167,7 +176,7 @@ function draftQualityReason(q,a){
   if(ques.enRatio<0.85)return 'question_mixed_language';
   if(res.en<50||res.enRatio<0.85)return 'answer_mixed_language';
  }
- if(DRAFT_GENERIC.some(re=>re.test(answer)))return 'generic_competitor_filler';
+ if(hasPublicCopyNotice(question)||hasPublicCopyNotice(answer)||DRAFT_GENERIC.some(re=>re.test(answer.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,''))))return 'generic_competitor_filler';
  if(/(?:guaranteed approval|\b100%\s+(?:approval|license)|مضمون\s+100%)/i.test(answer))
   return 'unverified_guarantee';
  return null;

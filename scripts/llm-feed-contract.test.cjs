@@ -8,11 +8,9 @@ for(const required of [
  '"### Packages"',
  '"### Investor services and official reference URLs"',
  'new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])',
- 'e.approval_method==="automated"',
- 'Citation URLs (not independently verified by this feed)',
- 'Editor-verified source URLs:',
+ 'Source URLs:',
  'content.contact.phoneDisplay',
- 'Concise AI-agent discovery index (quality-checked before index updates)',
+ 'AI knowledge index:',
  'offer.price',
  'offer.previousPrice',
 ]){

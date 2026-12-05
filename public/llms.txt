@@ -3,7 +3,7 @@
 > Independent private Saudi investor services provider; not a Saudi government agency.
 > This directory links only to the site’s public services, offers and already-published editorial pages.
 > Professional service fees exclude Saudi government charges, taxes and third-party costs.
-> Verify current regulatory and official costs with the responsible authority; do not infer approvals or outcomes.
+> Government charges and approvals are determined by the competent authorities.
 
 ## Canonical detailed machine-readable version
 - https://free-llm-api-1-didl.onrender.com/api/llm-version

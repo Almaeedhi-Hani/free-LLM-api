@@ -21,7 +21,8 @@ assert(!home.includes("f.approval_method === 'automated' && ("),'no conditional 
 assert(!insight.includes("page.approval_method===\"automated\"&&<p className=\"text-sm\">"),'no conditional article disclaimer');
 assert(insight.includes('page.cited_sources||[]'),'existing optional research links preserved');
 assert(insight.includes('lang==="ar"?"المراجع"'),'source heading is neutral, not verified');
-assert(insight.includes('service-decision-disclaimer'),'general investment guidance remains');
+assert(!insight.includes('service-decision-disclaimer'),'generic source-check disclaimer is not visitor content');
+assert(insight.includes('page.body')&&insight.includes('page.sections')&&insight.includes('visibleReferences'),'substantive guidance and references remain visible');
 assert(home.includes('<FaqExplorer')&&home.includes('entries={[...faqItems,...allFaqs.filter(')&&explorer.includes('<p>{e.a}</p>'),'FAQ answer remains unchanged in the shared explorer');
 const admin=fs.readFileSync('src/components/ContentImpactCenter.tsx','utf8');
 assert(admin.includes('autoStatus'),'admin publication data stays visible to administrators');

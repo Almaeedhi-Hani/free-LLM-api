@@ -133,3 +133,15 @@ assert.deepEqual(normalizeClaimEvidence([citation],exact,[{kind:'official_candid
 
 assert(contentApi.includes('markGeoReviewed')&&contentApi.includes('setContent({adminReviewedContent:marks}') ,'Review acknowledgement writes only administrative metadata');
 assert(reviewPanelSource.includes('wasReviewed(reviewMarks,editorialReviewIdentity')&&faqUi.includes('wasReviewed(content.adminReviewedContent,faqReviewIdentity'),'Published-only screens filter confirmed review markers');
+
+for(const body of ['نحافظ على تخطيط الحزمة المكوّن من ثلاث مراحل دون تغيير.','يُنصح بالتحقق من القوانين الحالية قبل اتخاذ القرار.','Automatically published; references may not be independently verified.','建议查阅官方来源以确认最新更新。','مع التأكد من أن المشترين يفهمون الفارق بين الرسوم.'])assert(editorialPublicationIssues({kind:'packages',body}).length,body);
+assert(editorialPublicationIssues({kind:'packages',body:'Starter package: SAR 5,000.'}).length);
+assert.equal(editorialPublicationIssues({kind:'packages',body:'الرسوم الحكومية والضرائب وتكاليف الأطراف الخارجية منفصلة عن أتعابنا المهنية.'}).length,0);
+assert.equal(editorialPublicationIssues({kind:'service',body:'يجب تقديم المستندات المطلوبة ضمن طلب التسجيل.'}).length,0);
+console.log('PASS owner concise visitor policy rejects research handoffs, internal instructions and invented package amounts');
+
+const {hasPublicCopyNotice}=require('../.editorial-test-build/lib/public-copy-policy.js');
+for(const notice of ['نُشر هذا المحتوى آليًا، وقد لا تكون مصادره متحققة استقلاليًا. تحقّق من الجهات الرسمية قبل اتخاذ أي قرار استثماري.','Automatically published; references may not be independently verified.','本文由自动系统发布，参考资料可能未经独立核实。','التفاصيل التنظيمية قيد التحقق.'])assert(hasPublicCopyNotice(notice));
+assert(!hasPublicCopyNotice('تختلف الرسوم حسب نوع النشاط، وتحدد الجهات المختصة الموافقات.'));
+assert(!approvedEditorial([{...approved,body:approved.body+' Automatically published; references may not be independently verified.'}],approved.lang).length);
+console.log('PASS shared public-copy boundary omits leaked notices without changing the underlying evidence record');
