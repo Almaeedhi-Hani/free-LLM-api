@@ -11,12 +11,35 @@ function normalize(s){
  .replace(/&(?:nbsp|#160);/g,' ').normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/\s+/g,' ');
 }
 function violations(s){return rules.flatMap((r,i)=>r.test(normalize(s))?[i+1]:[])}
-async function read(path){
- const r=await fetch(base+path,{redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(60000)});
- assert.equal(r.status,200,path);
- return r.text();
+// Retry only a transient upstream HTTP failure, at most once per path
+// and ten times per complete scan. Never retry a copy-policy violation,
+// a 404, an authentication error, or an ordinary invalid response.
+function createReader({fetchImpl=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),origin=base,maxRetries=10}={}){
+ const retries=[];
+ async function read(path){
+  const request=()=>fetchImpl(origin+path,{method:'GET',redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(60000)});
+  let r=await request();
+  if([502,503,504].includes(r.status)&&retries.length<maxRetries){
+   const record={path,initial:r.status,final:null};retries.push(record);
+   await r.body?.cancel().catch(()=>{});
+   await wait(1500);
+   r=await request();record.final=r.status;
+  }
+  assert.equal(r.status,200,path);
+  return r.text();
+ }
+ return {read,retries};
+}
+async function verifyRevision(read,expected){
+ if(!expected)return;
+ const health=JSON.parse(await read('/api/health'));
+ assert.equal(health.status,'ok','production health');
+ assert.equal(health.revision,expected,'production revision changed during audit');
 }
 async function run(){
+ const {read,retries}=createReader();
+ const expected=process.env.EXPECTED_DEPLOY_SHA||'';
+ await verifyRevision(read,expected);
  const sitemap=await read('/sitemap.xml');
  const audited=auditPublicSitemap(sitemap,canonical);
  const pages=Array.from(new Set(Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g),x=>new URL(x[1].replace(/&amp;/g,'&')).pathname)));
@@ -44,8 +67,9 @@ async function run(){
    }catch(e){failures.push({path,error:String(e.message).slice(0,180)})}
   }));
  }
- console.log('PUBLIC_COPY_AUDIT '+JSON.stringify({pages:pages.length,sitemap:audited.total,feeds:feeds.length,pageMarkdown:md.size,checked,characters:chars,lines,failures}));
+ await verifyRevision(read,expected);
+ console.log('PUBLIC_COPY_AUDIT '+JSON.stringify({pages:pages.length,sitemap:audited.total,feeds:feeds.length,pageMarkdown:md.size,checked,characters:chars,lines,failures,retries}));
  assert.equal(failures.length,0,'Public copy audit violations or unreadable routes');
 }
-module.exports={normalize,violations,run};
+module.exports={normalize,violations,createReader,verifyRevision,run};
 if(require.main===module)run().catch(e=>{console.error(e.message);process.exitCode=1});

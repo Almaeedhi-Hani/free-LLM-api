@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createReader,verifyRevision}=require('./check-public-copy.cjs');
+const {summarize}=require('./dependency-audit-report.cjs');
+(async()=>{
+ let calls=0;
+ const fixture=status=>({status,text:async()=>status===200?'body':'unavailable'});
+ const r=createReader({origin:'https://example.test',wait:async()=>{},maxRetries:1,fetchImpl:async(u,o)=>{assert.equal(o.method,'GET');return fixture(++calls===1?502:200)}});
+ assert.equal(await r.read('/llms/en/page.md'),'body');
+ assert.deepEqual(r.retries,[{path:'/llms/en/page.md',initial:502,final:200}]);
+ const missing=createReader({wait:async()=>{},fetchImpl:async()=>fixture(404)});
+ await assert.rejects(()=>missing.read('/missing'));assert.equal(missing.retries.length,0);
+ let attempts=0;
+ const down=createReader({wait:async()=>{},maxRetries:1,fetchImpl:async()=>{attempts++;return fixture(503)}});
+ await assert.rejects(()=>down.read('/a'));await assert.rejects(()=>down.read('/b'));assert.equal(attempts,3);
+ await verifyRevision(async()=>JSON.stringify({status:'ok',revision:'same'}),'same');
+ await assert.rejects(()=>verifyRevision(async()=>JSON.stringify({status:'ok',revision:'new'}),'old'));
+ const metadata={vulnerabilities:{info:0,low:0,moderate:0,high:1,critical:1}};
+ const data={metadata,vulnerabilities:{next:{severity:'critical',isDirect:true,via:[{url:'https://github.com/advisories/GHSA-abcd-efgh-ijkl',severity:'critical'}],fixAvailable:{name:'next',version:'16.2.5',isSemVerMajor:true}},postcss:{severity:'high',via:[],fixAvailable:true}}};
+ const result=summarize(data);assert.equal(result.status,'findings');assert.equal(result.findings[0].fix.major,true);assert.equal(result.findings[1].package,'postcss');
+ assert.equal(summarize({error:'private registry details'}).status,'unavailable');
+ assert.equal(summarize({metadata:{vulnerabilities:{info:0,low:0,moderate:0,high:0,critical:0}},vulnerabilities:{}}).status,'clean');
+ console.log('PASS bounded transient read recovery, exact deployed revision and dependency audit findings');
+})().catch(e=>{console.error(e);process.exitCode=1});
