@@ -25,3 +25,8 @@ console.log('PASS scoped knowledge, approved-only deletion, full sections, priva
 const localized={...c,faqs:[{q:'English question?',a:'English answer',lang:'en'},{q:'هل توجد خدمة؟',a:'نعم توجد خدمة.',lang:'ar'},{q:'Wrong language question?',a:'Wrong language answer',lang:'ar'}]};
 const arHome=renderKnowledge(localized,{kind:'page',locale:'ar',page:'/'},site,[]),enHome=renderKnowledge(localized,{kind:'page',locale:'en',page:'/'},site,[]);
 assert(arHome.includes('هل توجد خدمة؟')&&!arHome.includes('English question?'));assert(enHome.includes('English question?')&&!enHome.includes('هل توجد خدمة؟')&&!enHome.includes('Wrong language question?'));
+
+const leaked={...next,goldenParagraph:'نُشر هذا المحتوى آليًا، وقد لا تكون مصادره متحققة استقلاليًا.',editorialItems:[item,{...item,id:'ed-leak',title:'Leaked fixture',target:'leaked-fixture',slug:'leaked-fixture',body:'Automatically published; references may not be independently verified.'}],faqs:[...c.faqs,{q:'What is a leaked question?',a:'Automatically published; references may not be independently verified.',lang:'en'}]};
+for(const sel of [{kind:'full'},{kind:'index'},{kind:'locale',locale:'en'},{kind:'topic',topic:'faq'},{kind:'page',locale:'en',page:'/insights/fixture-guide'}]){const out=renderKnowledge(leaked,sel,site,[]);assert(out);for(const marker of ['Publication method:','Source status:','not independently verified','Automatically published','Leaked fixture','leaked-fixture','leaked question','نُشر هذا المحتوى'])assert(!out.includes(marker),marker);}
+assert.equal(renderKnowledge(leaked,{kind:'page',locale:'en',page:'/insights/leaked-fixture'},site,[]),null);
+console.log('PASS knowledge export contains no publishing boilerplate or leaked dynamic copy');

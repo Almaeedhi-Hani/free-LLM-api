@@ -92,14 +92,14 @@ export const guides: Record<
       },
     ],
     insight: {
-      ar: "اختيار الكيان يسبق تعبئة الطلب. الشركة ذات المسؤولية المحدودة والفرع الأجنبي والشركة المساهمة المبسطة ليست بدائل متطابقة في الإدارة والتمويل والالتزامات. وبعد السجل، راجع متطلبات العنوان والضرائب والعمل والتأمينات والتراخيص التشغيلية.",
-      en: "Choose the entity before completing the application. An LLC, foreign branch and simplified joint-stock company differ in governance, financing and obligations. After registration, review address, tax, employment, social insurance and operating requirements.",
-      zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。注册后还须核实地址、税务、劳动、社保及经营许可要求。",
+      ar: "اختيار الكيان يسبق تعبئة الطلب. الشركة ذات المسؤولية المحدودة والفرع الأجنبي والشركة المساهمة المبسطة ليست بدائل متطابقة في الإدارة والتمويل والالتزامات. وبعد السجل، تبقى متطلبات العنوان والضرائب والعمل والتأمينات والتراخيص التشغيلية بحسب النشاط.",
+      en: "Choose the entity before completing the application. An LLC, foreign branch and simplified joint-stock company differ in governance, financing and obligations. After registration, address, tax, employment, social insurance and operating requirements depend on the activity.",
+      zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。",
     },
     budget: {
-      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة، وليست إجمالي تأسيس شركة أجنبية، ولا تشمل رأس المال أو أتعاب الخدمات أو بقية التراخيص. تحقّق من الفاتورة الحالية قبل الدفع.",
-      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Capital, professional fees and other licences are separate. Confirm the current invoice before paying.",
-      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本，不包括资本金、专业服务费及其他许可。付款前请核实最新账单。",
+      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة، وليست إجمالي تأسيس شركة أجنبية، ولا تشمل رأس المال أو أتعاب الخدمات أو بقية التراخيص.",
+      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Capital, professional fees and other licences are separate.",
+      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本，不包括资本金、专业服务费及其他许可。",
     },
     q: {
       ar: "هل إصدار السجل يعني أن الشركة جاهزة للتشغيل؟",
@@ -107,9 +107,9 @@ export const guides: Record<
       zh: "取得商业注册是否即可立即营业？",
     },
     a: {
-      ar: "قد تبقى تراخيص مرتبطة بالنشاط والموقع، وتجهيزات بنكية وضريبية وعمالية؛ راجع قائمة التشغيل قبل بدء تقديم الخدمة.",
-      en: "Activity and premises licences, banking, tax and employment steps may still be needed. Review operational requirements before trading.",
-      zh: "仍可能需要业务或场所许可，以及银行、税务和劳动手续。开展业务前应核实经营要求。",
+      ar: "قد تبقى تراخيص مرتبطة بالنشاط والموقع، وتجهيزات بنكية وضريبية وعمالية.",
+      en: "Activity and premises licences, banking, tax and employment steps may still be needed.",
+      zh: "仍可能需要业务或场所许可，以及银行、税务和劳动手续。",
     },
     references: [
       {
@@ -229,9 +229,9 @@ export const guides: Record<
       zh: "应区分商业投资者居留与付费的限期或永久居留产品。投资者途径列明申请人份额对应投资至少700万里亚尔、提供10名员工的雇佣证明，并须在前两年维持投资及雇佣条件。",
     },
     budget: {
-      ar: "يذكر المركز 4,000 ريال مقابلاً لمنتج مستثمر الأعمال؛ وهو مختلف عن حد الاستثمار، وليس سعراً لشراء الأهلية أو الموافقة. تحقّق من الشروط والرسوم الحالية مباشرة لدى المركز قبل الالتزام.",
-      en: "The Center lists SAR 4,000 for the Business Investor product. This is distinct from the investment threshold and does not buy eligibility or approval. Verify current terms and fees directly before committing.",
-      zh: "居留中心列示商业投资者产品费用为4,000里亚尔，与最低投资额不同，支付该费用不等于取得资格或批准。作出承诺前请直接核实最新条件及费用。",
+      ar: "يذكر المركز 4,000 ريال مقابلاً لمنتج مستثمر الأعمال؛ وهو مختلف عن حد الاستثمار، وليس سعراً لشراء الأهلية أو الموافقة.",
+      en: "The Center lists SAR 4,000 for the Business Investor product. This is distinct from the investment threshold and does not buy eligibility or approval.",
+      zh: "居留中心列示商业投资者产品费用为4,000里亚尔，与最低投资额不同，支付该费用不等于取得资格或批准。",
     },
     q: {
       ar: "هل مجرد امتلاك شركة يمنح الإقامة المميزة؟",
@@ -328,7 +328,7 @@ export const decisionPrompts: Record<string, Text[]> = {
   "premium-residency": [
     { ar: "أي منتج إقامة تنطبق عليه ظروفك، وما المستندات الخاصة به؟", en: "Which residency product fits your circumstances and what evidence does it require?", zh: "哪类居留产品适合您的情况，需要哪些证明？" },
     { ar: "هل فرّقت بين المقابل المالي للمنتج ومتطلبات الاستثمار أو التوظيف؟", en: "Have you distinguished the product fee from investment or employment conditions?", zh: "是否区分产品费用与投资或雇佣条件？" },
-    { ar: "هل تحققت من الشروط الحالية لدى المركز قبل الالتزام المالي؟", en: "Have you verified current terms with the Center before committing funds?", zh: "是否在作出财务承诺前向居留中心核实最新条件？" }
+    { ar: "ما المستندات والالتزامات المالية الخاصة بالمنتج؟", en: "What documents and financial commitments apply to the product?", zh: "该产品有哪些材料和财务要求？" }
   ],
   "investment-funds": [
     { ar: "هل حددت نوع الصندوق وطريقة الطرح وفئة المستثمرين المستهدفين؟", en: "Have you defined the fund type, offering route and target investor category?", zh: "是否明确基金类型、发行方式及目标投资者类别？" },
