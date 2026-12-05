@@ -454,8 +454,7 @@ async function stageGeoAnalysis() {
   const all=stageResults.evidence?.items||[];
   if(!all.length)return {records_processed:0,status:'partial',error:'No verified research inputs'};
   const result={opportunities:[],goals:[],drafts:[],editorial_actions:[],languages:{},models_used:[],tokens_used:null,research_attempts:[]};
-  const {attempt:researchAttempt}=require('../src/lib/geo-research-learning.cjs');
-  const observe=(lang,phase)=>(engine,provider,trial)=>{const a=researchAttempt(lang,phase,engine,provider,trial);if(a&&result.research_attempts.length<24)result.research_attempts.push(a);};
+  const observe=(lang,phase)=>(engine,provider,trial)=>{const a=require('../src/lib/geo-research-learning.cjs').attempt(lang,phase,engine,provider,trial);if(a&&result.research_attempts.length<24)result.research_attempts.push(a);};
   let failed=0,calls=0,actualCalls=0;
   const unavailableModels=new Set();
   const quotaLimitedModels=new Set();
