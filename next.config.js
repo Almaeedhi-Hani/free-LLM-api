@@ -1,7 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  swcMinify: true,
   compress: true,
   async rewrites(){
     return {beforeFiles:[{source:'/llms.txt',destination:'/api/llm-index'}],afterFiles:[],fallback:[]};

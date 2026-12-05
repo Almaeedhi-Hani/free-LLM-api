@@ -7,12 +7,12 @@ import {buildFaqEntries,faqLabels} from '@/lib/faq-center';
 import FaqExplorer from '@/components/FaqExplorer';
 
 export const dynamic='force-dynamic';
-export function generateMetadata():Metadata{
- const lang=getLocale(),t=faqLabels[lang],url=siteUrl+localizedPath(lang,'/faq');
+export async function generateMetadata():Promise<Metadata>{
+ const lang=await getLocale(),t=faqLabels[lang],url=siteUrl+localizedPath(lang,'/faq');
  return {title:t.title+' | '+copy[lang].brand,description:t.intro,alternates:{canonical:url,languages:{ar:siteUrl+'/faq',en:siteUrl+'/en/faq','zh-Hans':siteUrl+'/zh/faq','x-default':siteUrl+'/faq'},types:{'text/markdown':siteUrl+'/llms/'+lang+'/faq.md'}},robots:{index:true,follow:true}};
 }
 export default async function FaqPage(){
- const lang=getLocale(),content=await getPublicContent(),t=faqLabels[lang],siteCopy=copy[lang];
+ const lang=await getLocale(),content=await getPublicContent(),t=faqLabels[lang],siteCopy=copy[lang];
  const entries=buildFaqEntries(content.faqs,lang,{q:siteCopy.q,a:siteCopy.a});
  const schema={'@context':'https://schema.org','@type':'FAQPage','url':siteUrl+localizedPath(lang,'/faq'),inLanguage:lang==='zh'?'zh-Hans':lang,mainEntity:entries.map(e=>({'@type':'Question',name:e.q,acceptedAnswer:{'@type':'Answer',text:e.a}}))};
  return <section className="section-wrap service-detail">

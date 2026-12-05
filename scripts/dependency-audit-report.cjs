@@ -31,4 +31,4 @@ function run(){
  return result;
 }
 module.exports={summarize,run};
-if(require.main===module)run();
+if(require.main===module){const result=run();if(process.argv.includes('--require-clean')&&result.status!=='clean')process.exitCode=1;}

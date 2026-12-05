@@ -6,7 +6,7 @@ import {products,benefits,documents,steps,faqs,labels,sources} from "@/lib/premi
 
 /** Existing server-side data, localized copy, contact links, prices and schema. */
 export async function loadResidencyModel(){
-  const lang=getLocale();
+  const lang=await getLocale();
   const {contact}=await getContent();
   const whatsapp=whatsAppUrlForLanguage(contact,lang);
   const url=siteUrl+localizedPath(lang,"/services/premium-residency");

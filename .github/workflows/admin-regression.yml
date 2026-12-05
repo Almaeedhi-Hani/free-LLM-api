@@ -33,7 +33,7 @@ jobs:
       - name: Dependency vulnerability inventory and bounded HTTP recovery tests
         run: |
           node scripts/production-recovery-security.test.cjs
-          node scripts/dependency-audit-report.cjs
+          node scripts/dependency-audit-report.cjs --require-clean
       - name: Mobile floating header interaction and design contract
         run: node scripts/mobile-header-contract.test.cjs
       - name: Market intelligence CRUD and failure-mode tests

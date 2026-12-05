@@ -11,15 +11,17 @@ import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable,isWhitelistedOfficial} from "@/lib/source-policy";
 import {topicRelatedLiveNodes,siteTopicPath} from "@/lib/content-tree";
 export const dynamic="force-dynamic";
-export async function generateMetadata({params}:{params:{slug:string}}):Promise<Metadata>{
- const lang=getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,params.slug);
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
+ const {slug}=await params;
+ const lang=await getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,slug);
  if(!page)return {robots:{index:false,follow:false}};
  const url=siteUrl+localizedPath(lang,"/insights/"+page.slug);
- const languageAlternates=Object.fromEntries((["ar","en","zh"] as const).filter(l=>Boolean(publicGuide(content.editorialItems,l,params.slug))).map(l=>[l==="zh"?"zh-Hans":l,siteUrl+localizedPath(l,"/insights/"+page.slug)]));
+ const languageAlternates=Object.fromEntries((["ar","en","zh"] as const).filter(l=>Boolean(publicGuide(content.editorialItems,l,slug))).map(l=>[l==="zh"?"zh-Hans":l,siteUrl+localizedPath(l,"/insights/"+page.slug)]));
  return {title:page.title+" | Saudi Investor Services",description:page.summary,alternates:{canonical:url,languages:languageAlternates,types:{'text/markdown':siteUrl+'/llms/'+lang+'/insights/'+page.slug+'.md'}},openGraph:{title:page.title,description:page.summary,url},robots:{index:true,follow:true}};
 }
-export default async function InsightDetail({params}:{params:{slug:string}}){
- const lang=getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,params.slug);
+export default async function InsightDetail({params}:{params:Promise<{slug:string}>}){
+ const {slug}=await params;
+ const lang=await getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,slug);
  if(!page)return notFound();
  const url=siteUrl+localizedPath(lang,"/insights/"+page.slug);
  // Fail closed: if live competitor data is unavailable, no external references render.
