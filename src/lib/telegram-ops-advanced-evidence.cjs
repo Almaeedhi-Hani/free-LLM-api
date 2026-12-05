@@ -50,7 +50,14 @@ async function page(url,request=fetch){
   const res=await request(url,{method:'GET',redirect:'manual',cache:'no-store',headers:{Accept:'text/html'},signal:AbortSignal.timeout(8000)});
   const html=await readBounded(res,600000,/^text\/html(?:;|$)/i);if(!html)return [];
   const clean=html.replace(/<!--[\s\S]*?-->/g,' ').replace(/<(script|style|noscript|template|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
-  return parts(Array.from(clean.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),m=>norm(m[1].replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&apos;|&#39;/gi,"'"))));
+  const decode=m=>norm(m.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&apos;|&#39;/gi,"'"));
+  const paragraphs=Array.from(clean.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),m=>decode(m[1]));
+  // Requirements often appear as list items or definition entries rather
+  // than paragraphs. Admit these only within main/article content, not menu,
+  // form or navigation elements. Never join separate table cells or infer facts.
+  const main=Array.from(clean.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/gi),m=>m[2]).join(' ').replace(/<(form|button|aside|select|svg)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
+  const list=Array.from(main.matchAll(/<(li|dd)\b([^>]*)>([\s\S]*?)<\/\1>/gi)).filter(m=>!/\b(?:hidden|aria-hidden\s*=\s*["']true)/i.test(m[2])&&!/<(?:li|dd|ul|ol|dl|p|a|button|input)\b/i.test(m[3])).map(m=>decode(m[3])).filter(s=>s.length>=28&&s.length<=450).slice(0,80);
+  return parts([...paragraphs,...list]);
  }catch{return []}
 }
 function match(fields,pages){

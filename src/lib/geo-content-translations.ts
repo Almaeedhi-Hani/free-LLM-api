@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {getContent,setContent,type SiteContent,type ContentDraft,type ContentFAQ} from './content-store';
-import {approvedEditorial,editorialPublicationIssues,validateEditorialItem} from './editorial-workflow';
+import {approvedEditorial,editorialPublicationIssues,validateEditorialItem,editorialTranslationBounds} from './editorial-workflow';
 import type {EditorialItem,EditorialLocale} from './editorial-types';
 import {faqLocale,assessGeoDraftCopy,detectGeoDraftLocale} from './geo-draft-quality';
 import {auditBody} from './source-policy';
@@ -140,7 +140,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  for(const lane of otherLanes)addFamily(ranked.find(j=>j.lane===lane&&!selected.includes(j)),Math.min(6,selected.length+2));
  for(const j of ranked){if(selected.length>=6)break;if(!selected.includes(j))addFamily(j,6)}
  const gateway=require('./geo-repair-model-provider.cjs');
- const entries=selected.map((j,slot)=>({slot,kind:j.source.faq?'faq':'editorial',sourceLocale:j.source.locale,locale:j.locale,fields:j.source.fields}));
+ const entries=selected.map((j,slot)=>({slot,kind:j.source.faq?'faq':'editorial',sourceLocale:j.source.locale,locale:j.locale,fields:j.source.fields,field_lengths:j.source.editorial?editorialTranslationBounds(j.source.editorial,j.locale):[[15,450],[90,12000]]}));
  report.selected=selected.length;
  const domains=await getCompetitorDomains().catch(()=>null);
  if(domains===null)return {...report,status:'source_policy_unavailable'};
