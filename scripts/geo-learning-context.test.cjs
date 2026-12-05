@@ -131,3 +131,16 @@ const improvementQueue=planAuditQueue([row('a'),row('b'),row('c'),row('d'),row('
 assert.equal(improvementQueue.selected.length,4);assert.equal(improvementQueue.selected[0].key,'older-improvement');
 assert(!planAuditQueue([row('a'),row('cool-improvement','v1',true)],[rec('cool-improvement',1)],auditNow).selected.some(r=>r.key==='cool-improvement'));
 console.log('PASS existing guide scope groups preserve open goals and reserve one eligible route-improvement audit slot without expanding budgets');
+
+const routeA=mg('route-a','/en/packages'),routeB=mg('route-b','/en/packages/'),routeC=mg('route-c','/en/services/company-formation'),routeD=mg('route-d','/en/services/misa-license');
+const distinctGoals=[routeA,routeB,routeC,routeD];
+assert.deepEqual(focusActionableGoals(distinctGoals,[],0,3).map(g=>g.id),['route-a','route-c','route-d']);
+assert.deepEqual(focusActionableGoals(distinctGoals,[],10800000,3).map(g=>g.id),['route-b','route-c','route-d']);
+assert.deepEqual(focusActionableGoals(distinctGoals,[{evidence_ids:['goal_route-a']}],0,3).map(g=>g.id),['route-c','route-d']);
+const distinctSignals={'/en/packages':evidence(500,0),'/en/packages/':evidence(500,0),'/en/services/company-formation':evidence(300,0),'/en/services/misa-license':evidence(200,0)};
+const routeFocus=focusMeasuredGoals(distinctGoals,[],0,3,distinctSignals);
+assert.equal(routeFocus.length,3);
+assert.equal(new Set(routeFocus.map(g=>g.success_metrics[0].measurement.replace(/\/$/,''))).size,3);
+assert(!focusMeasuredGoals(distinctGoals,[{evidence_ids:['goal_route-a']}],0,3,distinctSignals).some(g=>g.id==='route-b'));
+assert.equal(focusGoals([routeA,{...routeC,title:routeA.title}],0,3).length,2);
+console.log('PASS distinct destination focus rotates existing goals, avoids pending route conflicts and retains distinct goals');
