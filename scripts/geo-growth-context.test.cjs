@@ -12,3 +12,13 @@ assert.equal(verifiedGoalPublication(goal,{editorialItems:[{...item,evidence_ids
 assert.equal(verifiedGoalPublication(goal,{editorialItems:[{...item,status:'pending'}]},[event]),null);
 assert.equal(verifiedGoalPublication(goal,{editorialItems:[]},[event]),null);
 console.log('PASS only explicit, exact, current, linked publication evidence closes measurable goals; legacy goals stay open');
+
+const {summarizeGrowthVisibility}=require('../.growth-test-build/lib/geo-growth-context.js');
+const asOf=Date.parse('2026-12-05T12:00:00Z');
+const stat=(impressions,clicks)=>({impressions,clicks,observedDays:2,ctr:clicks/impressions,position:4,capturedAt:null});
+const pages={'/en/packages':stat(10,1),'/en/services/company-formation':stat(30,2),'/en/insights/fixture':stat(20,0),'/zh/packages':stat(50,5)};
+const obs={provider:'ChatGPT',page_path:'/en/packages',result:'cited',verification_status:'manual_documented',observed_at:'2026-12-04T12:00:00Z'};
+assert.deepEqual(summarizeGrowthVisibility('en',pages,18,[obs,{...obs,observed_at:'2099-01-01'},{...obs,observed_at:'2026-10-01'},{...obs,verification_status:'unverified'},{...obs,page_path:'/zh/packages'}],asOf),{gsc_days:18,gsc_paths:3,gsc_page_impressions:60,gsc_page_clicks:3,ai_manual_samples:1,ai_cited:1});
+assert.deepEqual(summarizeGrowthVisibility('ar',pages,18,[],asOf),{gsc_days:18,gsc_paths:0,gsc_page_impressions:null,gsc_page_clicks:null,ai_manual_samples:0,ai_cited:null});
+assert.deepEqual(summarizeGrowthVisibility('en',null,null,null,asOf),{gsc_days:null,gsc_paths:null,gsc_page_impressions:null,gsc_page_clicks:null,ai_manual_samples:null,ai_cited:null});
+console.log('PASS observed locale visibility covers every supported page, distinguishes no data from zero, and excludes future and unverified manual samples');
