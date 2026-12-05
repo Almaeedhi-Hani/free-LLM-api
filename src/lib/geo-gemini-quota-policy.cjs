@@ -114,12 +114,12 @@ function historicalPerformance(rows,now=Date.now()){
  const slots=new Set();
  for(const row of rows.slice().sort((a,b)=>String(a?.created_at).localeCompare(String(b?.created_at)))){
   const at=Date.parse(row?.created_at),slot=Date.parse(row?.entity_id),m=row?.metadata;
-  if(!Number.isFinite(at)||!Number.isFinite(slot)||slot%10800000!==0||slot>at||at>now||now-at>=86400000||at-slot>=10800000||slots.has(slot)||!m)continue;
+  if(!Number.isFinite(at)||!Number.isFinite(slot)||slot%10800000!==0||slot>at||at>now||now-slot>=86400000||at-slot>=10800000||slots.has(slot)||!m)continue;
   slots.add(slot);
   const t=m.review?.translation,a=m.audit,v=m.review;
   const stages=[
    ['repair',v?.status==='saved_verified'?v.repair_provider_attempts:null],
-   ['translation',t?.status==='translations_saved'?t.providerAttempts:null],
+   ['translation',(t?.status==='translations_saved'||t?.storageConfirmed===true&&!['save_conflict','save_unconfirmed','save_conflict_or_unavailable','already_checked'].includes(t.status))?t.providerAttempts:null],
    ['audit',['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a.providerAttempts:null]
   ];
   for(const [kind,attempts] of stages)if(Array.isArray(attempts)&&attempts.length<=32)for(const attempt of attempts)addAttempt(out[kind],attempt);

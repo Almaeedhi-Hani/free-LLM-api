@@ -46,6 +46,9 @@ const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
  assert.deepEqual(history.audit.groq,{attempted:1,accepted:0,latencyMs:15000});assert.equal(history.audit.gemini,undefined);
  assert.equal(historicalPerformance([{...receipt,metadata:{review:{...receipt.metadata.review,status:'save_unconfirmed'}}}],now).repair.groq,undefined);
  assert.equal(historicalPerformance(null,now).translation.openrouter,undefined);
+ const failedTranslation={...receipt,metadata:{review:{translation:{status:'no_usable_proposals',storageConfirmed:true,providerAttempts:[{provider:'groq',result:'no_usable_proposals',inference_requests:1,elapsed_ms:12000}]}}}};
+ assert.deepEqual(historicalPerformance([failedTranslation],now).translation.groq,{attempted:1,accepted:0,latencyMs:12000});
+ assert.equal(historicalPerformance([{...failedTranslation,metadata:{review:{translation:{...failedTranslation.metadata.review.translation,storageConfirmed:false}}}}],now).translation.groq,undefined);
  console.log('PASS bounded task-specific historical attempts, duplicate receipts and unconfirmed writes excluded');
  let requests=0;
  const catalog=await discover({key:'fixture-secret',fetchFn:async(url,options)=>{

@@ -219,6 +219,6 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
   if(saved.geoTranslationProgress?.tick!==tick||!editorialItems.every(e=>saved.editorialItems.some(x=>x.id===e.id&&x.lang===e.lang&&x.body===e.body))||!drafts.every(d=>saved.drafts.some(x=>x.q===d.q&&x.a===d.a&&x.lang===d.lang))||!revisions.every(v=>saved.geoTranslationProgress?.revisions?.some(x=>x.key===v.key&&x.at===v.at))||!drafts.filter(d=>d.status==='approved').every(d=>saved.faqs.some(f=>f.q===d.q&&f.a===d.a&&f.lang===d.lang)))return {...report,status:'save_unconfirmed'};
-  return last;
+  return {...last,storageConfirmed:true};
  }catch{return {...report,status:'save_conflict_or_unavailable'}}
 }
