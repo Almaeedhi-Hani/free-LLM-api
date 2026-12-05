@@ -1,0 +1,64 @@
+name: Isolated Next.js security upgrade candidate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/security-next-upgrade-candidate.cjs'
+      - '.github/workflows/security-next-upgrade-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Prepare compatibility migration
+        run: node scripts/security-next-upgrade-candidate.cjs
+      - name: Resolve pinned patched Next and compatible React dependencies
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact next@16.5.0 react@19 react-dom@19
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @types/react@19 @types/react-dom@19
+          npm ci
+          npm ls next react react-dom postcss
+      - name: Verify security advisories are resolved
+        run: |
+          npm audit --json > /tmp/security-upgrade-audit.json || true
+          node -e 'const a=require("/tmp/security-upgrade-audit.json"); console.log("SECURITY_CANDIDATE_AUDIT "+JSON.stringify(a.metadata?.vulnerabilities||{})); if(!a.metadata?.vulnerabilities || a.metadata.vulnerabilities.total!==0) { console.log(JSON.stringify(a.vulnerabilities||{})); process.exit(1); }'
+      - name: Type check and production build
+        run: |
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Validate isolated localized pages and LLM feeds
+        run: |
+          (NODE_ENV=development npm run dev -- -p 3000 > /tmp/security-next-dev.log 2>&1 &)
+          ready=0
+          for i in $(seq 1 50); do
+            if curl -fsS --max-time 12 http://127.0.0.1:3000/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" != "1" ]; then tail -80 /tmp/security-next-dev.log; exit 1; fi
+          SEO_TEST_BASE_URL=http://127.0.0.1:3000 node scripts/check-public-seo.cjs
+          SEO_TEST_BASE_URL=http://127.0.0.1:3000 node scripts/llm-knowledge-http.test.cjs
+          SEO_TEST_BASE_URL=http://127.0.0.1:3000 node scripts/check-public-copy.cjs
+      - name: Capture reviewable candidate files and remaining async API sites
+        if: always()
+        run: |
+          git diff --stat
+          git grep -nE 'getLocale\(\)|from ["\x27]next/headers|revalidateTag\(' -- src || true
+          node - <<'NODE'
+          const fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto');
+          for(const path of cp.execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n')){
+            if(!/^(package(?:-lock)?\.json|next\.config\.js|tsconfig\.json|next-env\.d\.ts|src\/[A-Za-z0-9_./\[\]-]+\.(ts|tsx))$/.test(path))continue;
+            const content=fs.readFileSync(path,'utf8'),sha256=crypto.createHash('sha256').update(content).digest('hex'),size=2000,total=Math.ceil(content.length/size);
+            for(let i=0;i<total;i++)console.log('SECURITY_CANDIDATE_FILE '+JSON.stringify({path,part:i,total,sha256,content:content.slice(i*size,(i+1)*size)}));
+          }
+          NODE
