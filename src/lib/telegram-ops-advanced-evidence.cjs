@@ -175,4 +175,21 @@ async function liveProofReceipt(fields,claims,refs,request=fetch){
  const checked_at=new Date().toISOString();
  return {urls:[...urls].sort(),proofs:claims.map(p=>({claim:p.claim,quote:p.quote,url:p.url,checked_at,verified_by:'live_official_exact_quote'}))};
 }
-module.exports={matchPublication,livePublicationReceipt,SOURCE_DISCOVERY_VERSION,discoveryRepairDue,assessPublicationRisk,liveProofReceipt,parts,digest,safeUrl,topicUrls,readBounded,page,match,eligible,due,editorialIdentityFields,selectReviewBatch,faqTopicTargets,selectOfficialCandidates};
+// Share only live official reads within one bounded worker stage. Store
+// in-flight promises as well as results; a failure cannot become proof.
+// No persistent cache, no cross-cycle reuse, no relaxation of publication receipts.
+function cyclePageReader(load=page){
+ const cache=new Map();
+ let fetched=0,reused=0;
+ function read(value){
+  const url=safeUrl(value);
+  if(!url)return Promise.resolve([]);
+  if(cache.has(url)){reused++;return cache.get(url);}
+  fetched++;
+  const pending=Promise.resolve().then(()=>load(url)).then(rows=>Array.isArray(rows)?rows:[]).catch(()=>[]);
+  cache.set(url,pending);
+  return pending;
+ }
+ return {read,stats:()=>({fetched,reused})};
+}
+module.exports={cyclePageReader,matchPublication,livePublicationReceipt,SOURCE_DISCOVERY_VERSION,discoveryRepairDue,assessPublicationRisk,liveProofReceipt,parts,digest,safeUrl,topicUrls,readBounded,page,match,eligible,due,editorialIdentityFields,selectReviewBatch,faqTopicTargets,selectOfficialCandidates};

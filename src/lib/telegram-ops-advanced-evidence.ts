@@ -40,6 +40,7 @@ const evidence=require('./telegram-ops-advanced-evidence.cjs') as {
  digest:(kind:Kind,fields:string[])=>string;safeUrl:(s:unknown)=>string|null;topicUrls:(target:string)=>string[];
  readBounded:(r:Response,limit:number,mime:RegExp)=>Promise<string|null>;
  page:(url:string,request?:typeof fetch)=>Promise<string[]>;
+ cyclePageReader:()=>{read:(url:string)=>Promise<string[]>;stats:()=>{fetched:number;reused:number}};
  liveProofReceipt:(fields:string[],claims:EditorialClaimEvidence[],refs:EditorialRef[],request?:typeof fetch)=>Promise<PublicationReceipt|null>;
  match:(fields:string[],pages:{url:string;sentences:string[]}[])=>Result;
  matchPublication:(fields:string[],pages:{url:string;sentences:string[]}[],lane:EvidenceLane,catalog:{url:string;sentences:string[]})=>Result;
@@ -292,12 +293,13 @@ export async function runReviewEvidenceBatch(historicalPerformance?:Record<strin
  // at most four model slots to source-backed candidates. No extra source reads
  // for ordinary checked records; implementation plans use their existing cap.
  const repairSearch=officialSearchContext(new Date().toISOString());
+ const repairPages=evidence.cyclePageReader();
  const prepareRepairInput=async ({i}:{i:number})=>{
   const original=selected[i];
   if(!await reviewContentPolicy(original).catch(()=>false))return null;
   let pages=sourcePages.get(i)||[];
   if(!pages.some(p=>p.sentences.length)){
-   pages=await Promise.all((await discover(original,repairSearch)).map(async url=>({url,sentences:await evidence.page(url).catch(()=>[])})));
+   pages=await Promise.all((await discover(original,repairSearch)).map(async url=>({url,sentences:await repairPages.read(url)})));
   }
   const text=original.kind==='faq'?original.item.q+' '+original.item.a:[original.item.title,original.item.summary,original.item.body].join(' ');
   const own=original.kind==='editorial'&&original.item.kind==='packages'||['commercial','mixed'].includes(evidenceLane(original));
@@ -414,10 +416,11 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0};
+ const queueMetrics={readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now);
+ const sourcePages=evidence.cyclePageReader();
  const visibility=Promise.all(selected.map(entry=>auditPublicCopy(entry.candidate)));
  const packets=await Promise.all(selected.map(async (entry,slot)=>{
   const x=entry.candidate;
@@ -425,7 +428,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
   const lane=evidenceLane(x);
   if(lane==='implementation')return null;
   const urls=(await discover(x,searchContext)).slice(0,3);
-  const pages=await Promise.all(urls.map(async url=>({url,sentences:await evidence.page(url).catch(()=>[])})));
+  const pages=await Promise.all(urls.map(async url=>({url,sentences:await sourcePages.read(url)})));
   if(lane==='commercial'||lane==='mixed')pages.push(catalogFor(x));
   const text=x.kind==='faq'?x.item.q+' '+x.item.a:fields(x).join('\n');
   const excerpts=repair.snippets(text,pages);
@@ -435,6 +438,8 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  out.searchRequests=searchContext.requests;out.searchProviders=Array.from(searchContext.providers);out.searchConfigured=searchContext.configured;
  const ready=packets.filter((p):p is NonNullable<typeof p>=>p!==null);
  out.sourceReady=ready.length;
+ const sourceStats=sourcePages.stats();
+ out.officialPageFetches=sourceStats.fetched;out.officialPageReuses=sourceStats.reused;
  const audits:PostAuditRecord[]=[];
  for(let i=0;i<selected.length;i++)if(!packets[i])audits.push({key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]});
  const faqs=[...c.faqs],drafts=[...c.drafts],editorialItems=[...c.editorialItems];
