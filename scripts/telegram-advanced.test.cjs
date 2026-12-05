@@ -428,3 +428,15 @@ test('multilingual official excerpts retain verbatim text, deduplicate and prior
  assert.equal(snippets('تَسجيل الإستثمار ومستندات الشركة',[{url:'https://misa.gov.sa/',sentences:['خدمات الموقع والاتصال',ar]}])[0].text,ar);
  assert.equal(snippets('company formation',[{url:'https://mc.gov.sa/',sentences:['Contact us and navigation','Company formation requirements']}])[0].text,'Company formation requirements');
 });
+
+test('compact cycle summary preserves real counts, unknowns and actionable failures without long diagnostic lists',()=>{
+ const {render}=require('../src/lib/telegram-ops-advanced-summary.cjs');
+ const message=render({audit:{status:'saved_partial_audit',selected:4,reviewed:4,repaired:0,uncertain:4,remaining:280,requests:3,searchRequests:3,providerAttempts:[{provider:'gemini',result:'verified_daily_budget_missing'},{provider:'openrouter',result:'openrouter_response_timeout'},{provider:'groq',result:'proposed'}]},translation:{status:'no_usable_proposals',created:0,updated:0,selected:6,remainingMissing:334,pendingAfter:0,requests:4,rejected:{translation_slot_missing:5,translation_editorial_schema:3},providerAttempts:[{provider:'groq',result:'no_usable_proposals'}]},goalProgress:{status:'checked',active:291,closed:2,portfolio_saved:true,portfolio:{reviewed:291,actionable:1,needs_scope:284,duplicate_candidates:4}},credit:{remaining:935,plan:1000,reserve:200,blocked:false},tavily:{remaining:897,plan:1000,reserve:200,blocked:false},geminiText:'Gemini: الحجز الذري غير مفعّل\nطلبات توليد مرصودة: 0 (سجل النظام فقط)\nرصيد الحصة: غير مؤكد'},x=>x==='no_usable_proposals'?'استجابة بلا نتائج صالحة':x==='translation_slot_missing'?'نتائج ناقصة':x==='translation_editorial_schema'?'بنية غير مطابقة':String(x));
+ for(const value of ['🧠 جودة المحتوى','🌐 الترجمة','🎯 الأهداف والتعلم','⚙️ المزودون والحصص','280','334','291','284','935 / 1000','897 / 1000','أُغلقت بدليل: 2','حصة غير مؤكدة','OpenRouter مهلة'])assert(message.includes(value),value);
+ assert(message.length<1300);
+ assert(!message.includes('مسارات مراجعة الأهداف القديمة'));
+ const unknown=render({audit:{status:'audit_unavailable',reviewed:0,remaining:0,requests:0},translation:{status:'save_unconfirmed'}});
+ assert(unknown.includes('متبقي للفحص: غير مؤكد'));
+ assert(unknown.includes('الناقص: غير مؤكد'));
+ assert(!unknown.includes('متبقي للفحص: 0'));
+});
