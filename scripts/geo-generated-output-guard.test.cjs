@@ -120,3 +120,11 @@ for(const marker of ['مقترح تحريري','编辑提案','editorial proposa
 
 assert.equal(screenDrafts([{q:enQ,a:enA}], 'ar').accepted.length,0,'wrong locale is rejected');
 assert.equal(screenDrafts([{q:enQ,a:enA}], 'en').accepted[0].lang,'en');
+
+for(const marker of ['نحافظ على تخطيط الحزمة المكوّن من ثلاث مراحل دون تغيير.','يُرجى مراجعة المصادر الرسمية للتأكد من التحديثات الأخيرة.','Automatically published; references may not be independently verified.','建议查阅官方来源以确认最新更新。']){
+ const item={...editorial[3],kind:'packages',target:'/packages',topic_node_id:'packages',body:editorial[3].body+' '+marker};
+ assert.equal(eligibleEditorial(item),'requires_finished_visitor_copy');
+ assert.equal(draftQualityReason(enQ,enA+' '+marker)==='generic_competitor_filler'||draftQualityReason(enQ,enA+' '+marker)==='answer_mixed_language',true);
+}
+assert.equal(eligibleEditorial({...editorial[3],kind:'packages',target:'/packages',topic_node_id:'packages',body:editorial[3].body+' Starter: SAR 5,000.'}),'package_amount_outside_catalogue');
+console.log('PASS same owner copy boundary before model persistence');
