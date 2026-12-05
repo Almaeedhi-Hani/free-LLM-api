@@ -4,17 +4,22 @@ const metric=(v,cycles)=>v&&Number.isSafeInteger(v.value)&&v.known===cycles?n(v.
 const status=(fn,v)=>typeof v==='string'?fn(v):'غير مؤكد';
 const shortNames={'content-strategy':'استراتيجية المحتوى','evidence-verification':'التحقق من الأدلة','growth-learning':'التعلم من النتائج'};
 function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,credit,tavily,geminiText,label=x=>x}){
- const rows=['🧠 تقرير الجودة والتعلم','الدورة: '+new Date(Date.parse(now)+10800000).toISOString().slice(0,16).replace('T',' ')+' (السعودية)','','🔎 فحص المحتوى — '+status(label,a?.status),'المراجعة: '+n(a?.reviewed)+' / '+n(a?.selected)+' | إصلاح: '+n(a?.repaired),'غير محسوم: '+n(a?.uncertain)+' | متبقٍ: '+n(a?.remaining),'طلبات النموذج: '+n(a?.requests)+' | البحث: '+n(a?.searchRequests)];
- if(t)rows.push('','🌐 الترجمة — '+status(label,t.status),'محفوظة: '+n(t.created)+' / '+n(t.selected)+' | تحديث: '+n(t.updated),'ناقصة: '+n(t.remainingMissing)+' | طلبات: '+n(t.requests));
+ const audited=['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a:{};
+ const translated=t?.storageConfirmed===true||t?.status==='translations_saved'?t:{};
+ const rows=['🧠 تقرير الجودة والتعلم','الدورة: '+new Date(Date.parse(now)+10800000).toISOString().slice(0,16).replace('T',' ')+' (السعودية)','','🔎 فحص المحتوى — '+status(label,a?.status),'المراجعة: '+n(audited.reviewed)+' / '+n(audited.selected)+' | إصلاح: '+n(audited.repaired),'غير محسوم: '+n(audited.uncertain)+' | متبقٍ: '+n(audited.remaining),'طلبات النموذج: '+n(a?.status==='audit_unavailable'?null:a?.requests)+' | البحث: '+n(a?.status==='audit_unavailable'?null:a?.searchRequests)];
+ if(t)rows.push('','🌐 الترجمة — '+status(label,t.status),'محفوظة: '+n(translated.created)+' / '+n(t.selected)+' | تحديث: '+n(translated.updated),'ناقصة: '+n(translated.remainingMissing)+' | طلبات: '+n(t.status==='translation_unavailable'?null:t.requests));
  if(g)rows.push('','🎯 الأهداف والذاكرة','أغلقت بدليل: '+n(g.closed)+' | مفتوحة وقت الفحص: '+n(g.active),'جاهزة: '+n(g.portfolio?.actionable)+' | تحتاج تحديد: '+n(g.portfolio?.needs_scope),'حفظ التصنيف: '+(g.portfolio_saved===true?'مؤكد':'غير مؤكد'));
  rows.push('','📈 تعلم اليوم');
  if(l?.version===1){
   const c=l.current||{},u=l.skill_usage||{},p=l.previous||{};
-  rows.push('دورات موثقة: '+n(c.cycles)+' / '+n(l.expected_cycles),'المهارات المثبتة: '+n(l.catalog_count)+' | مرات التحميل: '+n(u.loads),'تحميل بلا اسم موثق: '+n(u.unnamed_loads),'ترجمات: '+metric(c.translations,c.cycles)+' | إصلاحات: '+metric(c.audit_repaired,c.cycles),'أهداف منجزة: '+metric(c.goals_closed,c.cycles));
+  rows.push('دورات موثقة: '+n(c.cycles)+' / '+n(l.expected_cycles),'مهارات المستودع: '+n(l.catalog_count)+' | مرات التحميل: '+n(u.loads),'تحميل بلا اسم موثق: '+n(u.unnamed_loads),'ترجمات: '+metric(c.translations,c.cycles)+' | إصلاحات: '+metric(c.audit_repaired,c.cycles),'أهداف منجزة: '+metric(c.goals_closed,c.cycles));
+  if(l.catalog_changes)rows.push('تغير المخزون منذ آخر رصد أمس: +'+n(l.catalog_changes.added?.length)+' جديدة | '+n(l.catalog_changes.updated?.length)+' محدثة');
+  else rows.push('تغير المهارات: لا يوجد خط أساس موثق');
+  rows.push('إصلاح المسودات: '+metric(c.draft_repairs,c.cycles)+' | نطاق القياس: ترجمة وفحص وإصلاح');
   const names=Array.isArray(u.skills)?u.skills.filter(v=>v.scored_attempts>0).slice(0,4):[];
   for(const v of names)rows.push((shortNames[v.name]||v.name)+' ('+({translation:'ترجمة',audit:'فحص',repair:'إصلاح'}[v.task]||'مهمة')+'): '+n(v.useful_slots)+' / '+n(v.offered_slots)+' نتائج مفيدة');
   if(!names.length)rows.push('أداء المهارات منفردة: لا توجد عينات كافية');
-  if(l.comparable&&c.translations?.known===c.cycles&&p.translations?.known===p.cycles)rows.push('الترجمة مقابل أمس: '+n(p.translations.value)+' ← '+n(c.translations.value));
+  if(l.comparable&&c.translations?.known===c.cycles&&p.translations?.known===p.cycles)rows.push('الترجمات: أمس '+n(p.translations.value)+' ← اليوم '+n(c.translations.value));
   else rows.push('مقارنة أمس: بيانات غير مكتملة');
   if(l.history_available){
    const ps=Array.isArray(l.proposals)?l.proposals:[];

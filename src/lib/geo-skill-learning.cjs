@@ -7,7 +7,7 @@ const {TASK_SKILLS}=require('./geo-task-contract.cjs');
 const period=10800000,day=86400000,offset=10800000;
 const nat=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000;
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-const slotTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(v)&&Date.parse(v)%period===0?Date.parse(v):NaN;
+const slotTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(v)&&Date.parse(v)%period===0&&new Date(Date.parse(v)).toISOString().replace('.000Z','Z')===v?Date.parse(v):NaN;
 const dateKey=ms=>new Date(ms+offset).toISOString().slice(0,10);
 const skillVersion=bytes=>createHash('sha256').update(bytes).digest('hex');
 function createSkillTracker(){
@@ -59,7 +59,9 @@ function tally(rows){
   translation_requests:sumKnown(rows,m=>t(m)?.requests),
   audit_reviewed:sumKnown(rows,m=>['saved_skill_audit','saved_partial_audit'].includes(a(m)?.status)?a(m).reviewed:null),
   audit_repaired:sumKnown(rows,m=>['saved_skill_audit','saved_partial_audit'].includes(a(m)?.status)?a(m).repaired:null),
-  audit_requests:sumKnown(rows,m=>a(m)?.requests),
+  audit_requests:sumKnown(rows,m=>a(m)?.status==='audit_unavailable'?null:a(m)?.requests),
+  draft_repairs:sumKnown(rows,m=>m?.review?.status==='saved_verified'?m.review.repaired:null),
+  draft_repair_requests:sumKnown(rows,m=>m?.review?.status==='saved_verified'?m.review.repair_requests:null),
   goals_closed:sumKnown(rows,m=>g(m)?.status==='checked'?g(m).closed:null)};
 }
 function skillStats(rows){
@@ -102,7 +104,18 @@ function proposals(rows){
  }
  return result;
 }
-function buildSkillLearning({slot,current,history,historyAvailable=false,catalogCount=null}){
+function validCatalog(catalog){
+ if(!Array.isArray(catalog)||catalog.length>SKILLS.length)return null;
+ const clean=refsFor({skill_refs:catalog});
+ return clean.length===catalog.length?clean:null;
+}
+function catalogChanges(catalog,prior){
+ if(!catalog||!prior)return null;
+ const before=new Map(prior.map(x=>[x.name,x.sha256]));
+ const after=new Set(catalog.map(x=>x.name));
+ return {added:catalog.filter(x=>!before.has(x.name)).map(x=>x.name),updated:catalog.filter(x=>before.has(x.name)&&before.get(x.name)!==x.sha256).map(x=>x.name),removed:prior.filter(x=>!after.has(x.name)).map(x=>x.name)};
+}
+function buildSkillLearning({slot,current,history,historyAvailable=false,catalogCount=null,catalog=null}){
  const now=slotTime(slot),rows=getRows(history,slot,current),today=dateKey(now),yesterday=dateKey(now-day);
  const currentRows=rows.filter(([t])=>dateKey(t)===today);
  const prior=rows.filter(([t])=>dateKey(t)===yesterday&&t<=now-day);
@@ -110,6 +123,12 @@ function buildSkillLearning({slot,current,history,historyAvailable=false,catalog
  const before=tally(prior),after=tally(currentRows);
  const expected=Math.floor(((now+offset)%day)/period)+1;
  const comparable=historyAvailable&&after.cycles===expected&&before.cycles===expected;
- return {version:1,date:today,history_available:historyAvailable,catalog_count:nat(catalogCount)?catalogCount:null,expected_cycles:expected,current:after,previous:before,comparable,skill_usage:cur,previous_skill_usage:prev,proposals:historyAvailable?proposals(currentRows):[],policy:'review_only_no_external_install',inference_requests_added:0};
+ const inventory=validCatalog(catalog);
+ // Compare with the last observed previous-day inventory, not a guessed
+ // baseline. A missing file read invalidates the snapshot upstream.
+ const baseline=historyAvailable?rows.filter(([t,m])=>dateKey(t)===yesterday&&validCatalog(m?.review?.skill_learning?.catalog)!==null).at(-1):null;
+ const changes=catalogChanges(inventory,baseline?validCatalog(baseline[1].review.skill_learning.catalog):null);
+ const proposed=historyAvailable?proposals(currentRows):[];
+ return {version:1,date:today,history_available:historyAvailable,catalog_count:inventory?inventory.length:nat(catalogCount)?catalogCount:null,catalog:inventory,catalog_changes:changes,catalog_baseline_slot:baseline?new Date(baseline[0]).toISOString().replace('.000Z','Z'):null,expected_cycles:expected,current:after,previous:before,comparable,skill_usage:cur,previous_skill_usage:prev,proposals:proposed,policy:'review_only_no_external_install',inference_requests_added:0};
 }
 module.exports={SKILLS,createSkillTracker,skillVersion,refsFor,buildSkillLearning};

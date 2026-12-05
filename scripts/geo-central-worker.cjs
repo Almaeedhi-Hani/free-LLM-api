@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const {validSlot,receiptId,readyCredentials}=require('../src/lib/geo-external-worker-contract.cjs');
 const root=path.resolve(__dirname,'..'),src=path.join(root,'src');
-const {SKILLS,buildSkillLearning}=require('../src/lib/geo-skill-learning.cjs');
+const {SKILLS,skillVersion,buildSkillLearning}=require('../src/lib/geo-skill-learning.cjs');
 function registerServerTypeScript(){
  const ts=require('typescript'),resolve=Module._resolveFilename;
  Module._resolveFilename=function(request,...args){
@@ -98,8 +98,13 @@ async function run(env,workers,slot){
  const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
- const catalogCount=SKILLS.filter(name=>{try{return fs.lstatSync(path.join(root,'.opencode','skills',name,'SKILL.md')).isFile();}catch{return false;}}).length;
- report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalogCount});
+ let catalog=[];
+ for(const name of SKILLS){
+  const file=path.join(root,'.opencode','skills',name,'SKILL.md');
+  try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16000){catalog=null;break;}catalog.push({name,sha256:skillVersion(fs.readFileSync(file))});}
+  catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
+ }
+ report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
  // The web app sends the existing Telegram notification from the stored
  // receipt; it never invokes a model or repeats the worker's audit.

@@ -34,7 +34,7 @@ async function main(){
     return {data:{id:'geo-smoke-'+called,object:'chat.completion',created:1,model:'worker',choices:[{index:0,message,finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:10,total_tokens:20}}};
    }
   });
-  if(called!==1||!sawSkillResult||!sawBoundTask||!result.diagnostics?.localSkillRouted||!result.diagnostics?.configDepsSeeded||result.engine!=='opencode_agent'||result.skillCalls!==1||result.skillRefs?.length!==1||result.skillRefs[0].name!=='growth-learning'||!/^[a-f0-9]{64}$/.test(result.skillRefs[0].sha256)||result.data?.goals?.[0]?.proof!=='synthetic-only'){
+  if(called!==1||!sawSkillResult||!sawBoundTask||!result.diagnostics?.localSkillRouted||!result.diagnostics?.configDepsSeeded||result.engine!=='opencode_agent'||result.skillCalls!==1||result.skillRefs?.length!==1||result.skillRefs[0].name!=='evidence-verification'||!/^[a-f0-9]{64}$/.test(result.skillRefs[0].sha256)||result.data?.goals?.[0]?.proof!=='synthetic-only'){
    console.log('[GEO_OPENCODE_SMOKE] '+JSON.stringify({called,sawSkillResult,sawBoundTask,error:result.error||null,diagnostics:result.diagnostics||null}));
    throw Error('agent_skill_smoke_unconfirmed');
   }

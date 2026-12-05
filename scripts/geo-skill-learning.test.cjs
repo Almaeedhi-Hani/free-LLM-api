@@ -27,4 +27,11 @@ assert.equal(shared.skill_usage.shared_attempts,1);assert(shared.skill_usage.ski
 const report=formatCycleReport({now:slot,audit:current.audit,translation:current.review.translation,goals:current.review.goal_progress,learning:r});
 assert(report.includes('📈 تعلم اليوم')&&report.includes('مقترحات تطوير موثقة: 2')&&report.includes('تحتاج اعتمادًا')&&report.length<3000);
 assert(formatCycleReport({now:slot,audit:{}}).includes('غير مؤكد'));
+const priorCatalog={review:{skill_learning:{catalog:[ref]}}};
+const inventory=[{...ref,sha256:skillVersion(Buffer.from('version 2'))},{name:'growth-learning',sha256:ref.sha256}];
+const c=buildSkillLearning({slot,current,history:[row('2026-12-04T00:00:00Z',priorCatalog)],historyAvailable:true,catalog:inventory});
+assert.deepEqual(c.catalog_changes,{added:['growth-learning'],updated:['content-strategy'],removed:[]});
+assert.equal(c.catalog_count,2);
+assert.equal(buildSkillLearning({slot,current,history:[],historyAvailable:true,catalog:inventory}).catalog_changes,null);
+assert(formatCycleReport({now:slot,audit:{status:'audit_unavailable',reviewed:0,selected:0,remaining:0}}).includes('المراجعة: غير مؤكد / غير مؤكد'));
 console.log('PASS named skill version receipts, daily comparison, unknown/legacy counts, repeated failure proposals, no per-skill credit for shared attempts and concise Telegram report');
