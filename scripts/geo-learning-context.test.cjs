@@ -60,9 +60,9 @@ assert.equal(learningSnapshot(data,{nowMs:now,goals:[a],opportunities:[],live:1,
 console.log('PASS goal scope classification and measured publication-history feedback without ranking or verification claims');
 
 const {processingHistory}=require('../src/lib/geo-learning-context.cjs');
-const receipt=(age,created,remaining,status='translations_saved')=>({created_at:new Date(now-age).toISOString(),metadata:{review:{translation:{status,created,updated:0,requests:3,remainingMissing:remaining}},audit:{status:'saved_partial_audit',reviewed:4,repaired:0,uncertain:4,requests:4,remaining:239},private:'NEVER_RETURN'}});
+const receipt=(age,created,remaining,status='translations_saved')=>({entity_id:new Date(Math.floor((now-age)/10800000)*10800000).toISOString(),created_at:new Date(now-age).toISOString(),metadata:{review:{translation:{status,created,updated:0,requests:3,remainingMissing:remaining}},audit:{status:'saved_partial_audit',reviewed:4,repaired:0,uncertain:4,requests:4,remaining:239},private:'NEVER_RETURN'}});
 const history=processingHistory([receipt(10801000,3,353),receipt(10800001,99,1),receipt(1000,5,348),receipt(90000000,1000,0)],now);
-assert.deepEqual(history,{cycles:2,translation:[2,8,0,6,348],audit:[2,8,0,8,8,239]});
+assert.equal(history.cycles,2);assert.deepEqual(history.translation,[2,8,0,6,348]);assert.deepEqual(history.audit,[2,8,0,8,8,239]);assert.deepEqual(history.attempts,[6,8]);
 assert.equal(processingHistory(null,now),null);
 assert.equal(processingHistory([receipt(1000,99,0,'save_unconfirmed')],now).translation,null);
 assert(!JSON.stringify(history).includes('NEVER_RETURN'));
@@ -97,3 +97,16 @@ assert.equal(planAuditQueue([row('a','new')],[rec('a',1)],auditNow).selected.len
 assert.equal(planAuditQueue([row('a')],[rec('a',13,'source_unavailable')],auditNow).retrySelected,1);
 assert.equal(planAuditQueue([row('a'),row('a')],[],auditNow,99).selected.length,1);
 console.log('PASS post-publication queue retains fresh work, exponential retry cooldown, immediate changed-copy review and separate unresolved totals');
+
+const failed=receipt(1000,99,0,'save_unconfirmed');
+const learned=processingHistory([failed,receipt(10801000,3,353)],now);
+assert.deepEqual(learned.translation,[1,3,0,6,353]);
+assert.deepEqual(learned.zeroOutcome,[1,2]);
+assert.equal(processingHistory([{...failed,entity_id:'invalid'}],now).cycles,0);
+assert.equal(processingHistory([receipt(90000000,1,1)],now).cycles,0);
+assert.equal(processingHistory(Array(32).fill(failed),now),null);
+const missingCalls=receipt(1000,0,0,'translation_unavailable');delete missingCalls.metadata.review.translation.requests;
+assert.deepEqual(processingHistory([missingCalls],now).unknown,[1,0]);
+const rejection=receipt(1000,2,300);rejection.metadata.review.translation.rejected={translation_faq_quality:2,translation_slot_missing:1,private:'NO'};
+assert.deepEqual(processingHistory([rejection],now).topRejections,[['translation_faq_quality',2],['translation_slot_missing',1]]);
+console.log('PASS explicit cycle receipts, failed-attempt denominators, unknown calls, bounded rejection learning and queue evidence');
