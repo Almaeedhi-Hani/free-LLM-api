@@ -185,6 +185,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
    return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:e.fields.map((f,i)=>translationCalls===1&&e.slot===1&&i===0?'bad':f)}))}};
   },proposalReview:assert.fail});
  assert.equal(checkedTranslations.requests,2);
+ assert.deepEqual(checkedTranslations.attempts.filter(a=>a.inference_requests>0).map(a=>[a.offered_slots,a.validated_slots,a.useful_slots]),[[2,1,1],[1,1,1]]);
  assert.deepEqual(checkedTranslations.proposals.map(p=>p.slot).sort(),[0,1]);
  assert(checkedTranslations.rejected.some(x=>x.slot===1&&x.reason==='translation_numeric_mismatch'));
  assert.deepEqual(checkedSlots,[[0,0],[1,1],[1,1]]);
@@ -258,6 +259,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const compactAudit=[];
  const audit3=await g.runBatches({entries:auditRows,mode:'audit',batchSize:3,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{opts.onRequest();const rows=JSON.parse(prompt).entries;compactAudit.push(rows.length);return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,verdict:'uncertain',reason:'Insufficient fixture evidence'}))}}},proposalReview:assert.fail});
  assert.deepEqual(compactAudit,[3,1]);assert.equal(audit3.requests,2);assert.equal(audit3.proposals.length,4);
+ assert(audit3.attempts.filter(a=>a.inference_requests>0).every(a=>a.validated_slots===a.offered_slots&&a.useful_slots===0));
  console.log('PASS compact audit batching keeps every verdict and does not promote uncertain findings');
 
  // Regression: zero-call CLI startup faults must not starve real inference.
