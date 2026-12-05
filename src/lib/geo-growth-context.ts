@@ -34,6 +34,16 @@ const short=(v:unknown,n=150)=>typeof v==='string'?v.replace(/[\r\n\t]+/g,' ').s
 const clean=(v:unknown)=>typeof v==='string'&&v.trim().length>0&&!/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?\d[\s().-]*){8,}/.test(v);
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex').slice(0,20);
 const pathLanguage=(p:string):'ar'|'en'|'zh'=>p.startsWith('/en/')||p==='/en'?'en':p.startsWith('/zh/')||p==='/zh'?'zh':'ar';
+// A locale summary must count the full observed route inventory, not the
+// two selected prompt examples. Page-grain sums are not site-wide totals.
+export function summarizeGrowthVisibility(lang:'ar'|'en'|'zh',pages:ReturnType<typeof summarizePageImpact>['pages']|null,coverageDays:number|null,ai:AIObservation[]|null,nowMs:number){
+ const rows=pages===null?null:Object.entries(pages).filter(([p])=>canonicalImpactOrigin(p)&&pathLanguage(p)===lang).map(([,v])=>v);
+ const samples=ai===null?null:ai.filter(e=>{
+  const at=Date.parse(e.observed_at);
+  return Number.isFinite(at)&&at<=nowMs&&at>=nowMs-28*day&&canonicalImpactOrigin(e.page_path)&&pathLanguage(e.page_path)===lang&&e.verification_status==='manual_documented'&&['cited','mentioned','not_observed'].includes(e.result);
+ });
+ return {gsc_days:coverageDays,gsc_paths:rows?.length??null,gsc_page_impressions:rows?.length?rows.reduce((n,v)=>n+v.impressions,0):null,gsc_page_clicks:rows?.length?rows.reduce((n,v)=>n+v.clicks,0):null,ai_manual_samples:samples?.length??null,ai_cited:samples?.length?samples.filter(e=>e.result==='cited').length:null};
+}
 const safeDate=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v))?v:undefined;
 const activeGoal=(g:AgentGoal)=>['open','in_progress'].includes(g.status);
 const activeOpp=(o:Opportunity)=>['new','triaged','planned'].includes(o.status);
@@ -165,10 +175,15 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   const pendingTitles=pending.filter(e=>e.lang===lang&&clean(e.title)).slice(-2).map(e=>short(e.title,70));
   const liveFaq=(content?.faqs||[]).filter(f=>inferFeedbackLanguage(f.q)===lang&&!excludesFaq(memory,f.q)&&clean(f.q)).slice(-1).map(f=>short(f.q,65));
   const impact=effects.find(e=>pathLanguage(e.targetPath)===lang&&e.score!==null)||effects.find(e=>pathLanguage(e.targetPath)===lang);
-  const samples=(ai||[]).filter(e=>canonicalImpactOrigin(e.page_path)&&pathLanguage(e.page_path)===lang&&e.verification_status==='manual_documented'&&['cited','mentioned','not_observed'].includes(e.result));
+  const visibility=summarizeGrowthVisibility(lang,gsc?pageSummary.pages:null,coverage?currentCoverage:null,ai,now.getTime());
   const leadsForLang=leadTotals?Object.entries(leadTotals.byPage).filter(([p])=>pathLanguage(p)===lang).reduce((n,[,m])=>n+m.total,0):null;
   const countFeedback=Array.from(memory.values()).filter(f=>f.decision!=='valid'&&(f.language===lang||f.language===null)).length;
-  push({id:'performance_'+lang,type:'performance',source:'stored_impact_summary',language:lang,name:'Observed outcomes (not causal or legal proof)',snippet:short(JSON.stringify({gsc_days:coverage?currentCoverage:null,gsc_rows:gsc?pages.length:null,requests_28d:leadsForLang,ai_manual_samples:ai?samples.length:null,ai_cited:ai?samples.filter(e=>e.result==='cited').length:null,revision:impact?{path:impact.targetPath,status:impact.status,click_delta:impact.score!==null?impact.change?.clicks??null:null}:null}),285)});
+  const performance={...visibility,requests_28d:leadsForLang};
+  const revision=impact?{path:impact.targetPath,status:impact.status,click_delta:impact.score!==null?impact.change?.clicks??null:null}:null;
+  const extended=JSON.stringify({...performance,revision});
+  // Never truncate serialized JSON. Keep complete primary metrics if an
+  // unusually long revision path would exceed the existing prompt allowance.
+  push({id:'performance_'+lang,type:'performance',source:'stored_impact_summary',language:lang,name:'28d observed page metrics and manual AI samples (not causal proof)',snippet:extended.length<=285?extended:JSON.stringify(performance)});
   push({id:'inventory_'+lang,type:'inventory',source:'content_store',language:lang,name:'Existing content / reviewer learning',snippet:short(JSON.stringify({feed_scope:'sitewide_process_24h',feed_bot_requests:feedStats.botRequests,feed_bot_body_responses:feedStats.botBodyResponses,feed_is_citation_proof:false,top_feed:feedStats.byFeed[0]?.path||null,ai_referral_views:feedStats.aiReferrals,available:!!content,excluded:countFeedback,live:liveTitles,pending:pendingTitles,faq:liveFaq}),285)});
  }
  const backlog_pending=content?content.drafts.filter(d=>d.status==='pending'&&!d.review_preflight?.archived&&!excludesFaq(memory,d.q)).length+pending.filter(e=>!e.review_preflight?.archived&&!['technical_seo','internal_link'].includes(e.kind)).length:undefined;
