@@ -13,3 +13,23 @@ assert(!planOpportunityGoals([opp('a',['a'])],terms,[{related_opportunity_id:'a'
 assert(!planOpportunityGoals([opp('a',['a'])],terms,[{status:'open',success_metrics:[{metric:'publish_linked_content',target:'1',measurement:'/en/services/company-formation'}]}]).plans.length);
 assert.equal(planOpportunityGoals([opp('a',['a'])],[],[]).plans.length,0);
 console.log('PASS W02 actionable opportunity goals: exact stored query mapping, three locales, real publication target, no evidence-free or repeated goal');
+
+assert.equal(result.activeDestination,1);
+assert.equal(result.capacityDeferred,0);
+const occupiedRoute=planOpportunityGoals([opp('a',['a'])],terms,[{status:'open',success_metrics:[{metric:'publish_linked_content',target:'1',measurement:'/en/services/company-formation/'}]}]);
+assert.equal(occupiedRoute.plans.length,0);
+assert.equal(occupiedRoute.activeDestination,1);
+assert.equal(planOpportunityGoals(opportunities,terms,[],1).capacityDeferred,2);
+const {planCompetitorQueryResearch}=require('../.market-handoff-test-build/market/opportunity-goals.js');
+const marketNow=new Date('2026-12-05T12:00:00Z');
+const rival={id:'rival',domain:'example.test',status:'active'};
+const kw=[k('alias-b','HOW TO REGISTER A COMPANY IN SAUDI ARABIA'),k('alias-a','how to register a company in Saudi Arabia')];
+const observation=(id,observed_at,url='https://example.test/service')=>({id,observed_at,url,competitor_id:'rival',language:'en',query:kw[0].term,raw:{evidence_status:'candidate'}});
+const snapshots=[observation('one','2026-12-05T06:00:00Z'),observation('two','2026-12-05T09:00:00Z')];
+const research=planCompetitorQueryResearch([rival],snapshots,kw,[],marketNow);
+assert.equal(research.length,1);
+assert.deepEqual(research[0].related_keywords,['alias-a']);
+assert.equal(planCompetitorQueryResearch([rival],snapshots,kw,[{...opp('existing',['alias-b']),title:'Existing keyword opportunity'}],marketNow).length,0);
+assert.equal(planCompetitorQueryResearch([rival],[snapshots[0],observation('same','2026-12-05T07:00:00Z')],kw,[],marketNow).length,0);
+assert.equal(planCompetitorQueryResearch([rival],[snapshots[0],observation('port','2026-12-05T09:00:00Z','https://example.test:8443/service')],kw,[],marketNow).length,0);
+console.log('PASS exact multilingual query alias deduplication, repeated-cycle evidence and active destination versus capacity reporting');
