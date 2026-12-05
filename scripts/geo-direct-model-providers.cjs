@@ -1,5 +1,6 @@
 'use strict';
 const quota=require('../src/lib/provider-usage-observer.cjs');
+const nativeGemini=require('../src/lib/geo-gemini-native-quota.cjs');
 // Direct provider HTTP inference for the research-only GEO pipeline.
 // Credential-gated bounded calls; no provider auto-discovery or paid-model fallback.
 // An API key alone does not prove the associated account is on a free plan.
@@ -18,8 +19,13 @@ const PROVIDERS=Object.freeze([
   endpoint:'https://openrouter.ai/api/v1/chat/completions'}
 ]);
 const MAX_PROMPT_CHARS=75000;
+function providersFor(env=process.env){
+ if(!nativeGemini.enabled(env))return PROVIDERS;
+ const model=nativeGemini.configuredModel(env);
+ return PROVIDERS.flatMap(p=>p.id!=='gemini'?[p]:model?[{...p,model,endpoint:nativeGemini.ROOT+model+':generateContent'}]:[]);
+}
 function available(env=process.env){
- return PROVIDERS.filter(p=>typeof env[p.key]==='string'&&env[p.key].trim().length>0)
+ return providersFor(env).filter(p=>typeof env[p.key]==='string'&&env[p.key].trim().length>0)
   .map(p=>p.id+':'+p.model);
 }
 function safeContent(value){
@@ -66,14 +72,16 @@ function errorName(status){
  return status>=500?'provider_unavailable':'http_'+status;
 }
 async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs=60000,strictQuota=false,onRequest=()=>{}}={}){
- const provider=PROVIDERS.find(p=>p.id+':'+p.model===selected);
+ const provider=providersFor(env).find(p=>p.id+':'+p.model===selected);
  if(!provider)return {error:'model_not_allowlisted',model:selected};
  const key=env[provider.key];
  if(typeof key!=='string'||!key.trim())return {error:'provider_not_configured',model:selected};
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>MAX_PROMPT_CHARS)
   return {error:'invalid_prompt_size',model:selected};
  const request=requestSpec(provider,prompt,key.trim());
- const quotaCheck=await quota.preflight(provider.id,{env,...(strictQuota?{strict:true,fetchFn,paceGroq:provider.id==='groq',minTokens:2500}:{})});
+ const atomic=provider.id==='gemini'&&nativeGemini.enabled(env);
+ const quotaCheck=atomic?await nativeGemini.countAndReserve({model:provider.model,body:request.body,transport:'direct_api',env,fetchFn}):await quota.preflight(provider.id,{env,...(strictQuota?{strict:true,fetchFn,paceGroq:provider.id==='groq',minTokens:2500}:{})});
+ if(atomic&&!quotaCheck.allowed)return {error:'provider_quota_cooldown',model:selected,quota_reason:quotaCheck.reason,metadata_requests:quotaCheck.metadataRequests||0};
  if(quotaCheck.blocked)return {error:'provider_quota_cooldown',model:selected,...(strictQuota?{quota_reason:quotaCheck.reason}:{})};
  // No retry or dynamic URL; fixed HTTPS allowlist only. No secrets in logs.
  try{
@@ -83,11 +91,11 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
    signal:AbortSignal.timeout(Math.min(90000,Math.max(1000,timeoutMs)))
   });
   if(!response.ok){
-   await quota.saveObservation(quota.makeObservation(provider.id,response),{env,fetchFn});
+   await quota.saveObservation(quota.makeObservation(provider.id,response,null,new Date(),{model:provider.model,transport:'direct_api'}),{env,fetchFn});
    return {error:errorName(response.status),model:selected};
   }
   const payload=await response.json();
-  await quota.saveObservation(quota.makeObservation(provider.id,response,payload),{env,fetchFn});
+  await quota.saveObservation(quota.makeObservation(provider.id,response,payload,new Date(),{model:provider.model,transport:'direct_api'}),{env,fetchFn});
   const answer=provider.id==='gemini'
    ?(payload?.candidates?.[0]?.content?.parts||[]).filter(p=>typeof p.text==='string').map(p=>p.text).join('')
    :safeContent(payload?.choices?.[0]?.message?.content);
@@ -95,12 +103,12 @@ async function generate(prompt,selected,{env=process.env,fetchFn=fetch,timeoutMs
   if(finish==='length'||finish==='MAX_TOKENS')return {error:'model_output_truncated',model:selected};
   const data=parseAnswer(answer);
   if(!data)return {error:'invalid_model_response',model:selected};
-  return {data,model:selected,provider:provider.id,...(strictQuota?{actual_model:typeof payload.model==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(payload.model)?payload.model:null}:{})};
+  return {data,model:selected,provider:provider.id,...(strictQuota?{actual_model:typeof (payload.modelVersion??payload.model)==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(payload.modelVersion??payload.model)?(payload.modelVersion??payload.model):null}:{})};
  }catch(e){
-  await quota.saveObservation(quota.makeObservation(provider.id,{status:0}),{env,fetchFn});
+  await quota.saveObservation(quota.makeObservation(provider.id,{status:0},null,new Date(),{model:provider.model,transport:'direct_api'}),{env,fetchFn});
   const error=e?.name==='TimeoutError'?'timeout':
    e?.name==='AbortError'?'timeout':'network_or_response_error';
   return {error,model:selected};
  }
 }
-module.exports={PROVIDERS,MAX_PROMPT_CHARS,available,parseAnswer,requestSpec,errorName,generate};
+module.exports={PROVIDERS,providersFor,MAX_PROMPT_CHARS,available,parseAnswer,requestSpec,errorName,generate};

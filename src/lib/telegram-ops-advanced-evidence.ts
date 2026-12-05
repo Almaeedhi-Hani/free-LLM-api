@@ -22,7 +22,7 @@ type RepairProposal={slot:number;q?:unknown;a?:unknown;title?:unknown;summary?:u
 const repair=require('./geo-backlog-repair.cjs') as {VERSION:string;snippets:(text:string,pages:SourcePage[])=>{url:string;text:string}[];prompt:(entries:unknown[])=>string;proposals:(results:unknown[],n:number)=>RepairProposal[];selectBacklogBatch:(items:Candidate[],select:(items:Candidate[],limit?:number)=>Candidate[],canRepair:(x:Candidate)=>boolean,priority:(x:Candidate)=>boolean)=>Candidate[];repairDue:(meta:ReviewPreflight|undefined)=>boolean;sourceReadySlots:<T extends {entry:{kind:Kind;excerpts:unknown[]}}>(inputs:(T|null)[],limit?:number)=>T[];repairInputStatus:(inputs:unknown[],configured:boolean)=>string};
 const REPAIR_VERSION=repair.VERSION;
 type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[];rejected?:{slot:number;reason:string}[]};
-const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null})=>Promise<RepairGatewayResult>};
+const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>;validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null})=>Promise<RepairGatewayResult>};
 const safeRepairText=(s:unknown,max:number):s is string=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/<[^>]+>|https?:\/\//i.test(s);
 function localeFor(x:Candidate){return x.kind==='faq'?(x.item.lang||detectGeoDraftLocale(x.item.q)):x.item.lang}
 function replaceCopy(x:Candidate,p:RepairProposal):Candidate|null{
@@ -256,7 +256,7 @@ function routeImprovementTarget(item:EditorialItem,items:EditorialItem[]){
  if(item.status!=='pending'||!['guide','comparison'].includes(item.kind)||!item.slug||item.target!==item.slug)return undefined;
  return items.find(x=>x.status==='approved'&&x.auto_published===true&&x.id!==item.id&&x.lang===item.lang&&['guide','comparison'].includes(x.kind)&&x.target===item.target&&x.slug===item.slug);
 }
-export async function runReviewEvidenceBatch(){
+export async function runReviewEvidenceBatch(historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>){
  if(!getSupabaseCredentials())return {status:'storage_unavailable',processed:0,ready:0};
  const c=await getContent();
  const items:Candidate[]=[...c.drafts.filter(i=>i.status==='pending').map(item=>({kind:'faq' as const,item})),...c.editorialItems.filter(i=>i.status==='pending').map(item=>({kind:'editorial' as const,item}))];
@@ -312,7 +312,7 @@ export async function runReviewEvidenceBatch(){
  let repairAttempts:{provider:string;result:string}[]=[];
  let repairRequests=0,repaired=checked.filter((x,i)=>x.kind==='faq'&&selected[i].kind==='faq'&&x.item.a!==(selected[i].item as ContentDraft).a&&readyForHuman(x)).length,repairStatus=repaired&&!inputs.length?'catalog_exact_repair':repair.repairInputStatus(inputs,repairConfigured);
  if(inputs.length&&repairConfigured){
-  const trial=await repairProvider.runBatches({entries:inputs.map((x,slot)=>({...x.entry,slot})),deadlineMs:65000,maxRequests:3,batchSize:2})
+  const trial=await repairProvider.runBatches({entries:inputs.map((x,slot)=>({...x.entry,slot})),deadlineMs:65000,maxRequests:3,batchSize:2,historicalPerformance})
    .catch(()=>({requests:0,status:'blocked',reason:'provider_unavailable',proposals:[],reviewed:false,configured:repairConfig.configured,eligible:repairConfig.eligible,attempts:[]} as RepairGatewayResult));
   const proposals=trial.proposals;
   repairRequests=trial.requests;repairStatus=trial.status+':'+trial.reason;repairAttempts=trial.attempts;
@@ -392,7 +392,7 @@ async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavail
   return sample.length>=8&&clean.includes(sample)?'found':'not_found';
  }catch{return 'unavailable'}
 }
-export async function runPostPublicationAudit(now:string){
+export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>){
  const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]};
  const c=await getContent() as PostAuditContent;
  const tick=String(Math.floor(Date.parse(now)/(3*3600000)));
@@ -447,7 +447,7 @@ export async function runPostPublicationAudit(now:string){
    if(JSON.stringify(identityFields(next))===JSON.stringify(identityFields(x)))return 'audit_rewrite_unchanged';
    return null;
   };
-  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
+  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,historicalPerformance,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
   out.requests=result.requests;
   out.providerAttempts=result.attempts;
   const failure=result.reason;
