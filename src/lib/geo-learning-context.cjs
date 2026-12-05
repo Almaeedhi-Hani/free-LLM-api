@@ -10,10 +10,27 @@ function measurable(g){
  const m=g?.success_metrics;
  return Array.isArray(m)&&m.length===1&&m[0]?.metric==='publish_linked_content'&&m[0]?.target==='1'&&typeof m[0]?.measurement==='string'&&m[0].measurement.startsWith('/');
 }
+// Limit the execution focus, not the stored portfolio. Distinct goals
+// sharing a destination remain open and rotate in later cycles.
+const goalRoute=g=>measurable(g)?g.success_metrics[0].measurement.replace(/\/$/,'')||'/':null;
+function sameFocusGoal(a,b){
+ return sameGoal(a,b)&&goalRoute(a)===goalRoute(b);
+}
+function distinctRouteFocus(rows,limit){
+ const seen=new Set(),out=[];
+ for(const g of rows){
+  const route=goalRoute(g);
+  if(route&&seen.has(route))continue;
+  if(route)seen.add(route);
+  if(out.length>=limit)break;
+  out.push(g);
+ }
+ return out;
+}
 function focusGoals(rows,nowMs,limit=3){
- const unique=rows.filter((g,i)=>!rows.slice(0,i).some(a=>sameGoal(a,g)));
+ const unique=rows.filter((g,i)=>!rows.slice(0,i).some(a=>sameFocusGoal(a,g)));
  const rotate=list=>{if(!list.length)return [];const i=Math.max(0,Math.floor(nowMs/PERIOD))%list.length;return [...list.slice(i),...list.slice(0,i)]};
- return [...rotate(unique.filter(measurable)),...rotate(unique.filter(g=>!measurable(g)))].slice(0,limit);
+ return distinctRouteFocus([...rotate(unique.filter(measurable)),...rotate(unique.filter(g=>!measurable(g)))],limit);
 }
 const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 // Read only completed, saved worker summaries. Avoid treating a repeated
@@ -180,7 +197,8 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
 // starve goals whose exact pending publication is already in the queue.
 function focusActionableGoals(rows,pending,nowMs,limit=3){
  const hasPending=g=>pending.some(i=>Array.isArray(i.evidence_ids)&&i.evidence_ids.includes('goal_'+g.id));
- const available=rows.filter(g=>!hasPending(g));
+ const occupied=new Set(rows.filter(hasPending).map(goalRoute).filter(Boolean));
+ const available=rows.filter(g=>!hasPending(g)&&!occupied.has(goalRoute(g)));
  const measured=focusGoals(available.filter(measurable),nowMs,limit);
  if(measured.length)return measured;
  return focusGoals(available.filter(g=>!measurable(g)),nowMs,Math.min(1,limit));
@@ -191,15 +209,17 @@ function focusActionableGoals(rows,pending,nowMs,limit=3){
 function focusMeasuredGoals(rows,pending,nowMs,limit=3,signals=null){
  const fallback=focusActionableGoals(rows,pending,nowMs,limit);
  if(limit<2||!signals||typeof signals!=='object')return fallback;
- const eligible=rows.filter(g=>measurable(g)&&!pending.some(i=>Array.isArray(i.evidence_ids)&&i.evidence_ids.includes('goal_'+g.id)));
+ const hasPending=g=>pending.some(i=>Array.isArray(i.evidence_ids)&&i.evidence_ids.includes('goal_'+g.id));
+ const occupied=new Set(rows.filter(hasPending).map(goalRoute).filter(Boolean));
+ const eligible=rows.filter(g=>measurable(g)&&!hasPending(g)&&!occupied.has(goalRoute(g)));
  const rank={critical:0,high:1,medium:2,low:3};
- const measuredRows=eligible.filter((g,i)=>!eligible.slice(0,i).some(a=>sameGoal(a,g))).flatMap(g=>{
+ const measuredRows=eligible.filter((g,i)=>!eligible.slice(0,i).some(a=>sameFocusGoal(a,g))).flatMap(g=>{
   const s=signals[g.success_metrics[0].measurement];
   if(!s||s.coverageDays!==28||s.observedDays!==28||count(s.impressions)===null||count(s.clicks)===null||s.clicks>s.impressions||s.impressions===0)return [];
   return [{g,exposure:s.impressions-s.clicks}];
  }).sort((a,b)=>(rank[a.g.priority]??4)-(rank[b.g.priority]??4)||b.exposure-a.exposure||String(a.g.id).localeCompare(String(b.g.id)));
  if(!measuredRows.length)return fallback;
- const chosen=measuredRows.slice(0,Math.min(2,limit-1)).map(x=>x.g);
- return [...chosen,...fallback.filter(g=>!chosen.some(x=>x.id===g.id))].slice(0,limit);
+ const chosen=distinctRouteFocus(measuredRows.map(x=>x.g),Math.min(2,limit-1));
+ return distinctRouteFocus([...chosen,...fallback.filter(g=>!chosen.some(x=>x.id===g.id))],limit);
 }
 module.exports={existingGuideScope,focusMeasuredGoals,processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
