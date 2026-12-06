@@ -515,6 +515,37 @@ async function main() {
   });
 
   // -------------------------------------------------------------------------
+  await test('public content reads share one revision snapshot, refresh on writes and fail closed', async () => {
+    resetGeoEnv(makeDir('public-content-revision-'));
+    process.env.SUPABASE_URL='https://public-revision-fixture.invalid';
+    process.env.SUPABASE_SERVICE_ROLE_KEY='fixture-key';
+    let revision='2026-12-06T12:00:00.000Z', revisionReads=0, fullReads=0, fail=false;
+    let fixture={goldenParagraph:'version one',faqs:[{q:'Q',a:'A'}],keywords:['K'],drafts:[{q:'private draft'}],editorialItems:[{id:'approved',status:'approved'},{id:'pending',status:'pending'}],geoPostPublicationAudit:{records:['private history']},adminReviewedContent:[{id:'private'}]};
+    global.fetch=async (url,init)=>{
+      assert.equal(init.cache,'no-store');assert.equal(init.method||'GET','GET');
+      const select=new URL(url).searchParams.get('select');
+      if(select==='updated_at'){
+        revisionReads++;
+        if(fail)return new Response('{}',{status:503});
+        return new Response(JSON.stringify([{updated_at:revision}]));
+      }
+      assert.equal(select,'content,updated_at');fullReads++;
+      return new Response(JSON.stringify([{content:fixture,updated_at:revision}]));
+    };
+    try{
+      const reads=await Promise.all(Array.from({length:12},()=>content.getPublicReadContent()));
+      assert.equal(fullReads,1);assert.equal(revisionReads,1);
+      for(const r of reads){assert.equal(r.goldenParagraph,'version one');assert.deepEqual(r.drafts,[]);assert.deepEqual(r.editorialItems.map(e=>e.id),['approved']);assert.equal(r.geoPostPublicationAudit,undefined);assert.equal(r.adminReviewedContent,undefined);}
+      await content.getPublicReadContent();assert.equal(fullReads,1);assert.equal(revisionReads,2);
+      revision='2026-12-06T12:00:01.000Z';fixture={...fixture,goldenParagraph:'version two',editorialItems:[]};
+      const updated=await content.getPublicReadContent();assert.equal(updated.goldenParagraph,'version two');assert.deepEqual(updated.editorialItems,[]);assert.equal(fullReads,2);
+      const admin=await content.getContent();assert.equal(admin.drafts.length,1);assert.equal(admin.geoPostPublicationAudit.records.length,1);assert.equal(fullReads,3);
+      fail=true;
+      await expectRejects(content.getPublicReadContent(),e=>e instanceof storage.StorageUnavailableError,'revision error must not serve old content');
+      fail=false;assert.equal((await content.getPublicReadContent()).goldenParagraph,'version two');assert.equal(fullReads,3);
+    }finally{global.fetch=realFetch;}
+  });
+
   await test('content store: production without Supabase fails closed', async () => {
     delete process.env.SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;

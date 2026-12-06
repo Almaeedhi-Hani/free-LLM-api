@@ -191,6 +191,54 @@ export async function getContent(): Promise<SiteContent> {
   }
 }
 
+// Public reads must not retain draft, audit, or admin history. A single
+// versioned snapshot is shared across route bundles in this process; every
+// request checks the live storage revision before reuse. No TTL/stale fallback.
+type PublicSnapshot={source:string;key:string;data:SiteContent};
+type PublicReadState={snapshot?:PublicSnapshot;flight?:{source:string;key:string;promise:Promise<SiteContent>}};
+const publicGlobal=globalThis as typeof globalThis&{__geoPublicReadV1?:PublicReadState};
+function publicProjection(c:SiteContent):SiteContent{
+  return {
+    goldenParagraph:c.goldenParagraph,faqs:c.faqs.slice(),keywords:c.keywords.slice(),
+    drafts:[],editorialItems:c.editorialItems.filter(e=>e.status==='approved'),
+    contact:c.contact,agent:{...DEFAULT_CONTENT.agent},cookiePolicy:c.cookiePolicy,
+    searchIntegrations:c.searchIntegrations,updatedAt:c.updatedAt,
+  };
+}
+async function publicRevision(cfg:ReturnType<typeof supabaseConfig>):Promise<string>{
+  const res=await fetch(cfg.url+'/rest/v1/'+cfg.table+'?id=eq.1&select=updated_at',{
+    headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key},cache:'no-store',
+    signal:AbortSignal.timeout(12000),
+  });
+  if(!res.ok)throw new StorageUnavailableError('Public content revision failed: HTTP '+res.status);
+  const rows=await res.json() as Array<{updated_at:string}>;
+  if(!Array.isArray(rows)||rows.length!==1||typeof rows[0]?.updated_at!=='string'||!Number.isFinite(Date.parse(rows[0].updated_at)))throw new StorageUnavailableError('Public content revision unavailable');
+  return rows[0].updated_at;
+}
+export async function getPublicReadContent():Promise<SiteContent>{
+  if(resolveStorageMode()!=='supabase')return publicProjection(await getContent());
+  const cfg=supabaseConfig(),source=cfg.url+'/'+cfg.table;
+  const state=publicGlobal.__geoPublicReadV1??={};
+  // Requests which overlap share a fresh revision check and, on revision
+  // change, one full read. A failure is never served from the previous cache.
+  if(state.flight?.source===source&&state.flight.key===cfg.key)return state.flight.promise;
+  const load=async()=>{
+    const revision=await publicRevision(cfg);
+    const old=state.snapshot;
+    if(old?.source===source&&old.key===cfg.key&&old.data.updatedAt===revision)return old.data;
+    const fresh=await supabaseGet(cfg);
+    if(!Number.isFinite(Date.parse(fresh.updatedAt))||Date.parse(fresh.updatedAt)<Date.parse(revision))throw new StorageUnavailableError('Public content revision mismatch');
+    const data=publicProjection(fresh);
+    state.snapshot={source,key:cfg.key,data};
+    return data;
+  };
+  const promise=load();
+  const flight={source,key:cfg.key,promise};
+  state.flight=flight;
+  try{return await promise;}
+  finally{if(state.flight===flight)delete state.flight;}
+}
+
 export interface ContentWriteOptions {
   /** Admin dashboard replaces explicitly submitted arrays, enabling real delete/edit. */
   replaceArrays?: boolean;
