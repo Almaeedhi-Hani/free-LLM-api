@@ -401,5 +401,27 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const same=buildAuditExperiment({slot:slot(5),current:meta(candidate,false),history:[...history,row(3,meta(candidate,false)),row(4,meta(candidate,false))],historyAvailable:true});
  assert.equal(same.status,'no_improvement_review_required');
  assert.equal(out.added_inference_requests,0);
+ const saved=meta(candidate,true);saved.review.skill_learning.audit_experiment=out;
+ const later=buildAuditExperiment({slot:slot(20),current:meta(candidate,true),history:[row(19,saved)],historyAvailable:true});
+ assert.equal(later.baseline_frozen,true);assert.deepEqual(later.baseline.slots,out.baseline.slots);assert.equal(later.after.cycles,4);
+ const rolled=buildAuditExperiment({slot:slot(20),current:meta(base,false),history:[row(19,saved)],historyAvailable:true});
+ assert.equal(rolled.status,'base_restored_review_required');assert.equal(rolled.comparable,false);
+ const bad=JSON.parse(JSON.stringify(saved));bad.review.skill_learning.audit_experiment.ledger.samples[0].counts.model_no_issue=999;
+ assert.equal(buildAuditExperiment({slot:slot(20),current:meta(candidate,true),history:[row(19,bad)],historyAvailable:true}).baseline_frozen,undefined);
+ const {prepareReview}=require('../src/lib/geo-skill-review.cjs');
+ const {PATCH}=require('../src/lib/geo-skill-trial.cjs');
+ const {skillVersion}=require('../src/lib/geo-skill-learning.cjs');
+ const raw='## Goal\nfixture\n## Output\nfixture',policy='human approval policy';
+ const updated=raw.replace('## Output',PATCH+'\n## Output');
+ const receipt={candidate:{id:'audit-evidence-verdict-v1',skill:'evidence-verification',contract_passed:true,base_sha256:skillVersion(raw),candidate_sha256:skillVersion(updated),policy_sha256:skillVersion(policy),patch:PATCH}};
+ const exp={...before,ledger:{...before.ledger,proposal:{id:'audit-evidence-verdict-v1',base:skillVersion(raw),candidate:skillVersion(updated)}}};
+ const prepared=prepareReview({experiment:exp,trial:receipt,raw,policy,action:'trial'});
+ assert.equal(prepared.status,'human_review_required');assert.equal(prepared.content,updated);assert.equal(prepared.activated,false);
+ assert.equal(prepareReview({experiment:{...exp,baseline_frozen:false},trial:receipt,raw,policy,action:'trial'}).status,'baseline_not_ready');
+ const revert=prepareReview({experiment:{...exp,recommendation:'request_revert_to_base_hash'},trial:receipt,raw:updated,policy,action:'rollback'});
+ assert.equal(revert.content,raw);assert.equal(revert.approved,false);
+ assert.equal(prepareReview({experiment:exp,trial:receipt,raw,policy:'changed',action:'trial'}).status,'candidate_identity_mismatch');
+ console.log('PASS frozen audit cohort survives a rolling window; exact hash review/revert, no autonomous activation');
+
  console.log('PASS version-matched audit cohorts require confirmed outcomes, three multilingual cycles, matching models and no additional inference; no causal proof or automatic approval');
 }
