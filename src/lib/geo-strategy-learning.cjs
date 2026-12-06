@@ -5,7 +5,7 @@ const REVISION='translation-complete-fields-v1';
 const TRANSLATION_RULE='Before answering, check each supplied slot ID exactly once, field count/order and each field_lengths bound. Translate all fields without padding. If a slot cannot be completed safely, omit it rather than inventing content. Never omit a field inside an emitted slot.';
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const rate=(a,b)=>nat(a)&&nat(b)&&b>0?Math.round(a/b*1000)/10:null;
-const complete=(l,k)=>l?.current?.[k]?.known===l?.current?.cycles&&nat(l.current[k].value)?l.current[k].value:null;
+const complete=(l,k)=>nat(l?.current?.cycles)&&l.current.cycles>0&&l.current[k]?.known===l.current.cycles&&nat(l.current[k]?.value)?l.current[k].value:null;
 const slotMs=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(s)&&Date.parse(s)%10800000===0?Date.parse(s):NaN;
 const names=['التسجيل','التحليل','التعلم المثبت','التطوير الذاتي','التحسين المستمر'];
 function records(slot,current,history){
@@ -56,7 +56,7 @@ function buildStrategy({slot,current,history,historyAvailable}){
  if(nat(a?.reviewed)&&a.reviewed>0&&a.repaired===0&&nat(a.uncertain)&&a.uncertain>0&&['saved_skill_audit','saved_partial_audit'].includes(a.status))decisions.push({id:'audit-evidence',title:'حل نتائج الفحص غير المحسومة',status:'review_required',action:'راجع الأدلة الرسمية وملاءمة المقتطفات قبل أي إعادة كتابة',metric:'عناصر غير محسومة في الدورة',baseline:null,current:a.uncertain,target:'انخفاض عدم الحسم دون اختلاق تصحيحات',evidence:slot});
  if(g?.portfolio_saved===true&&nat(g.portfolio?.needs_scope)&&g.portfolio.needs_scope>0)decisions.push({id:'goal-scope',title:'تحديد نطاق الأهداف القديمة',status:'review_required',action:'اعتمد نطاقًا ومعيار نجاح لكل هدف مؤهل دون حذف الأهداف',metric:'أهداف تحتاج تحديد نطاق',baseline:null,current:g.portfolio.needs_scope,target:'تقليل الأهداف غير المحددة بدليل',evidence:slot});
  const recording=l?.version===1&&l.current?.cycles>0;
- const analysis=recording&&l.history_available===true&&Array.isArray(l.proposals)&&l.proposals.length>0;
+ const analysis=recording&&l.history_available===true&&(Array.isArray(l.proposals)&&l.proposals.length>0||rows.slice(0,-1).some(([,m])=>m?.review?.strategy_learning?.level>=2));
  // Level 4 needs an independently verified self-developed change; level 5
  // needs measured external impact. Neither is implied by a human-approved PR.
  const level=!recording?null:!analysis?1:improved?3:2;
