@@ -354,3 +354,26 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   }
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const {summarizeAudit,classify}=require('../src/lib/geo-audit-outcomes.cjs');
+ const rows=[{status:'no_issue_found',verdict:'no_issue_found',locale:'ar'},{status:'repaired',verdict:'rewrite',locale:'en'},{status:'uncertain',verdict:'uncertain',locale:'zh'},{status:'source_unavailable',verdict:null,locale:'ar'}];
+ const opts={records:rows,selected:4,reviewed:3,requests:2,searchRequests:3,confirmed:true};
+ const q=summarizeAudit(opts);
+ assert.deepEqual(q.counts,{model_no_issue:1,saved_repair:1,model_uncertain:1,source_unavailable:1,no_verdict:0,rewrite_not_saved:0});
+ assert.equal(q.by_locale.ar.source_unavailable,1);assert.equal(q.independent_verification,false);
+ assert.equal(classify({status:'uncertain',verdict:null}),'no_verdict');
+ assert.equal(classify({status:'uncertain',verdict:'rewrite'}),'rewrite_not_saved');
+ assert.equal(classify({status:'repaired',verdict:'uncertain'}),null);
+ assert.equal(summarizeAudit({...opts,confirmed:false}),null);
+ assert.equal(summarizeAudit({...opts,reviewed:4}),null);
+ assert.equal(summarizeAudit({...opts,requests:0}),null);
+ assert.equal(summarizeAudit({...opts,requests:5}),null);
+ assert.equal(summarizeAudit({...opts,records:rows.slice(0,3)}),null);
+ assert.equal(summarizeAudit({...opts,records:[...rows.slice(0,3),{...rows[3],locale:'unknown'}]}),null);
+ const report=require('../src/lib/geo-cycle-report.cjs').formatCycleReport({now:'2026-12-06T09:00:00Z',audit:{status:'saved_partial_audit',selected:4,reviewed:3,repaired:1,uncertain:2,audit_quality:q}});
+ assert(report.includes('سليم بحسب النموذج: 1')&&report.includes('أدلة غير متاحة: 1'));
+ const unsafe=require('../src/lib/geo-cycle-report.cjs').formatCycleReport({now:'2026-12-06T09:00:00Z',audit:{status:'save_unconfirmed',audit_quality:q}});
+ assert(!unsafe.includes('سليم بحسب النموذج'));
+ console.log('PASS saved audit outcomes separate missing evidence, no verdict, rejected rewrite, and model no-issue without factual verification claims');
+}
