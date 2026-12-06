@@ -172,7 +172,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
     trial=await generate(prompt,p.id+':'+p.model,{env,strictQuota:true,timeoutMs:Math.min(17000,Math.max(1000,remaining-8000)),onRequest:()=>{out.requests++}});
     if(trial.data){
      out.reviewed=true;out.proposals=readProposals([trial],entries);
-     note({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'direct_api'});
+     note({provider:p.id,result:out.proposals.length?'proposed':'no_usable_proposals',engine:'direct_api',actual_model:trial.actual_model||null});
      if(out.proposals.length)return {...out,status:'repair_proposals',reason:'proposed'};
     }else note({provider:p.id,result:trial.quota_reason||trial.error||'provider_unavailable',engine:'direct_api'});
    }
