@@ -196,6 +196,23 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;packed.push(entries.length);return {data:{...fixture,goals:entries.map(e=>({slot:e.slot,fields:['translated fixture']}))}}},proposalReview:assert.fail});
  assert.deepEqual(packed,[1,1]);assert.equal(split.requests,2);assert.equal(split.proposals.length,2);
  console.log('PASS translation validation retries only rejected slots and splits oversized pairs before inference');
+ const {translationOrder}=require('../src/lib/geo-translation-routing.cjs');
+ const routingHistory={groq:{attempted:6,accepted:4,slots:12,usefulSlots:7,latencyMs:2500},openrouter:{attempted:4,accepted:0,slots:8,usefulSlots:0,latencyMs:40000}};
+ assert.deepEqual(translationOrder(['gemini','openrouter','groq'],routingHistory),['groq','gemini','openrouter']);
+ assert.deepEqual(translationOrder(['gemini','openrouter','groq'],{groq:{...routingHistory.groq,attempted:1}}),['gemini','openrouter','groq']);
+ assert.deepEqual(translationOrder(['openrouter','groq'],{openrouter:routingHistory.openrouter}),['openrouter','groq']);
+ const routed=[];
+ const measuredTranslation=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,historicalPerformance:routingHistory,providerOrder:['openrouter','gemini','groq'],loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
+  assert(opts.strictQuota);opts.onRequest();routed.push(model);const rows=JSON.parse(prompt).entries;return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}};
+ },proposalReview:assert.fail});
+ assert.equal(measuredTranslation.requests,2);assert.equal(measuredTranslation.proposals.length,2);assert(routed.every(m=>m.startsWith('groq:')));
+ const fallbackCalls=[];
+ const fallbackTranslation=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,historicalPerformance:routingHistory,providerOrder:['openrouter','gemini','groq'],loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
+  fallbackCalls.push(model);if(model.startsWith('groq:'))return {error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'};
+  opts.onRequest();const rows=JSON.parse(prompt).entries;return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}};
+ },proposalReview:assert.fail});
+ assert.equal(fallbackCalls.filter(m=>m.startsWith('groq:')).length,1);assert.equal(fallbackTranslation.requests,2);assert.equal(fallbackTranslation.proposals.length,2);
+ console.log('PASS translation yield routing prioritizes measured useful output and retains free quota fallback');
  const compact=Array.from({length:6},(_,slot)=>({...translations[slot%2],slot,fields:['Guide '+slot,'Short visitor copy']}));
  const compactGroups=[];
  const packedThree=await g.runBatches({entries:compact,mode:'translation',batchSize:3,maxRequests:4,deadlineMs:40000,env:keyEnv,loadSkill:()=> 'Fixture skill guidance',
