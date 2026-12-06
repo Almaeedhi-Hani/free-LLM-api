@@ -2,7 +2,7 @@ import { MetadataRoute } from "next";
 import { services } from "@/lib/service-catalog";
 import { localizedPath } from "@/lib/site-language";
 import { siteUrl } from "@/lib/site-seo";
-import { getContent } from "@/lib/content-store";
+import {getPublicReadContent as getContent} from "@/lib/content-store";
 import {approvedEditorial} from "@/lib/editorial-workflow";
 import {residencyContentReviewedAt} from "@/lib/premium-residency-content";
 export const dynamic = "force-dynamic";
