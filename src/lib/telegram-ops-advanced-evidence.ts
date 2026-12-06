@@ -441,7 +441,12 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const sourceStats=sourcePages.stats();
  out.officialPageFetches=sourceStats.fetched;out.officialPageReuses=sourceStats.reused;
  const audits:PostAuditRecord[]=[];
- for(let i=0;i<selected.length;i++)if(!packets[i])audits.push({key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]});
+ // Local outcome receipts are emitted only after the exact optimistic write is read back.
+ const outcomeRows:Array<{record:PostAuditRecord;locale:string;verdict:unknown}>=[];
+ for(let i=0;i<selected.length;i++)if(!packets[i]){
+  const record:PostAuditRecord={key:selected[i].key,digest:digestOf(selected[i]),checked_at:now,status:'source_unavailable',reason:'source_or_policy_unavailable',urls:[]};
+  audits.push(record);outcomeRows.push({record,locale:localeFor(selected[i].candidate),verdict:null});
+ }
  const faqs=[...c.faqs],drafts=[...c.drafts],editorialItems=[...c.editorialItems];
  if(ready.length){
   const validateAudit=(entry:{slot:number},p:RepairProposal):string|null=>{
@@ -487,7 +492,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
      }
     }
    }
-   audits.push(audit);
+   audits.push(audit);outcomeRows.push({record:audit,locale:localeFor(x),verdict:p?.verdict??null});
   }
  }
  const rendered=await visibility;
@@ -558,5 +563,6 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  out.readyRemaining=Math.max(0,queue.ready-selected.length);
  out.cooldownRemaining=queue.cooling+out.uncertain;
  out.remaining=out.readyRemaining+out.cooldownRemaining;
- return {...out,status:out.reviewed===0?'saved_partial_audit':out.uncertain?'saved_partial_audit':'saved_skill_audit'};
+ const audit_quality=require('./geo-audit-outcomes.cjs').summarizeAudit({records:outcomeRows.map(x=>({status:x.record.status,verdict:x.verdict,locale:x.locale})),selected:out.selected,reviewed:out.reviewed,requests:out.requests,searchRequests:out.searchRequests,confirmed:true});
+ return {...out,audit_quality,status:out.reviewed===0?'saved_partial_audit':out.uncertain?'saved_partial_audit':'saved_skill_audit'};
 }

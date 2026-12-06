@@ -144,3 +144,13 @@ assert.equal(new Set(routeFocus.map(g=>g.success_metrics[0].measurement.replace(
 assert(!focusMeasuredGoals(distinctGoals,[{evidence_ids:['goal_route-a']}],0,3,distinctSignals).some(g=>g.id==='route-b'));
 assert.equal(focusGoals([routeA,{...routeC,title:routeA.title}],0,3).length,2);
 console.log('PASS distinct destination focus rotates existing goals, avoids pending route conflicts and retains distinct goals');
+
+const {goalScopeContract}=require('../src/lib/geo-learning-context.cjs');
+for(const lane of ['explicit_page_copy','research_verification','performance_measurement','technical_review','publication_scope_review','manual_scope']){
+ const plan=goalScopeContract({lane});
+ assert.equal(plan.state,'review_required');assert.equal(plan.requires_human,true);assert.equal(plan.can_close,false);assert.equal(plan.target,null);assert(plan.criterion.length>10);
+}
+assert.equal(goalScopeContract({lane:'invented'}),null);
+assert.equal(goalScopeContract({lane:'explicit_page_copy',target:'/packages'}).target,'/packages');
+assert(guidePlan.rows.every(r=>r.scope_proposal?.requires_human===true));
+console.log('PASS legacy goal-specific evidence contracts preserve goals and do not fabricate completion or targets');

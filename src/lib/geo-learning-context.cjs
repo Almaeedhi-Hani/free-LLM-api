@@ -144,6 +144,21 @@ function legacyLane(goal){
  if(/\b(?:guide|faq|content|publish|draft|article|comparison)\b|دليل|محتوى|أسئلة شائعة|مقال|نشر|指南|内容|问答|发布/u.test(t))return 'publication_scope_review';
  return 'manual_scope';
 }
+// Review contracts are proposed evidence requirements, not fabricated targets
+// or changes to original goal definitions. Ambiguous goals retain their status.
+const SCOPE_CONTRACTS=Object.freeze({
+ explicit_page_copy:['publication_revision','one confirmed linked revision on an approved target route after activation'],
+ research_verification:['source_review','one human-reviewed claim ledger covering the goal-specific question, dated authoritative sources and exact extracts'],
+ performance_measurement:['measurement_plan','one approved baseline and comparator with an exact route/query, metric, time window and target; complete observed data required'],
+ technical_review:['technical_check','one reproducible check on the exact affected route with before/after result and approved acceptance threshold'],
+ publication_scope_review:['publication_plan','one owner-approved route and locale with a linked content milestone; existing page requires revision rather than duplicate creation'],
+ manual_scope:['scope_decision','one owner-approved specific deliverable, target and objective acceptance test']
+});
+function goalScopeContract(row){
+ if(!row||!SCOPE_CONTRACTS[row.lane])return null;
+ const [metric,criterion]=SCOPE_CONTRACTS[row.lane];
+ return {version:1,state:'review_required',metric,criterion,target:row.target||null,requires_human:true,can_close:false};
+}
 function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
  const allowed=new Set(liveRoutes.map(canonical).filter(Boolean));
  const occupied=new Set(goals.filter(measurable).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
@@ -191,6 +206,7 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
   }
   rows.push(row);
  }
+ for(const row of rows){const scope=goalScopeContract(row);if(scope)row.scope_proposal=scope;}
  return {totals,rows,upgrades,lanes,routeReviewGroups:[...routeReviewGroups.values()]};
 }
 // Select existing measurable work ahead of legacy investigation. Do not
@@ -222,4 +238,4 @@ function focusMeasuredGoals(rows,pending,nowMs,limit=3,signals=null){
  const chosen=distinctRouteFocus(measuredRows.map(x=>x.g),Math.min(2,limit-1));
  return distinctRouteFocus([...chosen,...fallback.filter(g=>!chosen.some(x=>x.id===g.id))],limit);
 }
-module.exports={existingGuideScope,focusMeasuredGoals,processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
+module.exports={goalScopeContract,existingGuideScope,focusMeasuredGoals,processingHistory,sameGoal,measurable,focusGoals,focusActionableGoals,learningSnapshot,planGoalIntake,reviewGoalPortfolio,legacyTarget,legacyLane};
