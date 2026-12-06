@@ -49,3 +49,12 @@ assert.equal(mixed.translation_experiment.comparable,false);
 assert.equal(mixed.translation_experiment.after.cycles,2);
 assert.equal(mixed.translation_experiment.routing_changed,true);
 console.log('PASS routing changes cannot establish improvement of the previous translation intervention');
+
+const changedPrompt=m(6,REVISION);
+changedPrompt.review.translation.prompt_revision='localization-only-v2';
+const promptMixed=buildStrategy({slot,current:changedPrompt,history,historyAvailable:true});
+assert.equal(promptMixed.level,2);
+assert.equal(promptMixed.translation_experiment.comparable,false);
+assert.equal(promptMixed.translation_experiment.after.cycles,2);
+assert.equal(promptMixed.translation_experiment.prompt_changed,true);
+console.log('PASS prompt changes cannot establish improvement of the earlier translation intervention');
