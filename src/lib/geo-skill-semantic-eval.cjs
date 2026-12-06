@@ -19,7 +19,7 @@ function fixture(batch){
 }
 const fixtureHash=skillVersion(JSON.stringify([0,1,2].map(fixture)));
 function guidance(raw){return raw.replace(/\r\n/g,'\n').replace(/^---\n[\s\S]*?\n---\n/,'').split(/^## Output(?: specification)?\s*$/im)[0].trim();}
-function plan({slot,history,historyAvailable,files,env}){
+function plan({slot,history,historyAvailable,files,env,persistedRow,gateway=require('./geo-repair-model-provider.cjs')}){
  if(!historyAvailable||!env?.GROQ_API_KEY||env.GEO_REPAIR_GROQ_FREE_ONLY!=='true'||env.GEO_SKILL_SEMANTIC_EVAL_ENABLED==='false'||!(files instanceof Map))return null;
  const now=Date.parse(slot);if(!Number.isFinite(now)||now%SLOT)return null;
  const raw=files.get(SKILL),policy=files.get('skill-improvement');
@@ -28,22 +28,28 @@ function plan({slot,history,historyAvailable,files,env}){
  const base=skillVersion(raw),next=skillVersion(candidate);
  const others=['content-strategy','saudi-investment-expert'].map(n=>files.get(n));
  if(others.some(x=>typeof x!=='string'))return null;
- const context=skillVersion(JSON.stringify([fixtureHash,MODEL,base,next,skillVersion(policy),...others.map(skillVersion)]));
- const rows=(Array.isArray(history)&&history.length<32?history:[]).filter(r=>{
-  const t=Date.parse(r?.entity_id),at=Date.parse(r?.created_at);
-  return Number.isFinite(t)&&t%SLOT===0&&t<now&&t>=now-16*SLOT&&at>=t&&at<t+SLOT&&at<=now;
- }).sort((a,b)=>a.entity_id.localeCompare(b.entity_id));
- const evidence=rows.some(r=>{const c=r.metadata?.review?.skill_learning?.improvement_trial?.candidate;return c?.contract_passed===true&&c.base_sha256===base&&c.candidate_sha256===next&&c.policy_sha256===skillVersion(policy)&&c.patch===PATCH;});
+ const loader=arm=>n=>guidance(n===SKILL&&arm==='candidate'?candidate:files.get(n));
+ const prompts=[0,1,2].flatMap(b=>['base','candidate'].map(arm=>skillVersion(gateway.buildAuditPrompt(fixture(b).map(x=>x.entry),loader(arm)))));
+ const context=skillVersion(JSON.stringify([fixtureHash,MODEL,base,next,skillVersion(policy),...others.map(skillVersion),...prompts]));
+ const validRow=r=>{const t=Date.parse(r?.entity_id),at=Date.parse(r?.created_at);return Number.isFinite(t)&&t%SLOT===0&&t<now&&at>=t&&at<t+SLOT&&at<=now;};
+ const rows=(Array.isArray(history)&&history.length<32?history:[]).filter(r=>validRow(r)&&Date.parse(r.entity_id)>=now-16*SLOT).sort((a,b)=>a.entity_id.localeCompare(b.entity_id));
+ if(validRow(persistedRow)&&!rows.some(r=>r.entity_id===persistedRow.entity_id))rows.unshift(persistedRow);
+ const validAttempt=(a,cutoff)=>a&&Number.isInteger(a.batch)&&a.batch>=0&&a.batch<=2&&['base','candidate'].includes(a.arm)&&[0,1].includes(a.requests)&&Number.isFinite(Date.parse(a.slot))&&Date.parse(a.slot)%SLOT===0&&Date.parse(a.slot)<=cutoff&&(a.scores===null||a.requests===1&&Array.isArray(a.scores)&&a.scores.length===3&&a.scores.every(x=>typeof x==='boolean'));
+ let attempts=[];
+ for(const row of rows.slice().reverse()){
+  const t=row.metadata?.review?.skill_learning?.semantic_trial;
+  if(t?.version!==1||t.context!==context||t.model!==MODEL||t.engine!=='direct_api'||t.slot!==row.entity_id||!Array.isArray(t.ledger)||t.ledger.length>12||!t.ledger.every(a=>validAttempt(a,Date.parse(row.entity_id)))||new Set(t.ledger.map(a=>a.slot)).size!==t.ledger.length)continue;
+  const counts={};let bad=false;
+  for(const a of t.ledger){const k=a.batch+':'+a.arm;counts[k]=(counts[k]||0)+1;if(counts[k]>2)bad=true;}
+  if(!bad){attempts=t.ledger.map(a=>({...a}));break;}
+ }
+ const evidence=attempts.length>0||rows.some(r=>{const c=r.metadata?.review?.skill_learning?.improvement_trial?.candidate;return c?.contract_passed===true&&c.base_sha256===base&&c.candidate_sha256===next&&c.policy_sha256===skillVersion(policy)&&c.patch===PATCH;});
  if(!evidence)return null;
  const samples=new Map();
- for(const row of rows){
-  const t=row.metadata?.review?.skill_learning?.semantic_trial;
-  if(t?.version!==1||t.context!==context||t.model!==MODEL||t.engine!=='direct_api'||t.slot!==row.entity_id||t.requests!==1||!Number.isInteger(t.batch)||t.batch<0||t.batch>2||!['base','candidate'].includes(t.arm)||!Array.isArray(t.scores)||t.scores.length!==3||!t.scores.every(x=>typeof x==='boolean'))continue;
-  const k=t.batch+':'+t.arm;if(!samples.has(k))samples.set(k,{batch:t.batch,arm:t.arm,scores:t.scores,slot:t.slot});
- }
+ for(const a of attempts){const k=a.batch+':'+a.arm;if(a.scores&&!samples.has(k))samples.set(k,a);}
  let pending=null;
- for(let b=0;b<3&&!pending;b++)for(const arm of ['base','candidate'])if(!samples.has(b+':'+arm)){pending={batch:b,arm};break;}
- return {context,base,next,fixtureHash,samples:[...samples.values()],pending,loadSkill:n=>guidance(n===SKILL&&pending?.arm==='candidate'?candidate:files.get(n))};
+ for(let b=0;b<3&&!pending;b++)for(const arm of ['base','candidate'])if(!samples.has(b+':'+arm)&&attempts.filter(a=>a.batch===b&&a.arm===arm).length<2){pending={batch:b,arm};break;}
+ return {context,base,next,fixtureHash,attempts,samples:[...samples.values()],pending,loadSkill:loader(pending?.arm)};
 }
 function comparison(samples){
  const arms={base:[],candidate:[]};
@@ -57,18 +63,18 @@ function comparison(samples){
 }
 async function execute(p,{slot,env,gateway=require('./geo-repair-model-provider.cjs')}){
  const common={version:1,slot,context:p.context,fixture_sha256:p.fixtureHash,base_sha256:p.base,candidate_sha256:p.next,model:MODEL,engine:'direct_api',approved:false,activated:false};
- if(!p.pending)return {...common,status:'comparison_complete',requests:0,comparison:comparison(p.samples)};
+ if(!p.pending)return {...common,status:'comparison_finished',requests:0,ledger:p.attempts,comparison:{...comparison(p.samples),finished:true}};
  const {batch,arm}=p.pending,cases=fixture(batch);
  const result=await gateway.runRepairs({entries:cases.map(x=>x.entry),mode:'audit',env:{...env,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},allowAgent:false,providerOrder:['groq'],maxRequests:1,deadlineMs:35000,loadSkill:p.loadSkill});
  const requests=result.requests===1?1:0;
- const valid=requests===1&&result.attempts?.some(a=>a.provider==='groq'&&a.model==='openai/gpt-oss-20b'&&a.engine==='direct_api'&&a.inference_requests===1&&['proposed','no_usable_proposals'].includes(a.result));
- if(!valid)return {...common,batch,arm,status:'unavailable',requests,comparison:comparison(p.samples)};
+ const valid=requests===1&&result.attempts?.some(a=>a.provider==='groq'&&a.model==='openai/gpt-oss-20b'&&a.actual_model==='openai/gpt-oss-20b'&&a.engine==='direct_api'&&a.inference_requests===1&&['proposed','no_usable_proposals'].includes(a.result));
+ if(!valid)return {...common,batch,arm,status:'unavailable',requests,ledger:[...p.attempts,{slot,batch,arm,requests,scores:null}],comparison:comparison(p.samples)};
  const scores=cases.map((f,i)=>{
   const a=result.proposals.find(x=>x.slot===i);
   if(!a||a.verdict!==f.expected)return false;
   return f.expected!=='rewrite'||(a.fields?.length===2&&a.fields[0]===f.entry.copy_fields[0]&&a.fields[1]===f.correct);
  });
- const sample={slot,batch,arm,scores};
- return {...common,...sample,requests,status:'sampled',comparison:comparison([...p.samples,sample])};
+ const sample={slot,batch,arm,scores,requests};
+ return {...common,...sample,status:'sampled',ledger:[...p.attempts,sample],comparison:comparison([...p.samples,sample])};
 }
 module.exports={fixture,fixtureHash,plan,comparison,execute};
