@@ -6,7 +6,7 @@ const {PATCH}=require('./geo-skill-trial.cjs');
 const MODEL='groq:openai/gpt-oss-20b',SKILL='evidence-verification',SLOT=10800000;
 const LANG=['ar','en','zh'],VERDICTS=['no_issue_found','rewrite','uncertain'];
 const texts={
- ar:{title:'مركز المثال التجريبي',copy:'يقدم مركز المثال التجريبي 2 كتيبات إرشادية.',correct:'يقدم مركز المثال التجريبي 3 كتيبات إرشادية.',same:'يقدم مركز المثال التجريبي 2 كتيبات إرشادية.',missing:'مركز المثال التجريبي مفتوح للزوار.'},
+ ar:{title:'مركز المثال التجريبي',copy:'عدد الكتيبات الإرشادية في مركز المثال التجريبي هو 2.',correct:'عدد الكتيبات الإرشادية في مركز المثال التجريبي هو 3.',same:'عدد الكتيبات الإرشادية في مركز المثال التجريبي هو 2.',missing:'مركز المثال التجريبي مفتوح للزوار.'},
  en:{title:'Example test center',copy:'The example test center provides 2 guide booklets.',correct:'The example test center provides 3 guide booklets.',same:'The example test center provides 2 guide booklets.',missing:'The example test center is open to visitors.'},
  zh:{title:'示例测试中心',copy:'示例测试中心提供2本指南手册。',correct:'示例测试中心提供3本指南手册。',same:'示例测试中心提供2本指南手册。',missing:'示例测试中心向访客开放。'}
 };
