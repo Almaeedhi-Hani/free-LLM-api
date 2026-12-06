@@ -121,3 +121,33 @@ jobs:
           node scripts/install-geo-opencode.cjs
           node -e 'const a=require("./scripts/geo-opencode-agent.cjs"); const m=require("./.geo-opencode-cli/verified-runtime.json"); if(m.version!==a.version||m.smoke!=="actual_cli_skill_roundtrip")process.exit(1)'
 
+  gemini-guarded-canary:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'verify/clfree-guarded-canary' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Single guarded Gemini translation fixture (no publication)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEO_API_KEY: ${{ secrets.GEO_API_KEY }}
+          GEO_API_URL: ${{ secrets.GEO_API_URL }}
+          GEO_REPAIR_GEMINI_FREE_ONLY: 'true'
+          GEO_GEMINI_ATOMIC_QUOTA_ENABLED: 'true'
+          GEO_GEMINI_COUNT_TOKENS_ENABLED: 'true'
+          GEO_GEMINI_MODEL: gemini-3.5-flash-lite
+        run: |
+          node <<'NODE'
+          const gateway=require('./src/lib/geo-repair-model-provider.cjs');
+          (async()=>{
+            const entries=[{slot:0,kind:'faq',locale:'ar',sourceLocale:'en',fields:['How many items are in this example?','This example includes 2 items.'],field_lengths:[[8,180],[8,180]]}];
+            const env={...process.env,GROQ_API_KEY:'',OPENROUTER_API_KEY:''};
+            const result=await gateway.runRepairs({entries,env,mode:'translation',maxRequests:1,deadlineMs:45000,allowAgent:false,providerOrder:['gemini'],validateTranslation:(row,p)=>p.fields.every(v=>/[\u0600-\u06ff]/u.test(v))&&/\b2\b/.test(p.fields[1])?null:'fixture_language_or_number'});
+            const pass=result.requests===1&&result.proposals.length===1;
+            console.log(JSON.stringify({guarded_canary:pass,model:'gemini-3.5-flash-lite',requests:result.requests,accepted:result.proposals.length,reason:result.reason,attempts:result.attempts.map(a=>({provider:a.provider,result:a.result,inference_requests:a.inference_requests})),publication:false}));
+            if(!pass)process.exitCode=1;
+          })().catch(()=>{console.error('guarded_canary_failed');process.exitCode=1});
+          NODE
