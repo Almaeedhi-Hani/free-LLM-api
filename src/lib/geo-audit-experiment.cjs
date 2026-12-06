@@ -45,6 +45,27 @@ function compare(a,b){
  const improved=b.resolved*a.requests>a.resolved*b.requests&&b.resolved*a.ready>=a.resolved*b.ready&&b.requests*a.cycles<=a.requests*b.cycles&&b.search*a.cycles<=a.search*b.cycles&&b.counts.rewrite_not_saved*a.ready<=a.counts.rewrite_not_saved*b.ready&&locales.every(l=>{const x=a.locales[l],y=b.locales[l];return y.ready*x.selected>=x.ready*y.selected&&y.resolved*x.ready>=x.resolved*y.ready});
  return {comparable:true,improved};
 }
+// Carry only validated bounded sample facts in the existing append-only
+// receipt. The first multilingual qualifying cohort is frozen permanently
+// across rolling windows; no historical text is executable.
+function validStoredSample(r,p,now){
+ if(!r||!Number.isFinite(slotMs(r.slot))||slotMs(r.slot)>=now||![p.base,p.candidate].includes(r.skill)||!hash(r.other)||typeof r.profile!=='string'||r.profile.length>1024||!nat(r.selected,4)||!r.selected||!nat(r.requests,4)||!r.requests||!nat(r.search,64))return false;
+ const c=r.counts,b=r.by_locale;
+ return kinds.every(k=>nat(c?.[k],4)&&locales.every(l=>nat(b?.[l]?.[k],4))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k])&&kinds.reduce((n,k)=>n+c[k],0)===r.selected;
+}
+const readyCohort=a=>a.cycles>=3&&locales.every(l=>a.locales[l].ready>0);
+function priorLedger(all,now){
+ for(const [,m] of all.slice(0,-1).reverse()){
+  const e=m?.review?.skill_learning?.audit_experiment?.ledger;
+  const p=e?.proposal;
+  if(e?.version!==1||p?.id!=='audit-evidence-verdict-v1'||!hash(p.base)||!hash(p.candidate)||p.base===p.candidate||!Array.isArray(e.samples)||e.samples.length>8||!e.samples.every(r=>validStoredSample(r,p,now))||new Set(e.samples.map(r=>r.slot)).size!==e.samples.length)continue;
+  const frozen=e.frozen;
+  if(frozen!==null&&(!Array.isArray(frozen)||frozen.length<3||frozen.length>4||new Set(frozen).size!==frozen.length||!frozen.every(x=>e.samples.some(r=>r.slot===x&&r.skill===p.base))))continue;
+  if(frozen){const group=e.samples.filter(r=>frozen.includes(r.slot));if(!readyCohort(aggregate(group))||new Set(group.map(r=>r.other+'|'+r.profile)).size!==1)continue;}
+  return e;
+ }
+ return null;
+}
 function buildAuditExperiment({slot,current,history,historyAvailable}){
  const result={version:1,status:'awaiting_candidate',baseline:null,after:null,comparable:false,improved:false,causal_proof:false,approval_granted:false,added_inference_requests:0};
  const now=slotMs(slot);if(!historyAvailable||!Number.isFinite(now))return {...result,status:'history_unavailable'};
@@ -52,17 +73,34 @@ function buildAuditExperiment({slot,current,history,historyAvailable}){
  for(const r of Array.isArray(history)&&history.length<32?history:[]){const t=slotMs(r?.entity_id),at=Date.parse(r?.created_at);if(t<now&&now-t<=16*SLOT&&at>=t&&at<t+SLOT&&!rows.has(t))rows.set(t,r.metadata);}
  rows.set(now,current);
  const all=[...rows].sort((a,b)=>a[0]-b[0]);
- const proposal=all.slice().reverse().map(([,m])=>identity(m?.review?.skill_learning?.improvement_trial)).find(Boolean);
+ const previous=priorLedger(all,now);
+ const detected=all.slice().reverse().map(([,m])=>identity(m?.review?.skill_learning?.improvement_trial)).find(Boolean);
+ const proposal=previous?.proposal||detected;
  if(!proposal)return result;
- const samples=all.map(([t,m])=>sample(m,new Date(t).toISOString().replace('.000Z','Z'))).filter(Boolean);
  const p=catalogProfile(current?.review?.skill_learning?.catalog);
- if(!p||![proposal.base,proposal.candidate].includes(p.skill))return {...result,status:'version_unavailable'};
- const after=samples.filter(s=>s.skill===proposal.candidate&&s.other===p.other), firstAfter=after[0];
- const base=samples.filter(s=>s.skill===proposal.base&&s.other===p.other&&(!firstAfter||slotMs(s.slot)<slotMs(firstAfter.slot)));
- const profile=firstAfter?.profile||base.at(-1)?.profile;
- const baseline=aggregate(base.filter(s=>s.profile===profile).slice(-4));
- const trial=aggregate(after.filter(s=>s.profile===profile).slice(0,4));
- const c=compare(baseline,trial);
- return {...result,...c,proposal,profile:profile||null,baseline,after:trial,status:p.skill===proposal.base?(baseline.cycles>=3&&locales.every(l=>baseline.locales[l].ready>0)?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after')};
+ const same=detected&&detected.base===proposal.base&&detected.candidate===proposal.candidate;
+ if(previous&&detected&&!same)return {...result,status:'candidate_changed_review_required',ledger:previous};
+ if(!p||![proposal.base,proposal.candidate].includes(p.skill))return {...result,status:'version_unavailable',ledger:previous};
+ const samples=new Map((previous?.samples||[]).map(r=>[r.slot,r]));
+ for(const [t,m] of all){const v=sample(m,new Date(t).toISOString().replace('.000Z','Z'));if(v&&[proposal.base,proposal.candidate].includes(v.skill)&&!samples.has(v.slot))samples.set(v.slot,v);}
+ const sorted=[...samples.values()].sort((a,b)=>slotMs(a.slot)-slotMs(b.slot));
+ let frozen=previous?.frozen||null;
+ let bases=frozen?sorted.filter(s=>frozen.includes(s.slot)):sorted.filter(s=>s.skill===proposal.base&&s.other===p.other);
+ const firstAfter=sorted.find(s=>s.skill===proposal.candidate);
+ if(!frozen){
+  if(firstAfter)bases=bases.filter(s=>slotMs(s.slot)<slotMs(firstAfter.slot));
+  const profile=bases.at(-1)?.profile;
+  bases=bases.filter(s=>s.profile===profile).slice(-4);
+  if(readyCohort(aggregate(bases)))frozen=bases.map(s=>s.slot);
+ }
+ const reference=bases[0],profile=reference?.profile||null;
+ const after=reference?sorted.filter(s=>s.skill===proposal.candidate&&s.other===reference.other&&s.profile===profile&&slotMs(s.slot)>slotMs(bases.at(-1).slot)).slice(0,4):[];
+ const baseline=aggregate(bases),trial=aggregate(after),c=compare(baseline,trial);
+ const ledger={version:1,proposal,frozen,samples:[...bases,...after]};
+ const status=p.skill===proposal.base?(frozen?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after');
+ // Rollback is an explicit human-reviewed repository operation, not an
+ // autonomous write. A failed comparison cannot authorize adoption.
+ const recommendation=p.skill===proposal.base?(frozen?'request_human_trial_approval':'collect_baseline'):c.comparable?(c.improved?'request_human_adoption_review':'request_revert_to_base_hash'):'continue_bounded_observation';
+ return {...result,...c,proposal,profile,baseline,after:trial,ledger,baseline_frozen:!!frozen,recommendation,status,rollback_sha256:proposal.base};
 }
 module.exports={buildAuditExperiment,compare,sample,catalogProfile};
