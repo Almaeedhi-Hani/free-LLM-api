@@ -121,3 +121,17 @@ jobs:
           node scripts/install-geo-opencode.cjs
           node -e 'const a=require("./scripts/geo-opencode-agent.cjs"); const m=require("./.geo-opencode-cli/verified-runtime.json"); if(m.version!==a.version||m.smoke!=="actual_cli_skill_roundtrip")process.exit(1)'
 
+  gemini-catalog-readonly:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'verify/gemini-catalog-dec06'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm current credential catalog only (zero inference)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node -e 'require("./scripts/geo-gemini-model-discovery.cjs").discover().then(r=>{const c=r.ok?r.catalog.filter(m=>["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(m.id)):[];console.log(JSON.stringify({ok:r.ok,reason:r.reason||null,models:c,projectVerified:false,billingVerified:false,quotaVerified:false,inferenceRequests:0}));if(!r.ok||!c.length)process.exitCode=1})'
