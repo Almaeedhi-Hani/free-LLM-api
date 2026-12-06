@@ -34,7 +34,7 @@ import {useDashboardController} from "@/components/admin/dashboard/hooks/useDash
 import {deriveDashboardSummary} from "@/lib/admin/dashboard/summary";
 
 export default function AdminDashboard() {
-  const {secret,setSecret,authed,content,error,setError,tab,setTab,openHub,setOpenHub,sidebarOpen,setSidebarOpen,newFaq,setNewFaq,editingFaq,setEditingFaq,draftReviewEdits,setDraftReviewEdits,newMarketKeyword,setNewMarketKeyword,competitorSearch,setCompetitorSearch,keywordSearch,setKeywordSearch,feedbackTarget,setFeedbackTarget,competitorFilter,setCompetitorFilter,goldenDraft,setGoldenDraft,contactForm,setContactForm,saving,setSaving,competitors,keywords,opportunities,goals,runs,editingCompetitor,setEditingCompetitor,newCompetitor,setNewCompetitor,lastUpdated,evidenceData,evidenceLoading,recordedBriefs,marketLoading,marketSources,editingMarketKeyword,setEditingMarketKeyword,newGoal,setNewGoal,editingGoal,setEditingGoal,editingOpportunity,setEditingOpportunity,keywordLanguage,setKeywordLanguage,notice,setNotice,refreshingAll,visibilityRefreshKey,restoringSession,fetchContent,login,save,marketFetch,refreshMarketCollection,refreshMarket,fetchMarketSources,fetchEvidence,approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,saveGolden,saveContact,refreshAll,logout}=useDashboardController();
+  const {secret,setSecret,authed,content,error,setError,tab,setTab,openHub,setOpenHub,sidebarOpen,setSidebarOpen,newFaq,setNewFaq,editingFaq,setEditingFaq,draftReviewEdits,setDraftReviewEdits,newMarketKeyword,setNewMarketKeyword,competitorSearch,setCompetitorSearch,keywordSearch,setKeywordSearch,feedbackTarget,setFeedbackTarget,competitorFilter,setCompetitorFilter,goldenDraft,setGoldenDraft,contactForm,setContactForm,saving,setSaving,competitors,keywords,opportunities,goals,runs,editingCompetitor,setEditingCompetitor,newCompetitor,setNewCompetitor,lastUpdated,evidenceData,evidenceLoading,recordedBriefs,marketLoading,marketSources,editingMarketKeyword,setEditingMarketKeyword,newGoal,setNewGoal,editingGoal,setEditingGoal,editingOpportunity,setEditingOpportunity,keywordLanguage,setKeywordLanguage,notice,setNotice,refreshingAll,visibilityRefreshKey,restoringSession,fetchContent,login,save,bulkPublished,marketFetch,refreshMarketCollection,refreshMarket,fetchMarketSources,fetchEvidence,approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,saveGolden,saveContact,refreshAll,logout}=useDashboardController();
   if (restoringSession) {
     return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600" dir="rtl" role="status">جارٍ التحقق من جلسة الإدارة...</div>;
   }
@@ -121,6 +121,7 @@ export default function AdminDashboard() {
                 items={content.editorialItems||[]}
                 saving={saving}
                 reviewMarks={content.adminReviewedContent} onReview={markReviewed}
+                contentVersion={content.updatedAt} onBulk={bulkPublished}
                 onDeleteItem={id=>save({deleteGeoContent:{kind:'editorial',id}})}
               />
             )}

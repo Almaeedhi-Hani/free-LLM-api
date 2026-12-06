@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {runPublishedBatch,validPublishedIds,selectedVisibleIds}=require('../.published-batch-test-build/admin-published-batch.js');
+(async()=>{
+ assert.deepEqual(selectedVisibleIds(['a','b','c'],['a','c','hidden']),['a','c']);
+ assert(!validPublishedIds(['a','a']));assert(!validPublishedIds([]));assert(!validPublishedIds([{}]));assert(!validPublishedIds(Array(2001).fill('a')));
+ let calls=[],saved=[];
+ const write=async(patch,version)=>{calls.push({patch,version});return {updatedAt:'v'+(calls.length+1)};};
+ assert.equal(await runPublishedBatch('review',['a','b'],'v1',write,(_,n)=>saved.push(n)),2);
+ assert.deepEqual(calls,[{patch:{markPublishedEditorialBatch:['a','b']},version:'v1'}]);assert.deepEqual(saved,[2]);
+ calls=[];saved=[];
+ await runPublishedBatch('delete',['a','b'],'v1',write,(_,n)=>saved.push(n));
+ assert.deepEqual(calls.map(x=>x.version),['v1','v2']);assert(calls.every(x=>x.patch.deleteGeoContent.publishedOnly===true));assert.deepEqual(saved,[1,2]);
+ let attempts=0;let progress=0;
+ await assert.rejects(()=>runPublishedBatch('delete',['a','b','c'],'v1',async()=>{if(++attempts===2)throw Error('conflict');return {updatedAt:'v2'};},(_,n)=>progress=n),/conflict/);
+ assert.equal(attempts,2);assert.equal(progress,1);
+ const api=fs.readFileSync('src/app/api/admin/content/route.ts','utf8');
+ assert(api.includes('ids.some(id=>!live.has(id))')&&api.includes('current.updatedAt!==expectedUpdatedAt')&&api.includes('rememberGeoDeletion')&&api.includes('action.publishedOnly===true'));
+ const ui=fs.readFileSync('src/components/EditorialReviewPanel.tsx','utf8');
+ for(const label of ['تحديد جميع المنشورات المعروضة','معاينة المحدد','تحديد كمُراجَع','حذف المحدد','إلغاء التحديد'])assert(ui.includes(label));
+ assert(ui.includes('window.confirm')&&ui.includes('selection.version===contentVersion'));
+ console.log('PASS versioned bulk selection, atomic review, serial archived deletion, stop on conflict and mobile-safe preview');
+})().catch(e=>{console.error(e);process.exitCode=1});

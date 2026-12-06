@@ -7,6 +7,7 @@ import {rememberGeoDeletion,inferFeedbackLanguage} from '@/lib/geo-agent-feedbac
 import {editorialPath} from '@/lib/content-impact';
 import {approvedEditorial} from '@/lib/editorial-workflow';
 import {editorialReviewIdentity,faqReviewIdentity,recordReview} from '@/lib/admin-content-review';
+import {validPublishedIds} from '@/lib/admin-published-batch';
 import {normalizeWhatsAppNumber,validWhatsAppAdvisorField} from '@/lib/whatsapp-contacts';
 
 export const dynamic = 'force-dynamic';
@@ -65,6 +66,20 @@ export async function POST(req: NextRequest) {
        if(!faq||!faqLocale(faq))return NextResponse.json({status:'error',message:'Translate FAQ question and answer to the intended language before publication'},{status:422});
       }
     }
+    if(patch.markPublishedEditorialBatch!==undefined){
+      const ids=patch.markPublishedEditorialBatch;
+      if(Object.keys(patch).length!==1||!validPublishedIds(ids)||typeof expectedUpdatedAt!=='string'||!expectedUpdatedAt)
+        return NextResponse.json({status:'error',message:'Invalid versioned bulk review'},{status:400});
+      const current=await getContent();
+      if(current.updatedAt!==expectedUpdatedAt)throw new StorageConflictError();
+      const live=new Map((['ar','en','zh'] as const).flatMap(lang=>approvedEditorial(current.editorialItems,lang)).filter(x=>editorialPath(x)).map(x=>[x.id,x]));
+      if(ids.some(id=>!live.has(id)))return NextResponse.json({status:'error',message:'Published content changed; reload'},{status:409});
+      let marks=[...(current.adminReviewedContent||[])];
+      const at=new Date().toISOString();
+      for(const id of ids)marks=recordReview(marks,editorialReviewIdentity(live.get(id)!),at);
+      const content=await setContent({adminReviewedContent:marks},{replaceArrays:true,expectedUpdatedAt});
+      return NextResponse.json({status:'updated',content});
+    }
     if(patch.markGeoReviewed!==undefined){
       const action=patch.markGeoReviewed as Record<string,unknown>;
       if(Object.keys(patch).length!==1||!action||typeof action!=='object'||Array.isArray(action)||typeof expectedUpdatedAt!=='string'||!expectedUpdatedAt)
@@ -96,6 +111,7 @@ export async function POST(req: NextRequest) {
       if(action.kind==='editorial'&&typeof action.id==='string'){
         const item=current.editorialItems.find(x=>x.id===action.id);
         if(!item)return NextResponse.json({status:'error',message:'Content not found'},{status:404});
+        if(action.publishedOnly===true&&(!approvedEditorial(current.editorialItems,item.lang).some(x=>x.id===item.id)||!editorialPath(item)))return NextResponse.json({status:'error',message:'Published content changed; reload'},{status:409});
         const route=editorialPath(item);
         const exclusions:Array<{subject_type:'editorial'|'publication';subject_key:string}>=[{subject_type:'editorial',subject_key:item.id},{subject_type:'editorial',subject_key:'title:'+item.title}];
         // Never block the whole homepage, service or packages route when removing a section.
