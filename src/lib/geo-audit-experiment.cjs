@@ -11,8 +11,15 @@ function catalogProfile(c){
  if(!Array.isArray(c)||c.length!==SKILLS.length||new Set(c.map(x=>x?.name)).size!==SKILLS.length||c.some(x=>!SKILLS.includes(x?.name)||!hash(x.sha256)))return null;
  return {skill:c.find(x=>x.name===name).sha256,other:skillVersion(JSON.stringify(c.filter(x=>x.name!==name).map(x=>[x.name,x.sha256]).sort((a,b)=>a[0].localeCompare(b[0]))))};
 }
+function auditProfile(m){
+ const p=catalogProfile(m?.review?.skill_learning?.catalog),r=m?.audit?.evidence_revision;
+ if(!p||(r!==undefined&&r!=='claim-facet-retrieval-v1'))return null;
+ // Retrieval changes are a confounder, not skill learning. Keep legacy
+ // fingerprints stable, and require the same revision in both cohorts.
+ return {...p,other:r?skillVersion(JSON.stringify([p.other,r])):p.other};
+}
 function sample(m,slot){
- const a=m?.audit,q=a?.audit_quality,p=catalogProfile(m?.review?.skill_learning?.catalog);
+ const a=m?.audit,q=a?.audit_quality,p=auditProfile(m);
  if(!p||!['saved_skill_audit','saved_partial_audit'].includes(a?.status)||q?.version!==1||q.confirmed!==true||q.independent_verification!==false||!nat(q.selected,4)||!q.selected||!nat(q.requests,4)||!q.requests||!nat(q.reviewed,4)||!nat(q.search_requests,64)||a.selected!==q.selected||a.reviewed!==q.reviewed||a.requests!==q.requests||a.searchRequests!==q.search_requests)return null;
  const c=q.counts,b=q.by_locale;
  if(!kinds.every(k=>nat(c?.[k],4)&&locales.every(l=>nat(b?.[l]?.[k],4))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k]))return null;
@@ -79,7 +86,7 @@ function buildAuditExperiment({slot,current,history,historyAvailable,persistedLe
  const detected=all.slice().reverse().map(([,m])=>identity(m?.review?.skill_learning?.improvement_trial)).find(Boolean);
  const proposal=previous?.proposal||detected;
  if(!proposal)return result;
- const p=catalogProfile(current?.review?.skill_learning?.catalog);
+ const p=auditProfile(current);
  const same=detected&&detected.base===proposal.base&&detected.candidate===proposal.candidate;
  if(previous&&detected&&!same)return {...result,status:'candidate_changed_review_required',ledger:previous};
  if(!p||![proposal.base,proposal.candidate].includes(p.skill))return {...result,status:'version_unavailable',ledger:previous};
@@ -100,10 +107,11 @@ function buildAuditExperiment({slot,current,history,historyAvailable,persistedLe
  const baseline=aggregate(bases),trial=aggregate(after),c=p.skill===proposal.candidate&&reference?.other===p.other?compare(baseline,trial):{comparable:false,improved:false};
  const candidateReceipt=all.slice().reverse().map(([,m])=>m?.review?.skill_learning?.improvement_trial).find(t=>{const id=identity(t);return id?.base===proposal.base&&id?.candidate===proposal.candidate;});
  const ledger={version:1,proposal,frozen,samples:[...bases,...after],candidate_receipt:candidateReceipt||previous?.candidate_receipt||null};
- const status=p.skill===proposal.base?(after.length?'base_restored_review_required':frozen?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after');
+ const contextChanged=!!frozen&&reference?.other!==p.other;
+ const status=contextChanged?'context_changed_review_required':p.skill===proposal.base?(after.length?'base_restored_review_required':frozen?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after');
  // Rollback is an explicit human-reviewed repository operation, not an
  // autonomous write. A failed comparison cannot authorize adoption.
- const recommendation=p.skill===proposal.base?(after.length?'review_restored_baseline':frozen?'request_human_trial_approval':'collect_baseline'):c.comparable?(c.improved?'request_human_adoption_review':'request_revert_to_base_hash'):'continue_bounded_observation';
+ const recommendation=contextChanged?'review_retrieval_context':p.skill===proposal.base?(after.length?'review_restored_baseline':frozen?'request_human_trial_approval':'collect_baseline'):c.comparable?(c.improved?'request_human_adoption_review':'request_revert_to_base_hash'):'continue_bounded_observation';
  return {...result,...c,proposal,profile,baseline,after:trial,ledger,baseline_frozen:!!frozen,recommendation,status,rollback_sha256:proposal.base};
 }
 module.exports={buildAuditExperiment,compare,sample,catalogProfile};

@@ -397,6 +397,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(out.status,'observed_improvement_review_required');assert.equal(out.baseline.cycles,3);assert.equal(out.after.cycles,3);assert.equal(out.improved,true);assert.equal(out.causal_proof,false);assert.equal(out.approval_granted,false);
  const unknown=meta(candidate,true);unknown.audit.providerAttempts[0].engine='opencode_agent';assert.equal(sample(unknown,slot(5)),null);
  const different=meta(candidate,true);different.audit.providerAttempts[0].model='different';assert.equal(buildAuditExperiment({slot:slot(5),current:different,history:observations,historyAvailable:true}).comparable,false);
+ const differentEvidence=meta(candidate,true);differentEvidence.audit.evidence_revision='claim-facet-retrieval-v1';assert.equal(buildAuditExperiment({slot:slot(5),current:differentEvidence,history:observations,historyAvailable:true}).comparable,false);
  const noHistory=buildAuditExperiment({slot:slot(5),current:meta(candidate,true),history:observations,historyAvailable:false});assert.equal(noHistory.comparable,false);
  const same=buildAuditExperiment({slot:slot(5),current:meta(candidate,false),history:[...history,row(3,meta(candidate,false)),row(4,meta(candidate,false))],historyAvailable:true});
  assert.equal(same.status,'no_improvement_review_required');
@@ -426,4 +427,21 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  console.log('PASS frozen audit cohort survives a rolling window; exact hash review/revert, no autonomous activation');
 
  console.log('PASS version-matched audit cohorts require confirmed outcomes, three multilingual cycles, matching models and no additional inference; no causal proof or automatic approval');
+}
+
+{
+ const {auditQuery,selectExcerpts}=require('../src/lib/geo-audit-evidence-relevance.cjs');
+ const copy='投资登记需要哪些文件、官方费用和办理时间？';
+ const query=auditQuery('沙特 投资登记 site:gov.sa',copy,'zh');
+ assert(query.includes('官方费用'));assert(query.includes('办理时限'));assert(query.endsWith('site:gov.sa'));assert(query.length<=240);
+ const pages=[{url:'https://misa.gov.sa/activities/laws-regulations-copy/',sentences:Array.from({length:25},(_,i)=>'General investment registration information '+i)},{url:'https://misa.gov.sa/ar/frequently-asked-questions/',sentences:['الرسوم الحكومية تحددها الجهة المختصة.','يجب تقديم المستندات المطلوبة للطلب.','مدة معالجة الطلب تعتمد على اكتمال البيانات.']}];
+ const selected=selectExcerpts(copy,pages,repair.snippets);
+ assert(selected.length<=18);
+ assert(selected.slice(0,3).some(r=>r.text===pages[1].sentences[0]));
+ assert(selected.slice(0,3).some(r=>r.text===pages[1].sentences[1]));
+ assert(selected.slice(0,3).some(r=>r.text===pages[1].sentences[2]));
+ assert(selected.every(r=>pages.some(p=>p.url===r.url&&p.sentences.includes(r.text))));
+ assert.deepEqual(selectExcerpts(copy,[],repair.snippets),[]);
+ assert.equal(auditQuery('existing query site:gov.sa','unknown','en'),'existing query site:gov.sa');
+ console.log('PASS claim-facet retrieval preserves verbatim evidence, multilingual relevance and fixed excerpt budget');
 }

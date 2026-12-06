@@ -21,6 +21,7 @@ type Result={total:number;matched:number;proofs:EditorialClaimEvidence[];complet
 type RepairProposal={slot:number;q?:unknown;a?:unknown;title?:unknown;summary?:unknown;body?:unknown;fields?:unknown;verdict?:unknown;reason?:unknown;provider?:string};
 const repair=require('./geo-backlog-repair.cjs') as {VERSION:string;snippets:(text:string,pages:SourcePage[])=>{url:string;text:string}[];prompt:(entries:unknown[])=>string;proposals:(results:unknown[],n:number)=>RepairProposal[];selectBacklogBatch:(items:Candidate[],select:(items:Candidate[],limit?:number)=>Candidate[],canRepair:(x:Candidate)=>boolean,priority:(x:Candidate)=>boolean)=>Candidate[];repairDue:(meta:ReviewPreflight|undefined)=>boolean;sourceReadySlots:<T extends {entry:{kind:Kind;excerpts:unknown[]}}>(inputs:(T|null)[],limit?:number)=>T[];repairInputStatus:(inputs:unknown[],configured:boolean)=>string};
 const REPAIR_VERSION=repair.VERSION;
+const auditRelevance=require('./geo-audit-evidence-relevance.cjs') as {auditQuery:(base:string,copy:string,lang:string)=>string;selectExcerpts:(copy:string,pages:SourcePage[],lexical:typeof repair.snippets)=>{url:string;text:string}[]};
 type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[];rejected?:{slot:number;reason:string}[]};
 const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>;validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null})=>Promise<RepairGatewayResult>};
 const safeRepairText=(s:unknown,max:number):s is string=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/<[^>]+>|https?:\/\//i.test(s);
@@ -101,20 +102,21 @@ export async function reviewContentPolicy(x:Candidate){
  return domains!==null&&!auditBody([...(x.kind==='faq'?[x.item.q]:[]),...fields(x)].join('\n'),domains).length&&
   (x.kind==='faq'?!excludesFaq(feedback,x.item.q):!excludesEditorial(feedback,x.item,editorialPath(x.item)||undefined));
 }
-type OfficialSearchContext={remaining:number;requests:number;providers:Set<string>;configured:string[];attempted:Set<string>;queue:Promise<void>};
+type OfficialSearchContext={audit?:boolean;remaining:number;requests:number;providers:Set<string>;configured:string[];attempted:Set<string>;queue:Promise<void>};
 const providerSearch=require('./provider-search.cjs') as {
  configured:()=>string[];ORDER:string[];
  search:(input:{queries:{query:string;language:string}[];maxCalls:number;maxResults:number;timeoutMs:number;providers:string[];officialUrl:(url:unknown)=>string|null})=>Promise<{results:{url:string;source:string}[];request_count:number;diagnostics:{provider:string;status:string}[]}>;
 };
-function officialSearchContext(now:string):OfficialSearchContext{
+function officialSearchContext(now:string,audit=false):OfficialSearchContext{
  const configured=providerSearch.configured();
- return {remaining:3,requests:0,providers:new Set(),configured,attempted:new Set(),queue:Promise.resolve()};
+ return {audit,remaining:3,requests:0,providers:new Set(),configured,attempted:new Set(),queue:Promise.resolve()};
 }
 async function discover(x:Candidate,context?:OfficialSearchContext){
  const title=x.kind==='faq'?x.item.q:x.item.title;
  const lang=localeFor(x);
  const targets=x.kind==='editorial'?Array.from(new Set([x.item.related_service||x.item.target,...evidence.faqTopicTargets([title,x.item.primary_keyword||''].join(' '))])):evidence.faqTopicTargets(title);
- const query=officialSourceQueries({title,lang,target:targets[0],...(x.kind==='editorial'?{primary_keyword:x.item.primary_keyword}:{})})[0];
+ const baseQuery=officialSourceQueries({title,lang,target:targets[0],...(x.kind==='editorial'?{primary_keyword:x.item.primary_keyword}:{})})[0];
+ const query=context?.audit?auditRelevance.auditQuery(baseQuery,[title,...fields(x)].join('\n'),lang):baseQuery;
  const saved=(x.item.evidence_refs||[]).map(r=>evidence.safeUrl(r.url)).filter((u):u is string=>!!u);
  const reviewed=x.kind==='editorial'&&x.item.status==='approved'?(x.item.verified_sources||[]).map(evidence.safeUrl).filter((u):u is string=>!!u):[];
  let discovered:string[]=[];
@@ -126,7 +128,7 @@ async function discover(x:Candidate,context?:OfficialSearchContext){
    if(!pool.length||context.remaining<=0)return;
    const rotation=Math.floor(Date.now()/(3*3600000))%pool.length;
    const providers=pool.slice(rotation).concat(pool.slice(0,rotation));
-   const limit=Math.min(2,context.remaining);
+   const limit=Math.min(context.audit?1:2,context.remaining);
    try{
     const result=await providerSearch.search({queries:[{query,language:lang}],maxCalls:limit,maxResults:5,timeoutMs:5000,providers,officialUrl:evidence.safeUrl});
     context.requests+=result.request_count;
@@ -416,10 +418,10 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={evidence_revision:'claim-facet-retrieval-v1',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
- const searchContext=officialSearchContext(now);
+ const searchContext=officialSearchContext(now,true);
  const sourcePages=evidence.cyclePageReader();
  const visibility=Promise.all(selected.map(entry=>auditPublicCopy(entry.candidate)));
  const packets=await Promise.all(selected.map(async (entry,slot)=>{
@@ -431,7 +433,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
   const pages=await Promise.all(urls.map(async url=>({url,sentences:await sourcePages.read(url)})));
   if(lane==='commercial'||lane==='mixed')pages.push(catalogFor(x));
   const text=x.kind==='faq'?x.item.q+' '+x.item.a:fields(x).join('\n');
-  const excerpts=repair.snippets(text,pages);
+  const excerpts=auditRelevance.selectExcerpts(text,pages,repair.snippets);
   if(!excerpts.length||text.length>12000)return null;
   return {slot,kind:x.kind,locale:localeFor(x),lane,copy_quality:reviewCopyQuality(x),text,...(x.kind==='editorial'?{copy_fields:fields(x)}:{}),excerpts,route_improvements:(improvements.get(entry.key)||[]).slice(0,2).map(i=>({id:i.id,topic:i.title,proposal:i.summary.slice(0,300)}))};
  }));
