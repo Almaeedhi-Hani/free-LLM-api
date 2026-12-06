@@ -25,6 +25,13 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
   if(!names.length)rows.push('• الأداء الفردي: عينات غير كافية');
   const ps=Array.isArray(l.proposals)?l.proposals:[];
   rows.push(l.history_available?'• مقترحات تطوير موثقة: '+ps.length+' (تحتاج اعتمادًا)':'• المقترحات: التاريخ غير متاح');
+  const trial=l.improvement_trial;
+  if(trial?.version===1){
+   if(trial.candidate?.contract_passed===true)rows.push('• مرشح تطوير: '+(shortNames[trial.candidate.skill]||trial.candidate.skill),'• اختبار البنية: '+n(trial.candidate.trial?.passed)+' من '+n(trial.candidate.trial?.total)+' (3 لغات)','• أداء النموذج: لم يُختبر','• الاعتماد والتفعيل: بانتظار المراجعة');
+   else if(trial.status==='awaiting_evidence')rows.push('• مرشحات الاختبار: أدلة غير كافية');
+   else if(trial.status==='candidate_already_in_repository')rows.push('• مرشح التطوير: موجود في المستودع');
+   else rows.push('• اختبار المرشح: غير مكتمل');
+  }
   rows.push('• التنزيل الخارجي: غير مفعّل');
  }else rows.push('• لا توجد قياسات مهارية في سجل الدورة');
  if(r)rows.push('','🔬 البحث — الدورة السابقة',time(r.slot),'• لغات حللت: '+n(r.locales)+' من 3','• الطلبات: '+n(r.requests),'• مسودات: '+n(r.drafts)+'، محتوى تحريري: '+n(r.editorial),'• OpenCode: '+n(r.agent_structured)+' من '+n(r.agent_attempts)+' مقترحات هيكلية','• المهارات: '+(Array.isArray(r.skills)&&r.skills.length?r.skills.map(x=>shortNames[x]||x).join('، '):'غير مرصودة'));
