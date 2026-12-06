@@ -130,6 +130,6 @@ function buildSkillLearning({slot,current,history,historyAvailable=false,catalog
  const baseline=historyAvailable?rows.filter(([t,m])=>dateKey(t)===yesterday&&validCatalog(m?.review?.skill_learning?.catalog)!==null).at(-1):null;
  const changes=catalogChanges(inventory,baseline?validCatalog(baseline[1].review.skill_learning.catalog):null);
  const proposed=historyAvailable?proposals(currentRows):[];
- return {version:1,date:today,history_available:historyAvailable,catalog_count:inventory?inventory.length:nat(catalogCount)?catalogCount:null,catalog:inventory,catalog_changes:changes,catalog_baseline_slot:baseline?new Date(baseline[0]).toISOString().replace('.000Z','Z'):null,expected_cycles:expected,current:after,previous:before,comparable,skill_usage:cur,previous_skill_usage:prev,proposals:proposed,policy:'review_only_no_external_install',inference_requests_added:0};
+ return {version:1,date:today,backlog:require('./geo-net-backlog.cjs').buildBacklog({rows,now,historyAvailable}),history_available:historyAvailable,catalog_count:inventory?inventory.length:nat(catalogCount)?catalogCount:null,catalog:inventory,catalog_changes:changes,catalog_baseline_slot:baseline?new Date(baseline[0]).toISOString().replace('.000Z','Z'):null,expected_cycles:expected,current:after,previous:before,comparable,skill_usage:cur,previous_skill_usage:prev,proposals:proposed,policy:'review_only_no_external_install',inference_requests_added:0};
 }
 module.exports={SKILLS,createSkillTracker,skillVersion,refsFor,buildSkillLearning};
