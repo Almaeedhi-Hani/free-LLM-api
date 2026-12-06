@@ -399,7 +399,7 @@ async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavail
   return sample.length>=8&&clean.includes(sample)?'found':'not_found';
  }catch{return 'unavailable'}
 }
-export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>){
+export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>,requestBudget=4){
  const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]};
  const c=await getContent() as PostAuditContent;
  const tick=String(Math.floor(Date.parse(now)/(3*3600000)));
@@ -462,7 +462,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
    if(JSON.stringify(identityFields(next))===JSON.stringify(identityFields(x)))return 'audit_rewrite_unchanged';
    return null;
   };
-  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,historicalPerformance,maxRequests:4,deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
+  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,historicalPerformance,maxRequests:Math.max(0,Math.min(4,Number.isSafeInteger(requestBudget)?requestBudget:0)),deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
   out.requests=result.requests;
   out.providerAttempts=result.attempts;
   const failure=result.reason;
