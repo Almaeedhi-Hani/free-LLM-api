@@ -202,14 +202,16 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   else queue.push({rows,retry:false});
  }
  const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set(),performance=Object.create(null);let iteration=0,agentAttempted=false;
- const adaptive=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true';
+ const routingFlag=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED;
+ const translationAdaptive=mode==='translation'&&routingFlag!=='false';
+ const adaptive=routingFlag==='true'||translationAdaptive;
  if(adaptive)for(const id of ['groq','gemini','openrouter']){const h=options.historicalPerformance?.[id];if(h&&Number.isSafeInteger(h.attempted)&&h.attempted>0&&h.attempted<=128&&Number.isSafeInteger(h.accepted)&&h.accepted>=0&&h.accepted<=h.attempted&&Number.isFinite(h.latencyMs)&&h.latencyMs>=0&&h.latencyMs<=85000)performance[id]={...h};}
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
   if(cfg.eligible.length&&cfg.eligible.every(p=>held.has(p)))break;
   const task=queue.shift(),rows=task.rows.filter(e=>!done.has(e.slot));if(!rows.length)continue;
   const key=rows.map(e=>e.slot).join(',')+'|'+task.retry;if(visited.has(key))continue;visited.add(key);
   const baseOrder=task.retry?['gemini','openrouter','groq']:providerOrder;
-  const preferred=adaptive?adaptiveOrder(baseOrder,performance):baseOrder;
+  const preferred=translationAdaptive?require('./geo-translation-routing.cjs').translationOrder(baseOrder,performance):adaptive?adaptiveOrder(baseOrder,performance):baseOrder;
   const order=[...preferred.filter(p=>!unhealthy.has(p)),...preferred.filter(p=>unhealthy.has(p))];
   // Real OpenRouter responses took over 30 seconds in the latest cycle.
   // Give a direct batch time to finish; keep the same total deadline and calls.
