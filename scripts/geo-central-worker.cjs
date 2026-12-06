@@ -81,6 +81,7 @@ async function run(env,workers,slot){
   try{const value=await work();log('GEO_EXTERNAL_STAGE',{name,status:value?.status||'completed'});return value;}
   catch{log('GEO_EXTERNAL_STAGE',{name,status:'failed'});return failure;}
  };
+ const geminiRollover=env.GEO_GEMINI_ATOMIC_QUOTA_ENABLED==='true'?await stage('gemini_day',()=>require('../src/lib/geo-gemini-day-rollover.cjs').reconcile({read:(suffix,options)=>rest(origins,env,suffix,options),now:Date.now()}),{status:'unavailable'}):{status:'disabled'};
  const radar=await stage('radar',async()=>{
   const query='analysis_runs?select=id,status,finished_at&run_type=eq.radar&status=eq.success&started_at=gte.'+encodeURIComponent(slot)+'&limit=1';
   const recent=await rest(origins,env,query);if(!Array.isArray(recent))throw Error('radar_readback_invalid');
@@ -130,6 +131,8 @@ async function run(env,workers,slot){
 
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
  report.review.skill_learning.business_evidence=business;
+ report.review.skill_learning.gemini_day=geminiRollover;
+ report.audit.request_budget=auditBudget;
  if((semanticPlan&&!semanticPlan.pending)||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
   const trial=await stage('skill_semantic',()=>semantic.execute(semanticPlan,{slot,env}),{version:1,status:'unconfirmed',requests:null});
   report.review.skill_learning.semantic_trial={...trial,audit_budget:4,production_audit_cap:auditBudget,content_writes:false};
