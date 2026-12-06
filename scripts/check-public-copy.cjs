@@ -11,7 +11,7 @@ function normalize(s){
  .replace(/&(?:nbsp|#160);/g,' ').normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/\s+/g,' ');
 }
 function violations(s){return rules.flatMap((r,i)=>r.test(normalize(s))?[i+1]:[])}
-// Retry only a transient upstream HTTP failure, at most once per path
+// Retry only a transient upstream HTTP failure or bounded rate limit, at most once per path
 // and ten times per complete scan. Never retry a copy-policy violation,
 // a 404, an authentication error, or an ordinary invalid response.
 function createReader({fetchImpl=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),origin=base,maxRetries=10}={}){
@@ -19,10 +19,16 @@ function createReader({fetchImpl=fetch,wait=ms=>new Promise(resolve=>setTimeout(
  async function read(path){
   const request=()=>fetchImpl(origin+path,{method:'GET',redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(60000)});
   let r=await request();
-  if([502,503,504].includes(r.status)&&retries.length<maxRetries){
+  if([429,502,503,504].includes(r.status)&&retries.length<maxRetries){
+   // Do not retry earlier than the server requested. A longer cooldown
+   // fails closed rather than ignoring Retry-After or extending CI indefinitely.
+   const retryAfter=r.status===429?r.headers?.get('retry-after'):null;
+   const requested=retryAfter===null||retryAfter===undefined?10000:/^\d+$/.test(retryAfter.trim())?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now();
+   const delay=r.status===429?Math.max(1000,Number.isFinite(requested)?requested:10000):1500;
+   if(delay>60000){await r.body?.cancel().catch(()=>{});assert.equal(r.status,200,path+' (Retry-After exceeds scan budget)');}
    const record={path,initial:r.status,final:null};retries.push(record);
    await r.body?.cancel().catch(()=>{});
-   await wait(1500);
+   await wait(delay);
    r=await request();record.final=r.status;
   }
   assert.equal(r.status,200,path);
@@ -58,8 +64,9 @@ async function run(){
  const paths=Array.from(new Set([...pages,...feeds,'/robots.txt','/sitemap.xml']));
  const failures=[];
  let chars=0,lines=0,checked=0;
- for(let i=0;i<paths.length;i+=5){
-  await Promise.all(paths.slice(i,i+5).map(async path=>{
+ // Reduce bursts against the production service; do not raise its rate limit.
+ for(let i=0;i<paths.length;i+=2){
+  await Promise.all(paths.slice(i,i+2).map(async path=>{
    try{
     const body=await read(path);chars+=body.length;lines+=body.split(/\r?\n/).length;checked++;
     const hits=new Set([...violations(body),...violations(body.replace(/<[^>]+>/g,' '))]);
@@ -67,8 +74,8 @@ async function run(){
    }catch(e){failures.push({path,error:String(e.message).slice(0,180)})}
   }));
  }
- await verifyRevision(read,expected);
  console.log('PUBLIC_COPY_AUDIT '+JSON.stringify({pages:pages.length,sitemap:audited.total,feeds:feeds.length,pageMarkdown:md.size,checked,characters:chars,lines,failures,retries}));
+ await verifyRevision(read,expected);
  assert.equal(failures.length,0,'Public copy audit violations or unreadable routes');
 }
 module.exports={normalize,violations,createReader,verifyRevision,run};
