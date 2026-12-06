@@ -40,3 +40,12 @@ assert.equal(zeroState.decisions.find(d=>d.id==='goal-scope').current,0);
 assert.equal(zeroState.decisions.find(d=>d.id==='audit-evidence').current,0);
 assert.equal(zeroState.decisions.find(d=>d.id==='goal-scope').status,'review_required');
 console.log('PASS confirmed zero is a new observation, not a missing measurement or automatic closure');
+
+const routed=m(6,REVISION);
+routed.review.translation.routing_revision='validated-yield-v1';
+const mixed=buildStrategy({slot,current:routed,history,historyAvailable:true});
+assert.equal(mixed.level,2);
+assert.equal(mixed.translation_experiment.comparable,false);
+assert.equal(mixed.translation_experiment.after.cycles,2);
+assert.equal(mixed.translation_experiment.routing_changed,true);
+console.log('PASS routing changes cannot establish improvement of the previous translation intervention');
