@@ -73,3 +73,21 @@ assert(candidateReport.includes('اختبار البنية: 27 من 27 (3 لغا
 assert(candidateReport.includes('أداء النموذج: لم يُختبر'));
 assert(candidateReport.includes('الاعتماد والتفعيل: بانتظار المراجعة'));
 assert(cycleHtml(candidateReport).length<3800);
+
+{
+ const {buildBacklog}=require('../src/lib/geo-net-backlog.cjs');
+ const start=Date.parse('2026-12-06T00:00:00Z'),period=10800000;
+ const rows=Array.from({length:9},(_,i)=>[start+i*period,{review:{translation:{storageConfirmed:true,remainingMissing:300-i,created:2,updated:0,selected:4,requests:2}},audit:{status:'saved_partial_audit',remaining:200+i,readyRemaining:190+i,cooldownRemaining:10,selected:4,reviewed:4,repaired:0,requests:2,audit_quality:{version:1,confirmed:true,counts:{model_no_issue:1,saved_repair:0}}}}]);
+ const now=start+8*period,out=buildBacklog({rows,now,historyAvailable:true});
+ assert.equal(out.translation.last_24h.net_change,-8);assert.equal(out.translation.last_24h.resolved,16);assert.equal(out.translation.last_24h.requests,16);
+ assert.equal(out.audit.last_24h.net_change,8);assert.equal(out.audit.last_24h.resolved,8);assert.equal(out.audit.last_24h.repairs,0);
+ assert.equal(out.audit.last_cycle.net_change,1);assert.equal(out.causal_proof,false);assert.equal(out.added_inference_requests,0);
+ const gap=buildBacklog({rows:rows.filter((_,i)=>i!==4),now,historyAvailable:true});
+ assert.equal(gap.audit.last_24h.net_change,8);assert.equal(gap.audit.last_24h.complete,false);assert.equal(gap.audit.last_24h.resolved,null);assert.equal(gap.audit.last_24h.requests,null);
+ const bad=JSON.parse(JSON.stringify(rows));bad[8][1].audit.cooldownRemaining=99;bad[8][1].review.translation.storageConfirmed=false;
+ const missing=buildBacklog({rows:bad,now,historyAvailable:true});
+ assert.equal(missing.audit.last_24h.net_change,null);assert.equal(missing.translation.last_cycle.net_change,null);
+ assert.equal(buildBacklog({rows,now,historyAvailable:false}).status,'history_unavailable');
+ assert(formatCycleReport({now:new Date(now).toISOString(),audit:current.audit,learning:{...r,backlog:out}}).includes('صافي المتبقي/24س: ترجمة -8، فحص +8'));
+ console.log('PASS net backlog and exact 24h throughput distinguish growth, saved repairs and missing evidence; no added inference');
+}
