@@ -112,7 +112,7 @@ async function run(env,workers,slot){
   catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
  }
  const semantic=require('../src/lib/geo-skill-semantic-eval.cjs');
- const semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env});
+ let semanticPlan=null;try{semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env});}catch{}
  const auditBudget=semanticPlan?.pending?3:4;
  const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
@@ -129,7 +129,8 @@ async function run(env,workers,slot){
  }catch{}
 
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
- if(semanticPlan&&!semanticPlan.pending||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
+ report.review.skill_learning.business_evidence=business;
+ if((semanticPlan&&!semanticPlan.pending)||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
   const trial=await stage('skill_semantic',()=>semantic.execute(semanticPlan,{slot,env}),{version:1,status:'unconfirmed',requests:null});
   report.review.skill_learning.semantic_trial={...trial,audit_budget:4,production_audit_cap:auditBudget,content_writes:false};
  }
