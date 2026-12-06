@@ -27,6 +27,38 @@ function aggregate(rows){
  const s=rows.reduce((a,x)=>({saved:a.saved+x.saved,requests:a.requests+x.requests,selected:a.selected+x.selected}),{saved:0,requests:0,selected:0});
  return {...s,cycles:rows.length,per_request:Math.round(s.saved/s.requests*100)/100,completion:rate(s.saved,s.selected)};
 }
+// Track only fixed local recommendation IDs, never execute text from a receipt.
+// Preserve the first observation and latest measured value. Absence of an
+// observation is not resolution or a zero result.
+const decisionIds=['translation-complete-fields','translation_editorial_schema','translation_slot_missing','audit_all_uncertain','audit-evidence','goal-scope'];
+function trackDecisions(slot,decisions,rows,historyAvailable,current){
+ const prior=historyAvailable?rows.slice(0,-1).reverse().map(([,m])=>m?.review?.strategy_learning).find(s=>s?.version===1&&Array.isArray(s.decisions)&&s.decisions.length<=6):null;
+ const before=new Map((prior?.decisions||[]).filter(d=>decisionIds.includes(d?.id)).map(d=>[d.id,d]));
+ const result=[];
+ // A confirmed zero or an audit with some repairs is still a measurement.
+ const g=current?.review?.goal_progress,a=current?.audit;
+ for(const [id,old] of before){
+  if(decisions.some(d=>d.id===id))continue;
+  const value=id==='goal-scope'&&g?.portfolio_saved===true&&nat(g.portfolio?.needs_scope)?g.portfolio.needs_scope:id==='audit-evidence'&&['saved_skill_audit','saved_partial_audit'].includes(a?.status)&&nat(a.reviewed)&&a.reviewed>0&&nat(a.uncertain)?a.uncertain:null;
+  if(value!==null)decisions.push({...old,current:value,status:'review_required',evidence:slot});
+ }
+ for(const d of decisions){
+  const old=before.get(d.id);
+  const validOld=old&&Number.isFinite(slotMs(old.first_seen||old.evidence))&&slotMs(old.first_seen||old.evidence)<slotMs(slot);
+  const first=validOld?(old.first_seen||old.evidence):slot;
+  const numeric=typeof d.current==='number'&&Number.isFinite(d.current)&&d.current>=0;
+  const initial=validOld?(old.baseline??old.current??null):null;
+  result.push({...d,baseline:d.id==='translation-complete-fields'?d.baseline:initial??(numeric?d.current:null),first_seen:first,last_observed:numeric?slot:(validOld?old.last_observed||old.evidence:null),observations:(validOld&&nat(old.observations)?old.observations:validOld?1:0)+(numeric?1:0),observed_this_cycle:numeric,last_value:numeric?d.current:validOld?old.last_value??old.current??null:null});
+  before.delete(d.id);
+ }
+ // Retain only prior known recommendations, not arbitrary new IDs.
+ for(const [id,d] of before){
+  if(!Number.isFinite(slotMs(d.first_seen||d.evidence))||slotMs(d.first_seen||d.evidence)>=slotMs(slot))continue;
+  const superseded=id.startsWith('translation_')&&result.some(x=>x.id==='translation-complete-fields');
+  result.push({...d,first_seen:d.first_seen||d.evidence,last_observed:d.last_observed||d.evidence,observations:nat(d.observations)?d.observations:1,last_value:d.last_value??d.current??null,current:null,observed_this_cycle:false,status:superseded?'combined_into_experiment':'awaiting_observation'});
+ }
+ return result.slice(0,6);
+}
 function buildStrategy({slot,current,history,historyAvailable}){
  const l=current?.review?.skill_learning,g=current?.review?.goal_progress,a=current?.audit,t=current?.review?.translation;
  const rows=records(slot,current,history);
@@ -46,7 +78,7 @@ function buildStrategy({slot,current,history,historyAvailable}){
  const metrics={coverage:rate(l?.current?.cycles,l?.expected_cycles),named_loads:nat(l?.skill_usage?.loads)&&nat(l?.skill_usage?.unnamed_loads)&&l.skill_usage.unnamed_loads<=l.skill_usage.loads?rate(l.skill_usage.loads-l.skill_usage.unnamed_loads,l.skill_usage.loads):null,translation_completion:rate(complete(l,'translations'),complete(l,'translation_selected')),audit_repair:rate(complete(l,'audit_repaired'),complete(l,'audit_reviewed')),goal_actionable:rate(g?.portfolio?.actionable,g?.portfolio?.reviewed),translation_per_request:null};
  const tr=complete(l,'translations'),req=complete(l,'translation_requests');
  if(nat(tr)&&nat(req)&&req>0)metrics.translation_per_request=Math.round(tr/req*100)/100;
- const decisions=[];
+ let decisions=[];
  if(first||previous)decisions.push({id:'translation-complete-fields',title:'استكمال حقول وعناصر الترجمة',status:improved?'observed_improvement':'monitoring',action:'تطبيق قواعد اكتمال الحقول ومعرفات العناصر في الترجمة الحالية',metric:'ترجمات محفوظة لكل طلب',baseline:baseline?.per_request??null,current:after?.per_request??null,target:'زيادة العائد دون زيادة الطلبات، مع عدم انخفاض نسبة الاكتمال',evidence:exp.first_slot});
  if(Array.isArray(l?.proposals))for(const p of l.proposals.slice(0,3)){
   if(['translation_editorial_schema','translation_slot_missing'].includes(p.reason)&&decisions.some(x=>x.id==='translation-complete-fields'))continue;
@@ -55,6 +87,7 @@ function buildStrategy({slot,current,history,historyAvailable}){
  }
  if(nat(a?.reviewed)&&a.reviewed>0&&a.repaired===0&&nat(a.uncertain)&&a.uncertain>0&&['saved_skill_audit','saved_partial_audit'].includes(a.status))decisions.push({id:'audit-evidence',title:'حل نتائج الفحص غير المحسومة',status:'review_required',action:'راجع الأدلة الرسمية وملاءمة المقتطفات قبل أي إعادة كتابة',metric:'عناصر غير محسومة في الدورة',baseline:null,current:a.uncertain,target:'انخفاض عدم الحسم دون اختلاق تصحيحات',evidence:slot});
  if(g?.portfolio_saved===true&&nat(g.portfolio?.needs_scope)&&g.portfolio.needs_scope>0)decisions.push({id:'goal-scope',title:'تحديد نطاق الأهداف القديمة',status:'review_required',action:'اعتمد نطاقًا ومعيار نجاح لكل هدف مؤهل دون حذف الأهداف',metric:'أهداف تحتاج تحديد نطاق',baseline:null,current:g.portfolio.needs_scope,target:'تقليل الأهداف غير المحددة بدليل',evidence:slot});
+ decisions=trackDecisions(slot,decisions,rows,historyAvailable,current);
  const recording=l?.version===1&&l.current?.cycles>0;
  const analysis=recording&&l.history_available===true&&(Array.isArray(l.proposals)&&l.proposals.length>0||rows.slice(0,-1).some(([,m])=>m?.review?.strategy_learning?.level>=2));
  // Level 4 needs an independently verified self-developed change; level 5
@@ -63,13 +96,17 @@ function buildStrategy({slot,current,history,historyAvailable}){
  return {version:1,slot,level,levels:names.map((name,i)=>({level:i+1,name,status:level===null?'unknown':i+1<=level?'met':i===2&&comparable?'not_met':'pending'})),metrics,decisions,translation_experiment:exp,policy:'bounded_approved_translation_and_review_only',added_inference_requests:0};
 }
 const show=x=>typeof x==='number'&&Number.isFinite(x)?String(x):'غير متاح';
-const states={review_required:'يحتاج اعتمادًا',monitoring:'مطبق — قيد القياس',observed_improvement:'تحسن مرصود (ليس إثباتًا سببيًا)'};
+const states={review_required:'يحتاج اعتمادًا',monitoring:'مطبق — قيد القياس',observed_improvement:'تحسن مرصود (ليس إثباتًا سببيًا)',awaiting_observation:'بانتظار قياس جديد',combined_into_experiment:'مدمج في تجربة الترجمة'};
 function strategyText(s,kind='advice'){
  if(s?.version!==1)return 'لا توجد قياسات استراتيجية جديدة مؤكدة بعد.';
- const rows=['📈 نضج التعلم: '+(s.level===null?'غير متاح':s.level+' من 5 — '+names[s.level-1]),'آخر دورة: '+s.slot.replace('T',' ').replace('Z',' UTC')];
+ const rows=['📈 نضج التعلم: '+(s.level===null?'غير متاح':s.level+' من 5 — '+names[s.level-1]),'آخر دورة: '+new Date(Date.parse(s.slot)+10800000).toISOString().slice(0,16).replace('T',' ')+' (السعودية)'];
  if(kind==='memory')rows.push('','🧠 سجل توصيات النظام (ليس قرارات المالك)');
  else rows.push('','🎯 الأولويات المقاسة');
- for(const d of (s.decisions||[]).slice(0,5))rows.push('',d.title+' — '+(states[d.status]||'غير مؤكد'),'المؤشر: '+d.metric+' — '+show(d.current),'المطلوب: '+d.target);
+ for(const d of (s.decisions||[]).slice(0,6)){
+  rows.push('',d.title+' — '+(states[d.status]||'غير مؤكد'),'المؤشر: '+d.metric,'الأساس: '+show(d.baseline)+' | الحالي: '+show(d.current));
+  if(kind==='memory')rows.push('مرات الرصد: '+show(d.observations)+(d.observed_this_cycle===false?' | آخر قيمة مرصودة: '+show(d.last_value):''));
+  rows.push('المطلوب: '+d.target);
+ }
  if(!s.decisions?.length)rows.push('لا توجد توصية مستوفية للأدلة في هذه الدورة.');
  rows.push('','لا تُنفّذ النصوص الحرة تلقائيًا.');
  return rows.join('\n');
