@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {getContent} from './content-store';
+import {getPublicReadContent as getContent} from './content-store';
 import {getCompetitorDomains} from './source-policy-store';
 import {renderKnowledge,type KnowledgeSelection} from './llm-knowledge';
 import {recordFeed} from './llm-knowledge-metrics';
