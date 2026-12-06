@@ -113,7 +113,16 @@ async function run(env,workers,slot){
   catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
  }
  const semantic=require('../src/lib/geo-skill-semantic-eval.cjs');
- let semanticPlan=null;try{semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env});}catch{}
+ let semanticPlan=null;
+ try{
+  let persistedRow;
+  if(historyAvailable&&env.GROQ_API_KEY&&env.GEO_REPAIR_GROQ_FREE_ONLY==='true'&&env.GEO_SKILL_SEMANTIC_EVAL_ENABLED!=='false'&&!learningRows.some(r=>r?.metadata?.review?.skill_learning?.semantic_trial?.ledger)){
+   const prior=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&metadata->review->skill_learning->semantic_trial->>version=eq.1&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.desc&limit=1');
+   if(!Array.isArray(prior)||prior.length>1)throw Error('semantic_history_unverified');
+   persistedRow=prior[0];
+  }
+  semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env,persistedRow});
+ }catch{}
  const auditBudget=semanticPlan?.pending?3:4;
  const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
