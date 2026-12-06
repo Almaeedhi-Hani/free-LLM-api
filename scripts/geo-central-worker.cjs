@@ -117,13 +117,14 @@ async function run(env,workers,slot){
   if(m?.slot===previous){const brief=researchBrief(m);if(brief)report.review.research_previous={slot:previous,...brief};}
  }catch{}
 
- let catalog=[];
+ let catalog=[];const skillFiles=new Map();
  for(const name of SKILLS){
   const file=path.join(root,'.opencode','skills',name,'SKILL.md');
-  try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16000){catalog=null;break;}catalog.push({name,sha256:skillVersion(fs.readFileSync(file))});}
+  try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16000){catalog=null;break;}const raw=fs.readFileSync(file);catalog.push({name,sha256:skillVersion(raw)});skillFiles.set(name,raw.toString('utf8'));}
   catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
  }
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
+ report.review.skill_learning.improvement_trial=require('../src/lib/geo-skill-trial.cjs').buildSkillTrial({slot,current:report,history:learningRows,historyAvailable,skillFiles:catalog?skillFiles:null,commit:env.GITHUB_SHA});
  report.review.strategy_learning=require('../src/lib/geo-strategy-learning.cjs').buildStrategy({slot,current:report,history:learningRows,historyAvailable});
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
  // The web app sends the existing Telegram notification from the stored
