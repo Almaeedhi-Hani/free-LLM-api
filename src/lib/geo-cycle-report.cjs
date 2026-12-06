@@ -8,6 +8,8 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
  const audited=['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a:{};
  const translated=t?.storageConfirmed===true||t?.status==='translations_saved'?t:{};
  const rows=['🧠 تقرير الجودة والتعلم',time(now)+' | توقيت السعودية','','🔎 فحص المحتوى',status(label,a?.status),'• تمت مراجعة: '+n(audited.reviewed)+' من '+n(audited.selected),'• إصلاحات محفوظة: '+n(audited.repaired),'• غير محسومة: '+n(audited.uncertain),'• متبقية للفحص: '+n(audited.remaining),'• الطلبات: نموذج '+n(a?.status==='audit_unavailable'?null:a?.requests)+'، بحث '+n(a?.status==='audit_unavailable'?null:a?.searchRequests)];
+ const aq=audited.audit_quality;
+ if(aq?.version===1&&aq.confirmed===true&&aq.counts){const q=aq.counts;rows.push('• سليم بحسب النموذج: '+n(q.model_no_issue),'• أدلة غير متاحة: '+n(q.source_unavailable),'• غير حاسم: '+n(q.model_uncertain)+' | بلا حكم: '+n(q.no_verdict),'• إصلاح لم يُحفظ: '+n(q.rewrite_not_saved));}
  if(t)rows.push('','🌐 الترجمة','• محفوظة: '+n(translated.created)+' من '+n(t.selected),'• تحديثات: '+n(translated.updated),'• متبقية: '+n(translated.remainingMissing),'• طلبات النموذج: '+n(t.status==='translation_unavailable'?null:t.requests));
  if(g)rows.push('','🎯 الأهداف والذاكرة','• أغلقت بدليل: '+n(g.status==='checked'?g.closed:null),'• مفتوحة وقت الفحص: '+n(g.active),'• جاهزة للتنفيذ: '+n(g.portfolio?.actionable),'• تحتاج تحديد نطاق: '+n(g.portfolio?.needs_scope),'• حفظ التصنيف: '+(g.portfolio_saved===true?'مؤكد':'غير مؤكد'));
  rows.push('','📈 تعلم اليوم');
@@ -32,6 +34,9 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
    else if(trial.status==='candidate_already_in_repository')rows.push('• مرشح التطوير: موجود في المستودع');
    else rows.push('• اختبار المرشح: غير مكتمل');
   }
+  const exp=l.audit_experiment;
+  if(exp?.version===1){rows.push('• قياس المهارة: '+(exp.status==='baseline_ready_review_required'?'خط أساس جاهز للمراجعة':exp.status==='observed_improvement_review_required'?'تحسن مرصود يحتاج مراجعة':exp.status==='no_improvement_review_required'?'لم يتحقق التحسن المطلوب':exp.status==='collecting_after'?'جمع نتائج النسخة الجديدة':exp.status==='collecting_baseline'?'جمع خط الأساس':'لا توجد عينة مؤكدة'),'• دورات الأساس: '+n(exp.baseline?.cycles)+' | المقارنة: '+n(exp.after?.cycles));
+   if(exp.comparable)rows.push('• نتائج محسومة/طلب: '+exp.baseline.yield_per_request+' ← '+exp.after.yield_per_request+' (ليست إثباتًا سببيًا)');}
   rows.push('• التنزيل الخارجي: غير مفعّل');
  }else rows.push('• لا توجد قياسات مهارية في سجل الدورة');
  if(r)rows.push('','🔬 البحث — الدورة السابقة',time(r.slot),'• لغات حللت: '+n(r.locales)+' من 3','• الطلبات: '+n(r.requests),'• مسودات: '+n(r.drafts)+'، محتوى تحريري: '+n(r.editorial),'• OpenCode: '+n(r.agent_structured)+' من '+n(r.agent_attempts)+' مقترحات هيكلية','• المهارات: '+(Array.isArray(r.skills)&&r.skills.length?r.skills.map(x=>shortNames[x]||x).join('، '):'غير مرصودة'));
