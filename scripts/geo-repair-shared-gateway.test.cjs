@@ -163,6 +163,18 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const tp=JSON.parse(g.buildTranslationPrompt(translations));
  assert.deepEqual(tp.entries,translations);
  assert(tp.task.includes('Never add or remove claims'));
+ assert(tp.task.includes('localization-only task'));
+ assert(tp.task.includes('do not demand new sources or evidence IDs'));
+ assert(tp.task.includes('omit only that slot'));
+ assert.deepEqual(tp.entries.map(e=>e.fields),translations.map(e=>e.fields));
+
+ const diagnostic=await g.runRepairs({entries:translations,mode:'translation',maxRequests:1,env:{...keyEnv,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
+  opts.onRequest();return {data:{...fixture,goals:[{slot:0,fields:['short']},{slot:9,fields:['wrong slot']}]}};
+ },proposalReview:assert.fail});
+ assert.equal(diagnostic.attempts[0].raw_goal_count,2);
+ assert.equal(diagnostic.attempts[0].returned_slots,1);
+ assert.deepEqual(diagnostic.attempts[0].rejection_codes,['translation_fields_invalid']);
+ assert.equal(diagnostic.proposals.length,0);
  const incomplete={...fixture,goals:[{slot:0,fields:['short']} ]};
  assert.deepEqual(g.usableTranslations([{data:incomplete}],translations),[]);
  const translated={...fixture,goals:[{slot:0,fields:['عنوان الدليل','ملخص 100 ريال','النص الكامل والقيود','عنوان القسم','نص القسم']}]};
