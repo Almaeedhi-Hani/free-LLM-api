@@ -80,6 +80,10 @@ jobs:
           npx tsc src/lib/keyword-relevance-eval.ts --outDir .phase3-eval-build --module commonjs --target es2020 --lib es2020,dom --moduleResolution node --esModuleInterop --skipLibCheck --strict --types node
           node scripts/v3-phase3-review-gates.test.cjs
           node scripts/v3-phase3-technical-gates.test.cjs
+      - name: Published editorial bulk action regression
+        run: |
+          npx tsc src/lib/admin-published-batch.ts --outDir .published-batch-test-build --module commonjs --target es2020 --skipLibCheck --strict --types node
+          node scripts/admin-published-batch.test.cjs
       - name: Content storage tests
         run: npm run test:storage
       - name: Cron guard tests
