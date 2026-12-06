@@ -19,7 +19,7 @@ export default function GeoEngineMonitor({secret,runs,competitors,keywords,oppor
   const [workflow,setWorkflow]=useState<{configured?:boolean;
     schedule?:{cadence:string;cron_utc:string;saudi_time:string;transitionSaudi:string;time_zone:string;state:string;active:boolean|null};
     llmIndex?:{available:boolean;url:string;runs:Array<{id:number;status:string;conclusion:string|null;html_url?:string}>};
-    strategyLearning?:{level:number|null;slot:string;levels:{level:number;name:string;status:string}[];metrics:Record<string,number|null>;decisions:{id:string;title:string;status:string;metric:string;current:number|null;target:string}[]};
+    strategyLearning?:{level:number|null;slot:string;levels:{level:number;name:string;status:string}[];metrics:Record<string,number|null>;decisions:{id:string;title:string;status:string;metric:string;current:number|null;target:string;baseline?:number|null;observations?:number;last_value?:number|null;observed_this_cycle?:boolean}[]};
     lastAnalysis?:{lastRun:string|null;status:string;available:boolean;languages:Record<string,string>};
     runs?:Array<{id:number;status:string;conclusion:string|null;created_at?:string;html_url?:string}>;message?:string}>({});
   const [busy,setBusy]=useState(false);
@@ -75,7 +75,7 @@ export default function GeoEngineMonitor({secret,runs,competitors,keywords,oppor
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">{workflow.strategyLearning.levels.map(v=><div key={v.level} className="rounded-lg border p-2 text-sm"><strong>{v.level}. {v.name}</strong><p>{v.status==='met'?'متحقق':v.status==='not_met'?'لم يتحقق':'بانتظار دليل'}</p></div>)}</div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{([['coverage','تغطية الدورات'],['named_loads','توثيق المهارات'],['translation_completion','اكتمال الترجمة'],['audit_repair','إصلاح / مراجعة'],['goal_actionable','الأهداف القابلة للتنفيذ']] as const).map(([k,label])=><div key={k} className="rounded-lg border p-2 text-sm">{label}<div className="text-xl font-bold">{workflow.strategyLearning!.metrics[k]==null?'غير متاح':workflow.strategyLearning!.metrics[k]+'%'}</div></div>)}</div>
       <h4 className="font-semibold">قرارات مقترحة ومتابعة الأثر</h4>
-      {workflow.strategyLearning.decisions.map(d=><div key={d.id} className="border-t pt-2 text-sm"><strong>{d.title}</strong><p>{d.status==='monitoring'?'مطبق — قيد القياس':d.status==='observed_improvement'?'تحسن مرصود':'يحتاج اعتمادًا'}</p><p>{d.metric}: {d.current??'غير متاح'}</p><p className="text-slate-500">{d.target}</p></div>)}
+      {workflow.strategyLearning.decisions.map(d=><div key={d.id} className="border-t pt-2 text-sm"><strong>{d.title}</strong><p>{d.status==='monitoring'?'مطبق — قيد القياس':d.status==='observed_improvement'?'تحسن مرصود':d.status==='awaiting_observation'?'بانتظار قياس جديد':d.status==='combined_into_experiment'?'مدمج في تجربة الترجمة':'يحتاج اعتمادًا'}</p><p>{d.metric}: {d.current??'غير متاح'} — الأساس: {d.baseline??'غير متاح'}</p><p>مرات الرصد: {d.observations??'غير متاح'}{d.observed_this_cycle===false?' — آخر قيمة مرصودة: '+(d.last_value??'غير متاح'):''}</p><p className="text-slate-500">{d.target}</p></div>)}
       </>}
     </div>
     <div className="rounded-lg border p-3 space-y-2">

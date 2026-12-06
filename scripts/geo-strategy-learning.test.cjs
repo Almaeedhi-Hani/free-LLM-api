@@ -14,3 +14,22 @@ assert.equal(incomplete.level,2);assert.equal(incomplete.translation_experiment.
 assert.equal(buildStrategy({slot,current:{},history:[]}).level,null);
 const blocked=buildStrategy({slot,current:m(0,REVISION),history,historyAvailable:false});assert.equal(blocked.translation_experiment.observed_improvement,false);
 console.log('PASS evidence-based maturity, bounded approved translation experiment, comparable observations, unknown data and strategic recommendations');
+
+const previousSlot='2026-12-06T06:00:00Z';
+const nextSlot='2026-12-06T09:00:00Z';
+const previousState=m(5,REVISION);
+previousState.review.strategy_learning=s;
+const next=m(4,REVISION);
+next.review.goal_progress={status:'unavailable'};
+next.audit={status:'audit_unavailable',reviewed:0,repaired:0,uncertain:0};
+next.review.skill_learning.proposals=[];
+const tracked=buildStrategy({slot:nextSlot,current:next,history:[...history,row(previousSlot,previousState)],historyAvailable:true});
+const stale=tracked.decisions.find(d=>d.id==='goal-scope');
+assert(stale);assert.equal(stale.status,'awaiting_observation');assert.equal(stale.current,null);assert.equal(stale.last_value,284);assert.equal(stale.first_seen,previousSlot);assert.equal(stale.observations,1);
+assert(strategyText(tracked,'memory').includes('آخر قيمة مرصودة: 284'));
+const nextObserved=m(4,REVISION);
+nextObserved.review.goal_progress.portfolio.needs_scope=280;
+const continued=buildStrategy({slot:nextSlot,current:nextObserved,history:[...history,row(previousSlot,previousState)],historyAvailable:true}).decisions.find(d=>d.id==='goal-scope');
+assert.equal(continued.baseline,284);assert.equal(continued.current,280);assert.equal(continued.observations,2);assert.equal(continued.first_seen,previousSlot);
+assert.equal(continued.status,'review_required');
+console.log('PASS persistent recommendation history and no fabricated resolution on missing observations');
