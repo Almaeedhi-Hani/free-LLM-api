@@ -12,7 +12,7 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
  if(aq?.version===1&&aq.confirmed===true&&aq.counts){const q=aq.counts;rows.push('• سليم بحسب النموذج: '+n(q.model_no_issue),'• أدلة غير متاحة: '+n(q.source_unavailable),'• غير حاسم: '+n(q.model_uncertain)+' | بلا حكم: '+n(q.no_verdict),'• إصلاح لم يُحفظ: '+n(q.rewrite_not_saved));}
  if(t)rows.push('','🌐 الترجمة','• محفوظة: '+n(translated.created)+' من '+n(t.selected),'• تحديثات: '+n(translated.updated),'• متبقية: '+n(translated.remainingMissing),'• طلبات النموذج: '+n(t.status==='translation_unavailable'?null:t.requests));
  if(g)rows.push('','🎯 الأهداف والذاكرة','• أغلقت بدليل: '+n(g.status==='checked'?g.closed:null),'• مفتوحة وقت الفحص: '+n(g.active),'• جاهزة للتنفيذ: '+n(g.portfolio?.actionable),'• تحتاج تحديد نطاق: '+n(g.portfolio?.needs_scope),'• حفظ التصنيف: '+(g.portfolio_saved===true?'مؤكد':'غير مؤكد'));
- if(g?.portfolio_saved===true&&Number.isSafeInteger(g.scope_proposals))rows.push('• مقترحات تحديد النطاق المحفوظة: '+n(g.scope_proposals));
+ if(g?.portfolio_saved===true&&Number.isSafeInteger(g.scope_proposals))rows.push('• مقترحات تحديد النطاق المحفوظة: '+n(g.scope_proposals)+(Number.isSafeInteger(g.scope_review_queue)?' | للمراجعة الآن: '+n(g.scope_review_queue):''));
  rows.push('','📈 تعلم اليوم');
  if(l?.version===1){
   const c=l.current||{},u=l.skill_usage||{},p=l.previous||{};
@@ -32,7 +32,7 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
   rows.push(l.history_available?'• مقترحات تطوير موثقة: '+ps.length+' (تحتاج اعتمادًا)':'• المقترحات: التاريخ غير متاح');
   const trial=l.improvement_trial;
   if(trial?.version===1){
-   if(trial.candidate?.contract_passed===true)rows.push('• مرشح تطوير: '+(shortNames[trial.candidate.skill]||trial.candidate.skill),'• اختبار البنية: '+n(trial.candidate.trial?.passed)+' من '+n(trial.candidate.trial?.total)+' (3 لغات)','• أداء النموذج: لم يُختبر','• الاعتماد والتفعيل: بانتظار المراجعة');
+   if(trial.candidate?.contract_passed===true)rows.push('• مرشح تطوير: '+(shortNames[trial.candidate.skill]||trial.candidate.skill),'• اختبار البنية: '+n(trial.candidate.trial?.passed)+' من '+n(trial.candidate.trial?.total)+' (3 لغات)',(l.semantic_trial?.comparison?.complete?'• أداء النموذج: مقارنة معزولة مكتملة للمراجعة':l.semantic_trial?.comparison?'• أداء النموذج: اختبار معزول جزئي':'• أداء النموذج: لم يُختبر'),'• الاعتماد والتفعيل: بانتظار المراجعة');
    else if(trial.status==='awaiting_evidence')rows.push('• مرشحات الاختبار: أدلة غير كافية');
    else if(trial.status==='candidate_already_in_repository')rows.push('• مرشح التطوير: موجود في المستودع');
    else rows.push('• اختبار المرشح: غير مكتمل');
@@ -43,7 +43,7 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
    if(exp.recommendation==='request_revert_to_base_hash')rows.push('• القرار: مراجعة التراجع إلى النسخة الأصلية');
    if(exp.comparable)rows.push('• نتائج محسومة/طلب: '+exp.baseline.yield_per_request+' ← '+exp.after.yield_per_request+' (ليست إثباتًا سببيًا)');}
   const sem=l.semantic_trial?.comparison;
-  if(sem)rows.push('• اختبار سلوكي معزول: الأساس '+n(sem.baseline)+'/'+n(sem.baseline_batches*3)+'، المرشح '+n(sem.candidate)+'/'+n(sem.candidate_batches*3)+' | '+(sem.complete?'مكتمل للمراجعة':'جمع عينات'));
+  if(sem)rows.push('• اختبار سلوكي معزول: الأساس '+n(sem.baseline)+'/'+n(sem.baseline_batches*3)+'، المرشح '+n(sem.candidate)+'/'+n(sem.candidate_batches*3)+' | '+(sem.complete?'مكتمل للمراجعة':sem.finished?'غير مكتمل — توقفت المحاولات':'جمع عينات'));
   const b=l.business_evidence;
   if(b?.version===1)rows.push('','📊 الأثر المسجل (28 يومًا)','• ظهور '+n(b.current?.impressions)+'، نقرات '+n(b.current?.clicks)+' | تغطية '+n(b.current?.finalized_days)+'/28','• طلبات محفوظة '+n(b.recorded_leads_28d)+'، استشهادات موثقة '+n(b.documented_ai_cited_28d),'• '+(b.comparable?'مقارنة مكتملة؛ دون إثبات السببية':'لا مقارنة مؤكدة بعد'));
   rows.push('• التنزيل الخارجي: غير مفعّل');
