@@ -203,7 +203,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
  }
  const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set(),performance=Object.create(null);let iteration=0,agentAttempted=false;
  const routingFlag=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED;
- const translationAdaptive=mode==='translation'&&routingFlag!=='false';
+ const translationAdaptive=mode==='translation'&&routingFlag==='true';
  const adaptive=routingFlag==='true'||translationAdaptive;
  if(adaptive)for(const id of ['groq','gemini','openrouter']){const h=options.historicalPerformance?.[id];if(h&&Number.isSafeInteger(h.attempted)&&h.attempted>0&&h.attempted<=128&&Number.isSafeInteger(h.accepted)&&h.accepted>=0&&h.accepted<=h.attempted&&Number.isFinite(h.latencyMs)&&h.latencyMs>=0&&h.latencyMs<=85000)performance[id]={...h};}
  while(queue.length&&out.requests<budget&&Date.now()+5000<stop&&iteration++<entries.length*3){
