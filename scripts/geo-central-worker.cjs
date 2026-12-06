@@ -125,7 +125,14 @@ async function run(env,workers,slot){
  }
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
  report.review.skill_learning.improvement_trial=require('../src/lib/geo-skill-trial.cjs').buildSkillTrial({slot,current:report,history:learningRows,historyAvailable,skillFiles:catalog?skillFiles:null,commit:env.GITHUB_SHA});
- report.review.skill_learning.audit_experiment=require('../src/lib/geo-audit-experiment.cjs').buildAuditExperiment({slot,current:report,history:learningRows,historyAvailable});
+ let persistedLedgerRow;
+ if(historyAvailable&&!learningRows.some(r=>r?.metadata?.review?.skill_learning?.audit_experiment?.ledger?.version===1)){
+  try{
+   const prior=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&metadata->review->skill_learning->audit_experiment->ledger->>version=eq.1&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.desc&limit=1');
+   if(Array.isArray(prior)&&prior.length===1)persistedLedgerRow=prior[0];
+  }catch{historyAvailable=false;}
+ }
+ report.review.skill_learning.audit_experiment=require('../src/lib/geo-audit-experiment.cjs').buildAuditExperiment({slot,current:report,history:learningRows,historyAvailable,persistedLedgerRow});
  report.review.strategy_learning=require('../src/lib/geo-strategy-learning.cjs').buildStrategy({slot,current:report,history:learningRows,historyAvailable});
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
  // The web app sends the existing Telegram notification from the stored
