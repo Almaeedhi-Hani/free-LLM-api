@@ -418,7 +418,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={evidence_revision:'claim-facet-retrieval-v1',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now,true);
