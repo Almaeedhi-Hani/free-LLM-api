@@ -404,6 +404,8 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const saved=meta(candidate,true);saved.review.skill_learning.audit_experiment=out;
  const later=buildAuditExperiment({slot:slot(20),current:meta(candidate,true),history:[row(19,saved)],historyAvailable:true});
  assert.equal(later.baseline_frozen,true);assert.deepEqual(later.baseline.slots,out.baseline.slots);assert.equal(later.after.cycles,4);
+ const recovered=buildAuditExperiment({slot:slot(40),current:meta(candidate,true),history:[],historyAvailable:true,persistedLedgerRow:row(19,saved)});
+ assert.equal(recovered.baseline_frozen,true);assert.deepEqual(recovered.baseline.slots,out.baseline.slots);assert.equal(recovered.after.cycles,4);
  const rolled=buildAuditExperiment({slot:slot(20),current:meta(base,false),history:[row(19,saved)],historyAvailable:true});
  assert.equal(rolled.status,'base_restored_review_required');assert.equal(rolled.comparable,false);
  const bad=JSON.parse(JSON.stringify(saved));bad.review.skill_learning.audit_experiment.ledger.samples[0].counts.model_no_issue=999;
