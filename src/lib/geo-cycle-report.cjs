@@ -42,6 +42,10 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
    if(exp.baseline_frozen)rows.push('• خط الأساس: محفوظ ببصمة النسخة');
    if(exp.recommendation==='request_revert_to_base_hash')rows.push('• القرار: مراجعة التراجع إلى النسخة الأصلية');
    if(exp.comparable)rows.push('• نتائج محسومة/طلب: '+exp.baseline.yield_per_request+' ← '+exp.after.yield_per_request+' (ليست إثباتًا سببيًا)');}
+  const sem=l.semantic_trial?.comparison;
+  if(sem)rows.push('• اختبار سلوكي معزول: الأساس '+n(sem.baseline)+'/'+n(sem.baseline_batches*3)+'، المرشح '+n(sem.candidate)+'/'+n(sem.candidate_batches*3)+' | '+(sem.complete?'مكتمل للمراجعة':'جمع عينات'));
+  const b=l.business_evidence;
+  if(b?.version===1)rows.push('','📊 الأثر المسجل (28 يومًا)','• ظهور '+n(b.current?.impressions)+'، نقرات '+n(b.current?.clicks)+' | تغطية '+n(b.current?.finalized_days)+'/28','• طلبات محفوظة '+n(b.recorded_leads_28d)+'، استشهادات موثقة '+n(b.documented_ai_cited_28d),'• '+(b.comparable?'مقارنة مكتملة؛ دون إثبات السببية':'لا مقارنة مؤكدة بعد'));
   rows.push('• التنزيل الخارجي: غير مفعّل');
  }else rows.push('• لا توجد قياسات مهارية في سجل الدورة');
  if(r)rows.push('','🔬 البحث — الدورة السابقة',time(r.slot),'• لغات حللت: '+n(r.locales)+' من 3','• الطلبات: '+n(r.requests),'• مسودات: '+n(r.drafts)+'، محتوى تحريري: '+n(r.editorial),'• OpenCode: '+n(r.agent_structured)+' من '+n(r.agent_attempts)+' مقترحات هيكلية','• المهارات: '+(Array.isArray(r.skills)&&r.skills.length?r.skills.map(x=>shortNames[x]||x).join('، '):'غير مرصودة'));
@@ -54,6 +58,6 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
 // transmission. Other bot messages retain their existing plain-text format.
 const escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function cycleHtml(plain){
- return String(plain).split('\n').map(line=>/^(🧠|🔎|🌐|🎯|📈|🛠|🔬|⚙️|⚠️) /.test(line)?'<b>'+escapeHtml(line)+'</b>':escapeHtml(line)).join('\n');
+ return String(plain).split('\n').map(line=>/^(🧠|🔎|🌐|🎯|📈|🛠|🔬|⚙️|⚠️|📊) /.test(line)?'<b>'+escapeHtml(line)+'</b>':escapeHtml(line)).join('\n');
 }
 module.exports={formatCycleReport,cycleHtml};
