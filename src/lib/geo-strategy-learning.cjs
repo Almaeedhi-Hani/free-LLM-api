@@ -1,0 +1,77 @@
+'use strict';
+// Deterministic, evidence-only decision ledger. Manual owner instructions are
+// not executable code. A proposed action is not an approved or completed action.
+const REVISION='translation-complete-fields-v1';
+const TRANSLATION_RULE='Before answering, check each supplied slot ID exactly once, field count/order and each field_lengths bound. Translate all fields without padding. If a slot cannot be completed safely, omit it rather than inventing content. Never omit a field inside an emitted slot.';
+const nat=x=>Number.isSafeInteger(x)&&x>=0;
+const rate=(a,b)=>nat(a)&&nat(b)&&b>0?Math.round(a/b*1000)/10:null;
+const complete=(l,k)=>nat(l?.current?.cycles)&&l.current.cycles>0&&l.current[k]?.known===l.current.cycles&&nat(l.current[k]?.value)?l.current[k].value:null;
+const slotMs=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(s)&&Date.parse(s)%10800000===0?Date.parse(s):NaN;
+const names=['التسجيل','التحليل','التعلم المثبت','التطوير الذاتي','التحسين المستمر'];
+function records(slot,current,history){
+ const now=slotMs(slot),map=new Map();
+ for(const row of Array.isArray(history)?history.slice(0,32):[]){
+  const t=slotMs(row?.entity_id),at=Date.parse(row?.created_at);
+  if(Number.isFinite(t)&&t<now&&t>=now-172800000&&at>=t&&at<t+10800000&&at<=now&&row.metadata&&!map.has(t))map.set(t,row.metadata);
+ }
+ if(Number.isFinite(now))map.set(now,current);
+ return [...map].sort((a,b)=>a[0]-b[0]);
+}
+function sample(m){
+ const t=m?.review?.translation;
+ if(t?.storageConfirmed!==true||!nat(t.created)||!nat(t.updated)||!nat(t.requests)||!t.requests||!nat(t.selected)||!t.selected||t.created+t.updated>t.selected)return null;
+ return {saved:t.created+t.updated,requests:t.requests,selected:t.selected,revision:t.strategy_revision===REVISION?REVISION:null};
+}
+function aggregate(rows){
+ if(!rows.length)return null;
+ const s=rows.reduce((a,x)=>({saved:a.saved+x.saved,requests:a.requests+x.requests,selected:a.selected+x.selected}),{saved:0,requests:0,selected:0});
+ return {...s,cycles:rows.length,per_request:Math.round(s.saved/s.requests*100)/100,completion:rate(s.saved,s.selected)};
+}
+function buildStrategy({slot,current,history,historyAvailable}){
+ const l=current?.review?.skill_learning,g=current?.review?.goal_progress,a=current?.audit,t=current?.review?.translation;
+ const rows=records(slot,current,history);
+ const samples=rows.map(([ms,m])=>({ms,value:sample(m)})).filter(x=>x.value);
+ const first=samples.find(x=>x.value.revision===REVISION);
+ // Freeze the pre-change baseline in the protected receipt, so a rolling
+ // history window never silently replaces it. Do not infer a legacy save.
+ const previous=rows.slice(0,-1).reverse().map(([,m])=>m?.review?.strategy_learning?.translation_experiment).find(e=>e?.revision===REVISION&&Number.isFinite(slotMs(e.first_slot))&&slotMs(e.first_slot)<slotMs(slot)&&e.baseline&&nat(e.baseline.cycles)&&e.baseline.cycles>=3&&e.baseline.cycles<=4&&nat(e.baseline.saved)&&nat(e.baseline.requests)&&e.baseline.requests>0&&nat(e.baseline.selected)&&e.baseline.selected>=e.baseline.saved);
+ const baseline=previous?aggregate([{saved:previous.baseline.saved,requests:previous.baseline.requests,selected:previous.baseline.selected}]):aggregate(first?samples.filter(x=>x.ms<first.ms&&x.value.revision===null).slice(-4).map(x=>x.value):[]);
+ if(previous&&baseline)baseline.cycles=previous.baseline.cycles;
+ const after=aggregate(samples.filter(x=>x.value.revision===REVISION).slice(-4).map(x=>x.value));
+ const comparable=!!historyAvailable&&!!baseline&&baseline.cycles>=3&&!!after&&after.cycles>=3;
+ // Same max budget, no claim of causal proof; observed improvement must
+ // satisfy both yield and completion, with no greater requests per cycle.
+ const improved=comparable&&after.saved*baseline.requests>baseline.saved*after.requests&&after.saved*baseline.selected>=baseline.saved*after.selected&&after.requests*baseline.cycles<=baseline.requests*after.cycles;
+ const exp={revision:REVISION,first_slot:previous?.first_slot||(first?new Date(first.ms).toISOString().replace('.000Z','Z'):null),baseline,after,comparable,observed_improvement:!!improved};
+ const metrics={coverage:rate(l?.current?.cycles,l?.expected_cycles),named_loads:nat(l?.skill_usage?.loads)&&nat(l?.skill_usage?.unnamed_loads)&&l.skill_usage.unnamed_loads<=l.skill_usage.loads?rate(l.skill_usage.loads-l.skill_usage.unnamed_loads,l.skill_usage.loads):null,translation_completion:rate(complete(l,'translations'),complete(l,'translation_selected')),audit_repair:rate(complete(l,'audit_repaired'),complete(l,'audit_reviewed')),goal_actionable:rate(g?.portfolio?.actionable,g?.portfolio?.reviewed),translation_per_request:null};
+ const tr=complete(l,'translations'),req=complete(l,'translation_requests');
+ if(nat(tr)&&nat(req)&&req>0)metrics.translation_per_request=Math.round(tr/req*100)/100;
+ const decisions=[];
+ if(first||previous)decisions.push({id:'translation-complete-fields',title:'استكمال حقول وعناصر الترجمة',status:improved?'observed_improvement':'monitoring',action:'تطبيق قواعد اكتمال الحقول ومعرفات العناصر في الترجمة الحالية',metric:'ترجمات محفوظة لكل طلب',baseline:baseline?.per_request??null,current:after?.per_request??null,target:'زيادة العائد دون زيادة الطلبات، مع عدم انخفاض نسبة الاكتمال',evidence:exp.first_slot});
+ if(Array.isArray(l?.proposals))for(const p of l.proposals.slice(0,3)){
+  if(['translation_editorial_schema','translation_slot_missing'].includes(p.reason)&&decisions.some(x=>x.id==='translation-complete-fields'))continue;
+  if(!['translation_editorial_schema','translation_slot_missing','audit_all_uncertain'].includes(p.reason)||!nat(p.cycles)||p.cycles<2)continue;
+  decisions.push({id:p.reason,title:({translation_editorial_schema:'مطابقة البنية التحريرية',translation_slot_missing:'اكتمال عناصر الترجمة',audit_all_uncertain:'تحسين الأدلة للفحص'})[p.reason],status:'review_required',action:'مراجعة واختبار التحسين قبل الاعتماد',metric:'دورات تكرار المشكلة',baseline:null,current:p.cycles,target:'انخفاض تكرار المشكلة مع حفظ ضوابط الجودة',evidence:slot});
+ }
+ if(nat(a?.reviewed)&&a.reviewed>0&&a.repaired===0&&nat(a.uncertain)&&a.uncertain>0&&['saved_skill_audit','saved_partial_audit'].includes(a.status))decisions.push({id:'audit-evidence',title:'حل نتائج الفحص غير المحسومة',status:'review_required',action:'راجع الأدلة الرسمية وملاءمة المقتطفات قبل أي إعادة كتابة',metric:'عناصر غير محسومة في الدورة',baseline:null,current:a.uncertain,target:'انخفاض عدم الحسم دون اختلاق تصحيحات',evidence:slot});
+ if(g?.portfolio_saved===true&&nat(g.portfolio?.needs_scope)&&g.portfolio.needs_scope>0)decisions.push({id:'goal-scope',title:'تحديد نطاق الأهداف القديمة',status:'review_required',action:'اعتمد نطاقًا ومعيار نجاح لكل هدف مؤهل دون حذف الأهداف',metric:'أهداف تحتاج تحديد نطاق',baseline:null,current:g.portfolio.needs_scope,target:'تقليل الأهداف غير المحددة بدليل',evidence:slot});
+ const recording=l?.version===1&&l.current?.cycles>0;
+ const analysis=recording&&l.history_available===true&&(Array.isArray(l.proposals)&&l.proposals.length>0||rows.slice(0,-1).some(([,m])=>m?.review?.strategy_learning?.level>=2));
+ // Level 4 needs an independently verified self-developed change; level 5
+ // needs measured external impact. Neither is implied by a human-approved PR.
+ const level=!recording?null:!analysis?1:improved?3:2;
+ return {version:1,slot,level,levels:names.map((name,i)=>({level:i+1,name,status:level===null?'unknown':i+1<=level?'met':i===2&&comparable?'not_met':'pending'})),metrics,decisions,translation_experiment:exp,policy:'bounded_approved_translation_and_review_only',added_inference_requests:0};
+}
+const show=x=>typeof x==='number'&&Number.isFinite(x)?String(x):'غير متاح';
+const states={review_required:'يحتاج اعتمادًا',monitoring:'مطبق — قيد القياس',observed_improvement:'تحسن مرصود (ليس إثباتًا سببيًا)'};
+function strategyText(s,kind='advice'){
+ if(s?.version!==1)return 'لا توجد قياسات استراتيجية جديدة مؤكدة بعد.';
+ const rows=['📈 نضج التعلم: '+(s.level===null?'غير متاح':s.level+' من 5 — '+names[s.level-1]),'آخر دورة: '+s.slot.replace('T',' ').replace('Z',' UTC')];
+ if(kind==='memory')rows.push('','🧠 سجل توصيات النظام (ليس قرارات المالك)');
+ else rows.push('','🎯 الأولويات المقاسة');
+ for(const d of (s.decisions||[]).slice(0,5))rows.push('',d.title+' — '+(states[d.status]||'غير مؤكد'),'المؤشر: '+d.metric+' — '+show(d.current),'المطلوب: '+d.target);
+ if(!s.decisions?.length)rows.push('لا توجد توصية مستوفية للأدلة في هذه الدورة.');
+ rows.push('','لا تُنفّذ النصوص الحرة تلقائيًا.');
+ return rows.join('\n');
+}
+module.exports={REVISION,TRANSLATION_RULE,buildStrategy,strategyText};

@@ -55,6 +55,7 @@ function tally(rows){
  const t=m=>m?.review?.translation,a=m=>m?.audit,g=m=>m?.review?.goal_progress;
  return {cycles:rows.length,
   translations:sumKnown(rows,m=>t(m)?.storageConfirmed===true?t(m).created:null),
+  translation_selected:sumKnown(rows,m=>t(m)?.storageConfirmed===true?t(m).selected:null),
   translation_updates:sumKnown(rows,m=>t(m)?.storageConfirmed===true?t(m).updated:null),
   translation_requests:sumKnown(rows,m=>t(m)?.requests),
   audit_reviewed:sumKnown(rows,m=>['saved_skill_audit','saved_partial_audit'].includes(a(m)?.status)?a(m).reviewed:null),

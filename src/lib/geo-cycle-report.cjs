@@ -4,7 +4,7 @@ const metric=(v,cycles)=>v&&Number.isSafeInteger(v.value)&&v.known===cycles?n(v.
 const status=(fn,v)=>typeof v==='string'?fn(v):'غير مؤكد';
 const shortNames={'content-strategy':'استراتيجية المحتوى','evidence-verification':'التحقق من الأدلة','growth-learning':'التعلم من النتائج'};
 const time=now=>new Date(Date.parse(now)+10800000).toISOString().slice(0,16).replace('T',' ');
-function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,research:r,credit,tavily,geminiText,label=x=>x}){
+function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,research:r,strategy:s,credit,tavily,geminiText,label=x=>x}){
  const audited=['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a:{};
  const translated=t?.storageConfirmed===true||t?.status==='translations_saved'?t:{};
  const rows=['🧠 تقرير الجودة والتعلم',time(now)+' | توقيت السعودية','','🔎 فحص المحتوى',status(label,a?.status),'• تمت مراجعة: '+n(audited.reviewed)+' من '+n(audited.selected),'• إصلاحات محفوظة: '+n(audited.repaired),'• غير محسومة: '+n(audited.uncertain),'• متبقية للفحص: '+n(audited.remaining),'• الطلبات: نموذج '+n(a?.status==='audit_unavailable'?null:a?.requests)+'، بحث '+n(a?.status==='audit_unavailable'?null:a?.searchRequests)];
@@ -16,6 +16,7 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
   rows.push('• الدورات: '+n(c.cycles)+' من '+n(l.expected_cycles),'• ترجمة: '+metric(c.translations,c.cycles)+'، إصلاح: '+metric(c.audit_repaired,c.cycles),'• أهداف منجزة: '+metric(c.goals_closed,c.cycles));
   if(l.comparable&&c.translations?.known===c.cycles&&p.translations?.known===p.cycles)rows.push('• الترجمة: أمس '+n(p.translations.value)+'، اليوم '+n(c.translations.value));
   else rows.push('• مقارنة أمس: بيانات غير مكتملة');
+  if(s?.version===1)rows.push('• النضج: '+n(s.level)+' من 5','• اكتمال الترجمة: '+(s.metrics?.translation_completion==null?'غير متاح':s.metrics.translation_completion+'%'),'• توصيات استراتيجية: '+n(s.decisions?.length));
   rows.push('','🛠 مهارات الوكلاء','• مهارات المستودع: '+n(l.catalog_count),'• مرات التحميل: '+n(u.loads)+' (بلا اسم: '+n(u.unnamed_loads)+')');
   if(l.catalog_changes)rows.push('• منذ آخر رصد أمس: '+n(l.catalog_changes.added?.length)+' جديدة، '+n(l.catalog_changes.updated?.length)+' محدثة');
   else rows.push('• تغير المهارات: لا يوجد خط أساس');

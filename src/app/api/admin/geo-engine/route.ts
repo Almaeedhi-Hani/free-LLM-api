@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { getContent } from '@/lib/content-store';
+import {readStrategy} from '@/lib/geo-strategy-read';
 
 export const dynamic = 'force-dynamic';
 const repo = 'Almaeedhi-Hani/free-LLM-api';
@@ -48,6 +49,7 @@ export async function GET(req: NextRequest) {
     const languages=Object.fromEntries(['ar','en','zh'].map(lang=>
       [lang,allowed.has(fields[lang])?fields[lang]:'not_run']));
     return NextResponse.json({ configured: true,
+      strategyLearning:await readStrategy(),
       schedule: { cadence: 'every_10_minutes_production',
         cron_utc: '7-57/10 * * * *',
         saudi_time: 'كل 10 دقائق',

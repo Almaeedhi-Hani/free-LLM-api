@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {buildStrategy,strategyText,REVISION,TRANSLATION_RULE}=require('../src/lib/geo-strategy-learning.cjs');
+const slot='2026-12-06T06:00:00Z';
+const m=(saved,revision)=>({review:{translation:{storageConfirmed:true,created:saved,updated:0,selected:6,requests:4,strategy_revision:revision},skill_learning:{version:1,history_available:true,expected_cycles:4,current:{cycles:4,translations:{known:4,value:11},translation_selected:{known:4,value:24},translation_requests:{known:4,value:16}},proposals:[{reason:'translation_slot_missing',cycles:3}],skill_usage:{loads:8,unnamed_loads:2}},goal_progress:{portfolio_saved:true,portfolio:{actionable:1,reviewed:289,needs_scope:284}}},audit:{status:'saved_partial_audit',reviewed:4,repaired:0,uncertain:3}});
+const row=(s,metadata)=>({entity_id:s,created_at:s.replace(':00:00Z',':01:00Z'),metadata});
+const history=[row('2026-12-05T15:00:00Z',m(1)),row('2026-12-05T18:00:00Z',m(2)),row('2026-12-05T21:00:00Z',m(2)),row('2026-12-06T00:00:00Z',m(4,REVISION)),row('2026-12-06T03:00:00Z',m(4,REVISION))];
+const s=buildStrategy({slot,current:m(5,REVISION),history,historyAvailable:true});
+assert.equal(s.level,3);assert.equal(s.metrics.translation_completion,45.8);assert.equal(s.metrics.named_loads,75);assert.equal(s.translation_experiment.baseline.cycles,3);assert.equal(s.translation_experiment.after.cycles,3);
+assert(s.decisions.some(x=>x.status==='observed_improvement'));assert.equal(s.levels[3].status,'pending');assert.equal(s.added_inference_requests,0);
+assert(strategyText(s).includes('تحسن مرصود'));assert(TRANSLATION_RULE.includes('field_lengths'));
+const incomplete=buildStrategy({slot,current:m(5,REVISION),history:history.slice(0,2),historyAvailable:true});
+assert.equal(incomplete.level,2);assert.equal(incomplete.translation_experiment.comparable,false);
+assert.equal(buildStrategy({slot,current:{},history:[]}).level,null);
+const blocked=buildStrategy({slot,current:m(0,REVISION),history,historyAvailable:false});assert.equal(blocked.translation_experiment.observed_improvement,false);
+console.log('PASS evidence-based maturity, bounded approved translation experiment, comparable observations, unknown data and strategic recommendations');

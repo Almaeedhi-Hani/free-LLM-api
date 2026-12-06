@@ -125,7 +125,7 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  // Learning is a separate outcome: report confirmed central-cycle learning even when no audit was due.
  if(reviewEvidence.skill_learning||(audit.status!=='already_checked'&&audit.status!=='nothing_due')){
   const {formatCycleReport,cycleHtml}=require('./geo-cycle-report.cjs') as {formatCycleReport:(v:Record<string,unknown>)=>string;cycleHtml:(v:string)=>string};
-  candidates.unshift({key:'geo-post-skill-audit:'+Math.floor(Date.parse(now)/(3*3600000)),kind:'alert',html:true,text:cycleHtml(formatCycleReport({now,audit,translation,goals:goalProgress,learning:reviewEvidence.skill_learning,research:reviewEvidence.research_previous,credit:'Firecrawl: '+balance(credit),tavily:'Tavily: '+balance(tavily),geminiText,label:opsStatus}))});
+  candidates.unshift({key:'geo-post-skill-audit:'+Math.floor(Date.parse(now)/(3*3600000)),kind:'alert',html:true,text:cycleHtml(formatCycleReport({now,audit,translation,goals:goalProgress,learning:reviewEvidence.skill_learning,research:reviewEvidence.research_previous,strategy:reviewEvidence.strategy_learning,credit:'Firecrawl: '+balance(credit),tavily:'Tavily: '+balance(tavily),geminiText,label:opsStatus}))});
  }
  // Reuse the existing signed tick and delivery ledger, no new schedule.
  if(process.env.TELEGRAM_OPS_ADVANCED_ENABLED==='true'){
