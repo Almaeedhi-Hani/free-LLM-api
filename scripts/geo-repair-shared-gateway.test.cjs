@@ -377,3 +377,29 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(!unsafe.includes('سليم بحسب النموذج'));
  console.log('PASS saved audit outcomes separate missing evidence, no verdict, rejected rewrite, and model no-issue without factual verification claims');
 }
+
+{
+ const {buildAuditExperiment,sample}=require('../src/lib/geo-audit-experiment.cjs');
+ const {SKILLS}=require('../src/lib/geo-skill-learning.cjs');
+ const {summarizeAudit}=require('../src/lib/geo-audit-outcomes.cjs');
+ const base='a'.repeat(64),candidate='b'.repeat(64);
+ const trial={version:1,status:'contract_passed_review_required',candidate:{id:'audit-evidence-verdict-v1',skill:'evidence-verification',base_sha256:base,candidate_sha256:candidate,contract_passed:true}};
+ const slot=i=>new Date(Date.UTC(2026,11,6)+i*10800000).toISOString().replace('.000Z','Z');
+ const meta=(hash,good)=>{const records=['ar','en','zh'].map((locale,i)=>({locale,status:good||i===0?'no_issue_found':'uncertain',verdict:good||i===0?'no_issue_found':'uncertain'}));
+  return {audit:{status:good?'saved_skill_audit':'saved_partial_audit',selected:3,reviewed:3,requests:1,searchRequests:1,repaired:0,uncertain:good?0:2,audit_quality:summarizeAudit({records,selected:3,reviewed:3,requests:1,searchRequests:1,confirmed:true}),providerAttempts:[{provider:'groq',model:'fixture',engine:'direct_api',inference_requests:1}]},review:{skill_learning:{catalog:SKILLS.map(name=>({name,sha256:name==='evidence-verification'?hash:'c'.repeat(64)})),improvement_trial:hash===base?trial:null}}};
+ };
+ const row=(i,m)=>({entity_id:slot(i),created_at:slot(i),metadata:m});
+ const history=[0,1,2].map(i=>row(i,meta(base,false)));
+ const before=buildAuditExperiment({slot:slot(3),current:meta(base,false),history,historyAvailable:true});
+ assert.equal(before.status,'baseline_ready_review_required');assert.equal(before.baseline.cycles,4);assert.equal(before.approval_granted,false);
+ const observations=[...history,row(3,meta(candidate,true)),row(4,meta(candidate,true))];
+ const out=buildAuditExperiment({slot:slot(5),current:meta(candidate,true),history:observations,historyAvailable:true});
+ assert.equal(out.status,'observed_improvement_review_required');assert.equal(out.baseline.cycles,3);assert.equal(out.after.cycles,3);assert.equal(out.improved,true);assert.equal(out.causal_proof,false);assert.equal(out.approval_granted,false);
+ const unknown=meta(candidate,true);unknown.audit.providerAttempts[0].engine='opencode_agent';assert.equal(sample(unknown,slot(5)),null);
+ const different=meta(candidate,true);different.audit.providerAttempts[0].model='different';assert.equal(buildAuditExperiment({slot:slot(5),current:different,history:observations,historyAvailable:true}).comparable,false);
+ const noHistory=buildAuditExperiment({slot:slot(5),current:meta(candidate,true),history:observations,historyAvailable:false});assert.equal(noHistory.comparable,false);
+ const same=buildAuditExperiment({slot:slot(5),current:meta(candidate,false),history:[...history,row(3,meta(candidate,false)),row(4,meta(candidate,false))],historyAvailable:true});
+ assert.equal(same.status,'no_improvement_review_required');
+ assert.equal(out.added_inference_requests,0);
+ console.log('PASS version-matched audit cohorts require confirmed outcomes, three multilingual cycles, matching models and no additional inference; no causal proof or automatic approval');
+}
