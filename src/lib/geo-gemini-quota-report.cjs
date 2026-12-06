@@ -25,7 +25,7 @@ function report({enabled=false,groups,attempts,observations,now=Date.now()}={}){
   lines.push(models.join(' + ')+': متاح ضمن السقف المحافظ '+remaining+' | محجوز محلياً '+reserved+' | احتياطي '+(g.rpd-cap)+(Date.parse(g.cooldown_until)>now?' | تهدئة':''));
   verified++;
  }
- if(!verified)lines.push('رصيد الحصة: غير مؤكد');
+ if(!verified){const expired=groups.some(g=>g.enabled===true&&Date.parse(g.expires_at)<=now);lines.push(expired?'الحصة: انتهى دليل التحقق — محجوب':'رصيد الحصة: غير مؤكد');}
  return lines.join('\n');
 }
 module.exports={report};

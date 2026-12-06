@@ -20,6 +20,7 @@ function auditProfile(m){
 }
 function sample(m,slot){
  const a=m?.audit,q=a?.audit_quality,p=auditProfile(m);
+ if(a?.request_budget!==undefined&&a.request_budget!==4)return null;
  if(!p||!['saved_skill_audit','saved_partial_audit'].includes(a?.status)||q?.version!==1||q.confirmed!==true||q.independent_verification!==false||!nat(q.selected,4)||!q.selected||!nat(q.requests,4)||!q.requests||!nat(q.reviewed,4)||!nat(q.search_requests,64)||a.selected!==q.selected||a.reviewed!==q.reviewed||a.requests!==q.requests||a.searchRequests!==q.search_requests)return null;
  const c=q.counts,b=q.by_locale;
  if(!kinds.every(k=>nat(c?.[k],4)&&locales.every(l=>nat(b?.[l]?.[k],4))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k]))return null;

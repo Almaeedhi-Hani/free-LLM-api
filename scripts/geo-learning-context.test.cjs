@@ -153,4 +153,7 @@ for(const lane of ['explicit_page_copy','research_verification','performance_mea
 assert.equal(goalScopeContract({lane:'invented'}),null);
 assert.equal(goalScopeContract({lane:'explicit_page_copy',target:'/packages'}).target,'/packages');
 assert(guidePlan.rows.every(r=>r.scope_proposal?.requires_human===true));
+assert(guidePlan.rows.every(r=>r.scope_proposal?.proposed_deliverables===1&&r.scope_proposal?.subject));
+assert(guidePlan.reviewQueue.length>0&&guidePlan.reviewQueue.length<=12);
+assert(guidePlan.reviewQueue.every(r=>r.requires_human===true&&r.can_close===false&&guideGoals.some(g=>g.id===r.goal_id)));
 console.log('PASS legacy goal-specific evidence contracts preserve goals and do not fabricate completion or targets');

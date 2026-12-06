@@ -81,6 +81,7 @@ async function run(env,workers,slot){
   try{const value=await work();log('GEO_EXTERNAL_STAGE',{name,status:value?.status||'completed'});return value;}
   catch{log('GEO_EXTERNAL_STAGE',{name,status:'failed'});return failure;}
  };
+ const geminiRollover=env.GEO_GEMINI_ATOMIC_QUOTA_ENABLED==='true'?await stage('gemini_day',()=>require('../src/lib/geo-gemini-day-rollover.cjs').reconcile({read:(suffix,options)=>rest(origins,env,suffix,options),now:Date.now()}),{status:'unavailable'}):{status:'disabled'};
  const radar=await stage('radar',async()=>{
   const query='analysis_runs?select=id,status,finished_at&run_type=eq.radar&status=eq.success&started_at=gte.'+encodeURIComponent(slot)+'&limit=1';
   const recent=await rest(origins,env,query);if(!Array.isArray(recent))throw Error('radar_readback_invalid');
@@ -105,9 +106,29 @@ async function run(env,workers,slot){
  }catch{}
  const review=await stage('review',()=>workers.runReviewEvidenceBatch(history.repair),{status:'unverified',processed:0,ready:0});
  const translation=await stage('translation',()=>workers.runGeoTranslations(slot,history.translation),{status:'translation_unavailable'});
- const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
+ let catalog=[];const skillFiles=new Map();
+ for(const name of SKILLS){
+  const file=path.join(root,'.opencode','skills',name,'SKILL.md');
+  try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16000){catalog=null;break;}const raw=fs.readFileSync(file);catalog.push({name,sha256:skillVersion(raw)});skillFiles.set(name,raw.toString('utf8'));}
+  catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
+ }
+ const semantic=require('../src/lib/geo-skill-semantic-eval.cjs');
+ let semanticPlan=null;
+ try{
+  let persistedRow;
+  if(historyAvailable&&env.GROQ_API_KEY&&env.GEO_REPAIR_GROQ_FREE_ONLY==='true'&&env.GEO_SKILL_SEMANTIC_EVAL_ENABLED!=='false'&&!learningRows.some(r=>r?.metadata?.review?.skill_learning?.semantic_trial?.ledger)){
+   const prior=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&metadata->review->skill_learning->semantic_trial->>version=eq.1&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.desc&limit=1');
+   if(!Array.isArray(prior)||prior.length>1)throw Error('semantic_history_unverified');
+   persistedRow=prior[0];
+  }
+  semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env,persistedRow});
+ }catch{}
+ const auditBudget=semanticPlan?.pending?3:4;
+ const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
+ const business=await stage('business_evidence',()=>require('../src/lib/geo-business-evidence.cjs').readImpact({slot,read:suffix=>rest(origins,env,suffix),property:env.GSC_PROPERTY_URL||'https://free-llm-api-1-didl.onrender.com/'}),{version:1,status:'unavailable'});
+ report.review.business_evidence=business;
  // Research follows the central worker in this existing workflow; report only
  // the preceding slot's receipt, never claim it is a current-cycle result.
  try{
@@ -117,13 +138,14 @@ async function run(env,workers,slot){
   if(m?.slot===previous){const brief=researchBrief(m);if(brief)report.review.research_previous={slot:previous,...brief};}
  }catch{}
 
- let catalog=[];const skillFiles=new Map();
- for(const name of SKILLS){
-  const file=path.join(root,'.opencode','skills',name,'SKILL.md');
-  try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16000){catalog=null;break;}const raw=fs.readFileSync(file);catalog.push({name,sha256:skillVersion(raw)});skillFiles.set(name,raw.toString('utf8'));}
-  catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
- }
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
+ report.review.skill_learning.business_evidence=business;
+ report.review.skill_learning.gemini_day=geminiRollover;
+ report.audit.request_budget=auditBudget;
+ if((semanticPlan&&!semanticPlan.pending)||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
+  const trial=await stage('skill_semantic',()=>semantic.execute(semanticPlan,{slot,env}),{version:1,status:'unconfirmed',requests:null});
+  report.review.skill_learning.semantic_trial={...trial,audit_budget:4,production_audit_cap:auditBudget,content_writes:false};
+ }
  report.review.skill_learning.improvement_trial=require('../src/lib/geo-skill-trial.cjs').buildSkillTrial({slot,current:report,history:learningRows,historyAvailable,skillFiles:catalog?skillFiles:null,commit:env.GITHUB_SHA});
  let persistedLedgerRow;
  if(historyAvailable&&!learningRows.some(r=>r?.metadata?.review?.skill_learning?.audit_experiment?.ledger?.version===1)){

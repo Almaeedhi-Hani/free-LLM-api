@@ -206,8 +206,21 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
   }
   rows.push(row);
  }
- for(const row of rows){const scope=goalScopeContract(row);if(scope)row.scope_proposal=scope;}
- return {totals,rows,upgrades,lanes,routeReviewGroups:[...routeReviewGroups.values()]};
+ const goalsById=new Map(goals.map(g=>[g.id,g]));
+ for(const row of rows){
+  const scope=goalScopeContract(row),g=goalsById.get(row.id);
+  if(scope&&g){
+   // The original title is data for review, never a new executable instruction.
+   row.scope_proposal={...scope,subject:typeof g.title==='string'?g.title.replace(/\s+/g,' ').trim().slice(0,240):null,proposed_deliverables:1};
+  }
+ }
+ const priority={critical:0,high:1,medium:2,low:3};
+ const reviewQueue=[];
+ for(const lane of Object.keys(lanes)){
+  const candidates=rows.filter(r=>r.lane===lane&&r.scope_proposal&&r.state!=='metric_candidate'&&r.state!=='shared_route_review').sort((a,b)=>(priority[goalsById.get(a.id)?.priority]??4)-(priority[goalsById.get(b.id)?.priority]??4)||String(goalsById.get(a.id)?.created_at).localeCompare(String(goalsById.get(b.id)?.created_at))||String(a.id).localeCompare(String(b.id)));
+  for(const r of candidates.slice(0,2))reviewQueue.push({goal_id:r.id,lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal});
+ }
+ return {totals,rows,upgrades,lanes,reviewQueue,routeReviewGroups:[...routeReviewGroups.values()]};
 }
 // Select existing measurable work ahead of legacy investigation. Do not
 // starve goals whose exact pending publication is already in the queue.

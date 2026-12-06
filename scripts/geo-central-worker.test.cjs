@@ -10,7 +10,7 @@ const workers={
  runRadar:async()=>{calls.push('radar');return {run_id:'fixture'};},
  runReviewEvidenceBatch:async()=>{calls.push('review');return {status:'saved_verified'};},
  runGeoTranslations:async(s)=>{assert.equal(s,slot);calls.push('translation');return {status:'translations_saved'};},
- runPostPublicationAudit:async(s)=>{assert.equal(s,slot);calls.push('audit');return {status:'saved_skill_audit'};},
+ runPostPublicationAudit:async(s,h,budget)=>{assert.equal(s,slot);assert.equal(budget,4);calls.push('audit');return {status:'saved_skill_audit'};},
  reconcileGrowthGoals:async()=>{calls.push('learning');return {status:'checked',closed:0};}
 };
 const response=(value)=>({ok:true,status:200,json:async()=>value});
@@ -26,6 +26,7 @@ global.fetch=async(url,opts)=>{
   stored.set(row.id,row);calls.push(row.action);
   return response([{id:row.id}]);
  }
+ if(['/gsc_daily_metrics?','/gsc_sync_day_outcomes?','/geo_publication_events?','/impact_lead_events?','/impact_ai_observations?'].some(p=>url.includes(p)))return response([]);
  if(url.includes('analysis_runs?')&&url.includes('started_at'))return response([]);
  if(url.includes('analysis_runs?'))return response([{id:'fixture',status:'success',finished_at:new Date().toISOString()}]);
  if(url.endsWith('/worker-notify')){
@@ -41,7 +42,7 @@ global.fetch=async(url,opts)=>{
  assert.deepEqual(calls,['geo_external_worker_claim','radar','review','translation','audit','learning','geo_external_worker_summary','notification']);
  const result=stored.get(receiptId(slot,'summary')).metadata;
  assert.equal(result.run_id,'123');assert.equal(result.review.translation.status,'translations_saved');
- assert.equal(result.audit.status,'saved_skill_audit');
+ assert.equal(result.audit.status,'saved_skill_audit');assert.equal(result.audit.request_budget,4);assert.equal(result.review.business_evidence.status,'partial');assert.equal(result.review.business_evidence.recorded_leads_28d,0);assert.equal(result.review.business_evidence.comparable,false);
  assert.equal(result.review.skill_learning.current.cycles,1);assert.equal(result.review.skill_learning.inference_requests_added,0);
  await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
  assert.equal(calls.length,8);

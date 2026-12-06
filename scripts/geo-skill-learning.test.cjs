@@ -91,3 +91,29 @@ assert(cycleHtml(candidateReport).length<3800);
  assert(formatCycleReport({now:new Date(now).toISOString(),audit:current.audit,learning:{...r,backlog:out}}).includes('صافي المتبقي/24س: ترجمة -8، فحص +8'));
  console.log('PASS net backlog and exact 24h throughput distinguish growth, saved repairs and missing evidence; no added inference');
 }
+
+{
+ const e=require('../src/lib/geo-business-evidence.cjs');
+ const stamp='2026-12-06T21:00:00Z',end=Date.parse('2026-12-03'),DAY=86400000;
+ const totals=Array.from({length:56},(_,i)=>({metric_date:new Date(end-i*DAY).toISOString().slice(0,10),clicks:i<28?2:1,impressions:10}));
+ const coverage=totals.map(t=>({metric_date:t.metric_date,status:'success_with_data'}));
+ const complete=e.summarize({slot:stamp,totals,coverage,publications:[],leads:[],ai:[]});
+ assert.equal(complete.comparable,true);assert.equal(complete.delta.clicks,28);assert.equal(complete.current.impressions,280);
+ assert.equal(complete.recorded_leads_28d,0);assert.equal(complete.causal_proof,false);
+ const partial=e.summarize({slot:stamp,totals:totals.slice(1),coverage,publications:null,leads:null,ai:null});
+ assert.equal(partial.comparable,false);assert.equal(partial.delta,null);assert.equal(partial.current.observed_days,27);assert.equal(partial.recorded_leads_28d,null);
+ const fullReport=formatCycleReport({now:stamp,audit:current.audit,translation:current.review.translation,goals:current.review.goal_progress,learning:{...r,business_evidence:partial,improvement_trial:trial,semantic_trial:{comparison:{complete:false,baseline:2,baseline_batches:1,candidate:0,candidate_batches:0}}}});
+ assert(fullReport.includes('الأثر المسجل'));assert(fullReport.includes('لا مقارنة مؤكدة'));assert(fullReport.includes('اختبار سلوكي معزول'));assert(cycleHtml(fullReport).length<3800);
+ console.log('PASS exact property-day comparisons, missing data, observed lead counts and bounded report');
+}
+{
+ const roll=require('../src/lib/geo-gemini-day-rollover.cjs').rollover;
+ const row={project_id:'gen-lang-client-0708117494',quota_group:'clfree-flash-lite-canary',models:['gemini-3.5-flash-lite'],enabled:true,free_verified:true,exclusive_usage_verified:true,verified_at:'2026-12-06T21:00:00Z',expires_at:'2026-12-07T21:00:00Z',baseline_day:'2026-12-06',baseline_at:'2026-12-06T21:00:00Z',baseline_requests:31};
+ const p=roll(row,Date.parse('2026-12-07T09:00:00Z'));
+ assert.equal(p.status,'rollover_required');assert.equal(p.patch.baseline_day,'2026-12-07');assert.equal(Object.keys(p.patch).length,2);
+ assert.equal(roll(row,Date.parse('2026-12-06T23:00:00Z')).status,'current_day');
+ assert.equal(roll(row,Date.parse('2026-12-07T21:00:00Z')).status,'evidence_unavailable');
+ assert.equal(roll({...row,expires_at:'2026-12-08T21:00:00Z'},Date.parse('2026-12-07T09:00:00Z')).status,'evidence_unavailable');
+ assert.equal(roll({...row,exclusive_usage_verified:false},Date.parse('2026-12-07T09:00:00Z')).status,'evidence_unavailable');
+ console.log('PASS Pacific day rollover cannot extend verified evidence or reset conservative usage');
+}
