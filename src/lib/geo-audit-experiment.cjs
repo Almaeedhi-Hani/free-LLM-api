@@ -96,7 +96,8 @@ function buildAuditExperiment({slot,current,history,historyAvailable}){
  const reference=bases[0],profile=reference?.profile||null;
  const after=reference?sorted.filter(s=>s.skill===proposal.candidate&&s.other===reference.other&&s.profile===profile&&slotMs(s.slot)>slotMs(bases.at(-1).slot)).slice(0,4):[];
  const baseline=aggregate(bases),trial=aggregate(after),c=p.skill===proposal.candidate&&reference?.other===p.other?compare(baseline,trial):{comparable:false,improved:false};
- const ledger={version:1,proposal,frozen,samples:[...bases,...after]};
+ const candidateReceipt=all.slice().reverse().map(([,m])=>m?.review?.skill_learning?.improvement_trial).find(t=>{const id=identity(t);return id?.base===proposal.base&&id?.candidate===proposal.candidate;});
+ const ledger={version:1,proposal,frozen,samples:[...bases,...after],candidate_receipt:candidateReceipt||previous?.candidate_receipt||null};
  const status=p.skill===proposal.base?(after.length?'base_restored_review_required':frozen?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after');
  // Rollback is an explicit human-reviewed repository operation, not an
  // autonomous write. A failed comparison cannot authorize adoption.
