@@ -33,3 +33,10 @@ const continued=buildStrategy({slot:nextSlot,current:nextObserved,history:[...hi
 assert.equal(continued.baseline,284);assert.equal(continued.current,280);assert.equal(continued.observations,2);assert.equal(continued.first_seen,previousSlot);
 assert.equal(continued.status,'review_required');
 console.log('PASS persistent recommendation history and no fabricated resolution on missing observations');
+
+const zero=m(4,REVISION);zero.review.goal_progress.portfolio.needs_scope=0;zero.audit.uncertain=0;zero.audit.repaired=2;
+const zeroState=buildStrategy({slot:nextSlot,current:zero,history:[...history,row(previousSlot,previousState)],historyAvailable:true});
+assert.equal(zeroState.decisions.find(d=>d.id==='goal-scope').current,0);
+assert.equal(zeroState.decisions.find(d=>d.id==='audit-evidence').current,0);
+assert.equal(zeroState.decisions.find(d=>d.id==='goal-scope').status,'review_required');
+console.log('PASS confirmed zero is a new observation, not a missing measurement or automatic closure');

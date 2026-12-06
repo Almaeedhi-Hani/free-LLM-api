@@ -31,10 +31,17 @@ function aggregate(rows){
 // Preserve the first observation and latest measured value. Absence of an
 // observation is not resolution or a zero result.
 const decisionIds=['translation-complete-fields','translation_editorial_schema','translation_slot_missing','audit_all_uncertain','audit-evidence','goal-scope'];
-function trackDecisions(slot,decisions,rows,historyAvailable){
+function trackDecisions(slot,decisions,rows,historyAvailable,current){
  const prior=historyAvailable?rows.slice(0,-1).reverse().map(([,m])=>m?.review?.strategy_learning).find(s=>s?.version===1&&Array.isArray(s.decisions)&&s.decisions.length<=6):null;
  const before=new Map((prior?.decisions||[]).filter(d=>decisionIds.includes(d?.id)).map(d=>[d.id,d]));
  const result=[];
+ // A confirmed zero or an audit with some repairs is still a measurement.
+ const g=current?.review?.goal_progress,a=current?.audit;
+ for(const [id,old] of before){
+  if(decisions.some(d=>d.id===id))continue;
+  const value=id==='goal-scope'&&g?.portfolio_saved===true&&nat(g.portfolio?.needs_scope)?g.portfolio.needs_scope:id==='audit-evidence'&&['saved_skill_audit','saved_partial_audit'].includes(a?.status)&&nat(a.reviewed)&&a.reviewed>0&&nat(a.uncertain)?a.uncertain:null;
+  if(value!==null)decisions.push({...old,current:value,status:'review_required',evidence:slot});
+ }
  for(const d of decisions){
   const old=before.get(d.id);
   const validOld=old&&Number.isFinite(slotMs(old.first_seen||old.evidence))&&slotMs(old.first_seen||old.evidence)<slotMs(slot);
@@ -80,7 +87,7 @@ function buildStrategy({slot,current,history,historyAvailable}){
  }
  if(nat(a?.reviewed)&&a.reviewed>0&&a.repaired===0&&nat(a.uncertain)&&a.uncertain>0&&['saved_skill_audit','saved_partial_audit'].includes(a.status))decisions.push({id:'audit-evidence',title:'حل نتائج الفحص غير المحسومة',status:'review_required',action:'راجع الأدلة الرسمية وملاءمة المقتطفات قبل أي إعادة كتابة',metric:'عناصر غير محسومة في الدورة',baseline:null,current:a.uncertain,target:'انخفاض عدم الحسم دون اختلاق تصحيحات',evidence:slot});
  if(g?.portfolio_saved===true&&nat(g.portfolio?.needs_scope)&&g.portfolio.needs_scope>0)decisions.push({id:'goal-scope',title:'تحديد نطاق الأهداف القديمة',status:'review_required',action:'اعتمد نطاقًا ومعيار نجاح لكل هدف مؤهل دون حذف الأهداف',metric:'أهداف تحتاج تحديد نطاق',baseline:null,current:g.portfolio.needs_scope,target:'تقليل الأهداف غير المحددة بدليل',evidence:slot});
- decisions=trackDecisions(slot,decisions,rows,historyAvailable);
+ decisions=trackDecisions(slot,decisions,rows,historyAvailable,current);
  const recording=l?.version===1&&l.current?.cycles>0;
  const analysis=recording&&l.history_available===true&&(Array.isArray(l.proposals)&&l.proposals.length>0||rows.slice(0,-1).some(([,m])=>m?.review?.strategy_learning?.level>=2));
  // Level 4 needs an independently verified self-developed change; level 5
