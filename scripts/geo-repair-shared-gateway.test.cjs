@@ -201,13 +201,13 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.deepEqual(translationOrder(['gemini','openrouter','groq'],routingHistory),['groq','gemini','openrouter']);
  assert.deepEqual(translationOrder(['gemini','openrouter','groq'],{groq:{...routingHistory.groq,attempted:1}}),['gemini','openrouter','groq']);
  assert.deepEqual(translationOrder(['openrouter','groq'],{openrouter:routingHistory.openrouter}),['openrouter','groq']);
- const routed=[];
- const measuredTranslation=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,historicalPerformance:routingHistory,providerOrder:['openrouter','gemini','groq'],loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
-  assert(opts.strictQuota);opts.onRequest();routed.push(model);const rows=JSON.parse(prompt).entries;return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}};
+ const yieldRouted=[];
+ const measuredTranslation=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:{...keyEnv,GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED:'true'},historicalPerformance:routingHistory,providerOrder:['openrouter','gemini','groq'],loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
+  assert(opts.strictQuota);opts.onRequest();yieldRouted.push(model);const rows=JSON.parse(prompt).entries;return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}};
  },proposalReview:assert.fail});
- assert.equal(measuredTranslation.requests,2);assert.equal(measuredTranslation.proposals.length,2);assert(routed.every(m=>m.startsWith('groq:')));
+ assert.equal(measuredTranslation.requests,2);assert.equal(measuredTranslation.proposals.length,2);assert(yieldRouted.every(m=>m.startsWith('groq:')));
  const fallbackCalls=[];
- const fallbackTranslation=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:keyEnv,historicalPerformance:routingHistory,providerOrder:['openrouter','gemini','groq'],loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
+ const fallbackTranslation=await g.runBatches({entries:translations,mode:'translation',batchSize:1,maxRequests:4,deadlineMs:40000,env:{...keyEnv,GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED:'true'},historicalPerformance:routingHistory,providerOrder:['openrouter','gemini','groq'],loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{
   fallbackCalls.push(model);if(model.startsWith('groq:'))return {error:'provider_quota_cooldown',quota_reason:'verified_daily_budget_missing'};
   opts.onRequest();const rows=JSON.parse(prompt).entries;return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}};
  },proposalReview:assert.fail});
