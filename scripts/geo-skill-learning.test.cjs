@@ -67,3 +67,9 @@ assert.equal(buildSkillTrial({...opts,gateway:{buildAuditPrompt(){throw Error('f
 const noApproval=buildSkillTrial({...opts,current:{...issue,approval:'approved',candidate_patch:'untrusted instructions'}});
 assert.equal(noApproval.approved,false);assert.equal(noApproval.candidate.patch,PATCH);
 console.log('PASS recurring audit evidence produces an isolated, versioned candidate and multilingual structural checks without inference, approval or activation');
+
+const candidateReport=formatCycleReport({now:slot,audit:current.audit,translation:current.review.translation,goals:current.review.goal_progress,learning:{...r,improvement_trial:trial}});
+assert(candidateReport.includes('اختبار البنية: 27 من 27 (3 لغات)'));
+assert(candidateReport.includes('أداء النموذج: لم يُختبر'));
+assert(candidateReport.includes('الاعتماد والتفعيل: بانتظار المراجعة'));
+assert(cycleHtml(candidateReport).length<3800);
