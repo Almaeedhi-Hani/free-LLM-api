@@ -1,5 +1,5 @@
 import {cache} from "react";
-import {getContent} from "@/lib/content-store";
+import {getPublicReadContent as getContent} from "@/lib/content-store";
 import {hasPublicCopyNotice} from "./public-copy-policy";
 /** Request-local public projection; never alter admin/evidence history. */
 export const getPublicContent=cache(async()=>{
