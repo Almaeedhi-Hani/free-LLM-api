@@ -88,7 +88,12 @@ function usableAudit(results,entries){
 async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation,validateAudit,allowAgent=true,heldProviders=[]}={}){
  const translate=mode==='translation';
  const rejected=[];
+ let returnedSlots=0,rawGoalCount=0,rejectionStart=0;
  const readProposals=(results,rows)=>{
+  if(translate){
+   rawGoalCount=results.reduce((n,r)=>n+(Array.isArray(r?.data?.goals)?r.data.goals.length:0),0);
+   returnedSlots=new Set(repair.proposals(results,rows.length).map(p=>p.slot)).size;
+  }
   if(mode==='audit')return usableAudit(results,rows).filter(p=>{
    if(typeof validateAudit!=='function')return true;
    let reason;try{reason=validateAudit(rows[p.slot],p)}catch{reason='audit_validation_error'}
@@ -123,8 +128,9 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
    const proposals=record.result==='proposed'?out.proposals:[];
    const validatedSlots=new Set(proposals.map(p=>p.slot)).size;
    const usefulSlots=new Set(proposals.filter(p=>mode!=='audit'||p.verdict==='rewrite'||p.verdict==='no_issue_found').map(p=>p.slot)).size;
-   out.attempts.push({...record,model:record.model||p.model,inference_requests:out.requests-requestsBefore,elapsed_ms:Math.max(0,Date.now()-attemptStarted),offered_slots:entries.length,validated_slots:validatedSlots,useful_slots:usefulSlots});
-   requestsBefore=out.requests;attemptStarted=Date.now();
+   const translationDiagnostics=translate&&['proposed','no_usable_proposals'].includes(record.result)?{raw_goal_count:rawGoalCount,returned_slots:returnedSlots,rejection_codes:[...new Set(rejected.slice(rejectionStart).map(r=>r.reason))].slice(0,8)}:{};
+   out.attempts.push({...record,...translationDiagnostics,model:record.model||p.model,inference_requests:out.requests-requestsBefore,elapsed_ms:Math.max(0,Date.now()-attemptStarted),offered_slots:entries.length,validated_slots:validatedSlots,useful_slots:usefulSlots});
+   requestsBefore=out.requests;attemptStarted=Date.now();rejectionStart=rejected.length;returnedSlots=0;rawGoalCount=0;
   };
   try{
    // Only the real production transport uses the CLI. Injected fixture
