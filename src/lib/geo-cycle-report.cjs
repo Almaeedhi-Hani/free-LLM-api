@@ -27,6 +27,13 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
   if(!names.length)rows.push('• الأداء الفردي: عينات غير كافية');
   const ps=Array.isArray(l.proposals)?l.proposals:[];
   rows.push(l.history_available?'• مقترحات تطوير موثقة: '+ps.length+' (تحتاج اعتمادًا)':'• المقترحات: التاريخ غير متاح');
+  const trial=l.improvement_trial;
+  if(trial?.version===1){
+   if(trial.candidate?.contract_passed===true)rows.push('• مرشح تطوير: '+(shortNames[trial.candidate.skill]||trial.candidate.skill),'• اختبار البنية: '+n(trial.candidate.trial?.passed)+' من '+n(trial.candidate.trial?.total)+' (3 لغات)','• أداء النموذج: لم يُختبر','• الاعتماد والتفعيل: بانتظار المراجعة');
+   else if(trial.status==='awaiting_evidence')rows.push('• مرشحات الاختبار: أدلة غير كافية');
+   else if(trial.status==='candidate_already_in_repository')rows.push('• مرشح التطوير: موجود في المستودع');
+   else rows.push('• اختبار المرشح: غير مكتمل');
+  }
   const exp=l.audit_experiment;
   if(exp?.version===1){rows.push('• قياس المهارة: '+(exp.status==='baseline_ready_review_required'?'خط أساس جاهز للمراجعة':exp.status==='observed_improvement_review_required'?'تحسن مرصود يحتاج مراجعة':exp.status==='no_improvement_review_required'?'لم يتحقق التحسن المطلوب':exp.status==='collecting_after'?'جمع نتائج النسخة الجديدة':exp.status==='collecting_baseline'?'جمع خط الأساس':'لا توجد عينة مؤكدة'),'• دورات الأساس: '+n(exp.baseline?.cycles)+' | المقارنة: '+n(exp.after?.cycles));
    if(exp.comparable)rows.push('• نتائج محسومة/طلب: '+exp.baseline.yield_per_request+' ← '+exp.after.yield_per_request+' (ليست إثباتًا سببيًا)');}
