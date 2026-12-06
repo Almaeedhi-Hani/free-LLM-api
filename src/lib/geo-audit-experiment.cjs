@@ -66,14 +66,16 @@ function priorLedger(all,now){
  }
  return null;
 }
-function buildAuditExperiment({slot,current,history,historyAvailable}){
+function buildAuditExperiment({slot,current,history,historyAvailable,persistedLedgerRow}){
  const result={version:1,status:'awaiting_candidate',baseline:null,after:null,comparable:false,improved:false,causal_proof:false,approval_granted:false,added_inference_requests:0};
  const now=slotMs(slot);if(!historyAvailable||!Number.isFinite(now))return {...result,status:'history_unavailable'};
  const rows=new Map();
  for(const r of Array.isArray(history)&&history.length<32?history:[]){const t=slotMs(r?.entity_id),at=Date.parse(r?.created_at);if(t<now&&now-t<=16*SLOT&&at>=t&&at<t+SLOT&&!rows.has(t))rows.set(t,r.metadata);}
  rows.set(now,current);
  const all=[...rows].sort((a,b)=>a[0]-b[0]);
- const previous=priorLedger(all,now);
+ const persistedTime=slotMs(persistedLedgerRow?.entity_id),persistedAt=Date.parse(persistedLedgerRow?.created_at);
+ const persisted=Number.isFinite(persistedTime)&&persistedTime<now&&persistedAt>=persistedTime&&persistedAt<persistedTime+SLOT?[ [persistedTime,persistedLedgerRow.metadata],...all ]:all;
+ const previous=priorLedger(persisted,now);
  const detected=all.slice().reverse().map(([,m])=>identity(m?.review?.skill_learning?.improvement_trial)).find(Boolean);
  const proposal=previous?.proposal||detected;
  if(!proposal)return result;
