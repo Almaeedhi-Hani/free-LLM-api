@@ -8,6 +8,8 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
  const audited=['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a:{};
  const translated=t?.storageConfirmed===true||t?.status==='translations_saved'?t:{};
  const rows=['🧠 تقرير الجودة والتعلم',time(now)+' | توقيت السعودية','','🔎 فحص المحتوى',status(label,a?.status),'• تمت مراجعة: '+n(audited.reviewed)+' من '+n(audited.selected),'• إصلاحات محفوظة: '+n(audited.repaired),'• غير محسومة: '+n(audited.uncertain),'• متبقية للفحص: '+n(audited.remaining),'• الطلبات: نموذج '+n(a?.status==='audit_unavailable'?null:a?.requests)+'، بحث '+n(a?.status==='audit_unavailable'?null:a?.searchRequests)];
+ const aq=audited.audit_quality;
+ if(aq?.version===1&&aq.confirmed===true&&aq.counts){const q=aq.counts;rows.push('• سليم بحسب النموذج: '+n(q.model_no_issue),'• أدلة غير متاحة: '+n(q.source_unavailable),'• غير حاسم: '+n(q.model_uncertain)+' | بلا حكم: '+n(q.no_verdict),'• إصلاح لم يُحفظ: '+n(q.rewrite_not_saved));}
  if(t)rows.push('','🌐 الترجمة','• محفوظة: '+n(translated.created)+' من '+n(t.selected),'• تحديثات: '+n(translated.updated),'• متبقية: '+n(translated.remainingMissing),'• طلبات النموذج: '+n(t.status==='translation_unavailable'?null:t.requests));
  if(g)rows.push('','🎯 الأهداف والذاكرة','• أغلقت بدليل: '+n(g.status==='checked'?g.closed:null),'• مفتوحة وقت الفحص: '+n(g.active),'• جاهزة للتنفيذ: '+n(g.portfolio?.actionable),'• تحتاج تحديد نطاق: '+n(g.portfolio?.needs_scope),'• حفظ التصنيف: '+(g.portfolio_saved===true?'مؤكد':'غير مؤكد'));
  rows.push('','📈 تعلم اليوم');
