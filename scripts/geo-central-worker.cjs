@@ -124,6 +124,7 @@ async function run(env,workers,slot){
   catch(e){if(e?.code!=='ENOENT'){catalog=null;break;}}
  }
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
+ report.review.strategy_learning=require('../src/lib/geo-strategy-learning.cjs').buildStrategy({slot,current:report,history:learningRows,historyAvailable});
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
  // The web app sends the existing Telegram notification from the stored
  // receipt; it never invokes a model or repeats the worker's audit.

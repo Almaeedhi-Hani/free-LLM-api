@@ -19,6 +19,7 @@ export default function GeoEngineMonitor({secret,runs,competitors,keywords,oppor
   const [workflow,setWorkflow]=useState<{configured?:boolean;
     schedule?:{cadence:string;cron_utc:string;saudi_time:string;transitionSaudi:string;time_zone:string;state:string;active:boolean|null};
     llmIndex?:{available:boolean;url:string;runs:Array<{id:number;status:string;conclusion:string|null;html_url?:string}>};
+    strategyLearning?:{level:number|null;slot:string;levels:{level:number;name:string;status:string}[];metrics:Record<string,number|null>;decisions:{id:string;title:string;status:string;metric:string;current:number|null;target:string}[]};
     lastAnalysis?:{lastRun:string|null;status:string;available:boolean;languages:Record<string,string>};
     runs?:Array<{id:number;status:string;conclusion:string|null;created_at?:string;html_url?:string}>;message?:string}>({});
   const [busy,setBusy]=useState(false);
@@ -66,6 +67,17 @@ export default function GeoEngineMonitor({secret,runs,competitors,keywords,oppor
       <div className="rounded-lg border p-3">تشغيلات مسجلة كجارية: <strong>{runningRuns}</strong></div>
     </div>
     <p className="text-xs text-slate-500">الحالات مستخرجة من السجلات المحفوظة، وقد تكون قديمة؛ لا تعني وجود تشغيل حي.</p>
+    <div className="rounded-lg border p-4 space-y-3" aria-label="مستويات التعلم الذاتي">
+      <h3 className="font-semibold">نضج التعلم الذاتي والذاكرة الاستراتيجية</h3>
+      {!workflow.strategyLearning?<p className="text-sm text-slate-500">لا يوجد سجل استراتيجي حديث مؤكد.</p>:<>
+      <p className="text-lg font-bold">المستوى {workflow.strategyLearning.level??'غير متاح'} من 5</p>
+      <p className="text-xs text-slate-500">آخر دورة: {new Date(workflow.strategyLearning.slot).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'})} — مستويات مبنية على الأدلة وليست درجة ذكاء.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">{workflow.strategyLearning.levels.map(v=><div key={v.level} className="rounded-lg border p-2 text-sm"><strong>{v.level}. {v.name}</strong><p>{v.status==='met'?'متحقق':v.status==='not_met'?'لم يتحقق':'بانتظار دليل'}</p></div>)}</div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{([['coverage','تغطية الدورات'],['named_loads','توثيق المهارات'],['translation_completion','اكتمال الترجمة'],['audit_repair','إصلاح / مراجعة'],['goal_actionable','الأهداف القابلة للتنفيذ']] as const).map(([k,label])=><div key={k} className="rounded-lg border p-2 text-sm">{label}<div className="text-xl font-bold">{workflow.strategyLearning!.metrics[k]==null?'غير متاح':workflow.strategyLearning!.metrics[k]+'%'}</div></div>)}</div>
+      <h4 className="font-semibold">قرارات مقترحة ومتابعة الأثر</h4>
+      {workflow.strategyLearning.decisions.map(d=><div key={d.id} className="border-t pt-2 text-sm"><strong>{d.title}</strong><p>{d.status==='monitoring'?'مطبق — قيد القياس':d.status==='observed_improvement'?'تحسن مرصود':'يحتاج اعتمادًا'}</p><p>{d.metric}: {d.current??'غير متاح'}</p><p className="text-slate-500">{d.target}</p></div>)}
+      </>}
+    </div>
     <div className="rounded-lg border p-3 space-y-2">
       <h3 className="font-semibold">التحكم الآمن بمحرك GEO</h3>
       <p className="text-sm">{workflow.configured?'GitHub Actions متصل':'غير مهيأ: '+(workflow.message||'يلزم إعداد GEO_GITHUB_TOKEN')}</p>

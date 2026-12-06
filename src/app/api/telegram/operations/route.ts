@@ -3,6 +3,7 @@ import {telegramPhase2Enabled,healthText,claimDelivery,markDelivery} from '@/lib
 import {advancedEnabled,parseAdvanced,handleAdvanced,handleVoice,memorySummary,reviewMenu,reviewCard,reviewDiagnostics,handleReviewAction,type ReviewButton} from '@/lib/telegram-ops-advanced';
 import {coordinator,coordinatorEnabled,core} from '@/lib/telegram/config';
 import {dataFor} from '@/lib/telegram/operations-data';
+import {readStrategy} from '@/lib/geo-strategy-read';
 import {send,boundedBody} from '@/lib/telegram/transport';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -33,7 +34,7 @@ export async function POST(req:NextRequest){
   else if(action?.kind==='review'){const m=await reviewCard(action.key||'');message=m.text;inline=m.inline_keyboard;}
   else if(action&&['verify','revise','reasons'].includes(action.kind)){const m=await reviewDiagnostics(action);message=m.text;inline=m.inline_keyboard;}
   else if(action&&['approve','reject','confirm'].includes(action.kind)){const m=await handleReviewAction(action,cfg,(update as {update_id:number}).update_id);message=m.text;inline=m.inline_keyboard;}
-  else if(action)message=await handleAdvanced(action,cfg,(update as {update_id:number}).update_id);
+  else if(action){message=await handleAdvanced(action,cfg,(update as {update_id:number}).update_id);if(action.kind==='memory')message+='\n\n'+require('@/lib/geo-strategy-learning.cjs').strategyText(await readStrategy(),'memory');}
   else if(command==='voice'&&advancedEnabled())message=await handleVoice(update,cfg);
   else{
    const data=await dataFor(command);
@@ -41,7 +42,7 @@ export async function POST(req:NextRequest){
    message=core.render(command,data);
    if(coordinatorEnabled()&&['/help','/start','unknown'].includes(command))message+='\n\n/commandcenter — غرفة القيادة';
    if(advancedEnabled()){
-    if(command==='/advice')message+='\n\n'+await memorySummary(cfg);
+    if(command==='/advice'){const strategy=await readStrategy();if(strategy)message=require('@/lib/geo-strategy-learning.cjs').strategyText(strategy);else message+='\n\nالقياس الاستراتيجي الجديد غير متاح.';message+='\n\n'+await memorySummary(cfg);}
     if(['/help','/start','unknown'].includes(command))message+='\n\n/memory — قراراتك المحفوظة\n/remember نص القرار — حفظ صريح\n/reviewlist — مراجعة المحتوى\nالصوت: تفريغ واقتراح أمر قراءة بعد تفعيله؛ لا تنفيذ تلقائي.';
    }
   }
