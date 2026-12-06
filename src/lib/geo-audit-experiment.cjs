@@ -95,12 +95,12 @@ function buildAuditExperiment({slot,current,history,historyAvailable}){
  }
  const reference=bases[0],profile=reference?.profile||null;
  const after=reference?sorted.filter(s=>s.skill===proposal.candidate&&s.other===reference.other&&s.profile===profile&&slotMs(s.slot)>slotMs(bases.at(-1).slot)).slice(0,4):[];
- const baseline=aggregate(bases),trial=aggregate(after),c=compare(baseline,trial);
+ const baseline=aggregate(bases),trial=aggregate(after),c=p.skill===proposal.candidate&&reference?.other===p.other?compare(baseline,trial):{comparable:false,improved:false};
  const ledger={version:1,proposal,frozen,samples:[...bases,...after]};
- const status=p.skill===proposal.base?(frozen?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after');
+ const status=p.skill===proposal.base?(after.length?'base_restored_review_required':frozen?'baseline_ready_review_required':'collecting_baseline'):(c.comparable?(c.improved?'observed_improvement_review_required':'no_improvement_review_required'):'collecting_after');
  // Rollback is an explicit human-reviewed repository operation, not an
  // autonomous write. A failed comparison cannot authorize adoption.
- const recommendation=p.skill===proposal.base?(frozen?'request_human_trial_approval':'collect_baseline'):c.comparable?(c.improved?'request_human_adoption_review':'request_revert_to_base_hash'):'continue_bounded_observation';
+ const recommendation=p.skill===proposal.base?(after.length?'review_restored_baseline':frozen?'request_human_trial_approval':'collect_baseline'):c.comparable?(c.improved?'request_human_adoption_review':'request_revert_to_base_hash'):'continue_bounded_observation';
  return {...result,...c,proposal,profile,baseline,after:trial,ledger,baseline_frozen:!!frozen,recommendation,status,rollback_sha256:proposal.base};
 }
 module.exports={buildAuditExperiment,compare,sample,catalogProfile};
