@@ -100,7 +100,7 @@ async function run(env,workers,slot){
   const rows=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&created_at=gte.'+encodeURIComponent(from)+'&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.asc&limit=32');
   if(Array.isArray(rows)&&rows.length<32){
    learningRows=rows;historyAvailable=true;
-   if(env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED!=='false')history=require('../src/lib/geo-gemini-quota-policy.cjs').historicalPerformance(rows,Date.parse(slot));
+   if(env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true')history=require('../src/lib/geo-gemini-quota-policy.cjs').historicalPerformance(rows,Date.parse(slot));
   }
  }catch{}
  const review=await stage('review',()=>workers.runReviewEvidenceBatch(history.repair),{status:'unverified',processed:0,ready:0});
