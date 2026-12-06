@@ -163,6 +163,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const tp=JSON.parse(g.buildTranslationPrompt(translations));
  assert.deepEqual(tp.entries,translations);
  assert(tp.task.includes('Never add or remove claims'));
+ assert(tp.task.includes('localization-only task'));
+ assert(tp.task.includes('do not demand new sources or evidence IDs'));
+ assert(tp.task.includes('omit only that slot'));
+ assert.deepEqual(tp.entries.map(e=>e.fields),translations.map(e=>e.fields));
  const incomplete={...fixture,goals:[{slot:0,fields:['short']} ]};
  assert.deepEqual(g.usableTranslations([{data:incomplete}],translations),[]);
  const translated={...fixture,goals:[{slot:0,fields:['عنوان الدليل','ملخص 100 ريال','النص الكامل والقيود','عنوان القسم','نص القسم']}]};
