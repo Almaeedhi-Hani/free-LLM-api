@@ -34,6 +34,43 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
    console.log('PASS: pinned OpenCode config dependencies seeded in both isolated roots; session cleanup preserves build dependencies');
   }finally{workspace.cleanup();fs.rmSync(fixtureRoot,{recursive:true,force:true});}
  }
+
+ // Frozen behavioral evaluation uses the existing guarded gateway and a
+ // strict one-request allocation; fixtures here are mocked, not real scores.
+ {
+  const sem=require('../src/lib/geo-skill-semantic-eval.cjs');
+  const fs=require('node:fs'),path=require('node:path'),{skillVersion}=require('../src/lib/geo-skill-learning.cjs'),{PATCH}=require('../src/lib/geo-skill-trial.cjs');
+  const files=new Map(['evidence-verification','content-strategy','saudi-investment-expert','skill-improvement'].map(n=>[n,fs.readFileSync(path.join(__dirname,'..','.opencode','skills',n,'SKILL.md'),'utf8')]));
+  const raw=files.get('evidence-verification'),candidate=raw.replace(/^## Output(?: specification)?\s*$/im,m=>PATCH+'\n'+m);
+  const start=Date.parse('2026-12-06T00:00:00Z'),slotAt=i=>new Date(start+i*10800000).toISOString().replace('.000Z','Z');
+  const receipt=(i,m)=>({entity_id:slotAt(i),created_at:new Date(start+i*10800000+60000).toISOString(),metadata:{review:{skill_learning:m}}});
+  const prior=receipt(0,{improvement_trial:{candidate:{contract_passed:true,base_sha256:skillVersion(raw),candidate_sha256:skillVersion(candidate),policy_sha256:skillVersion(files.get('skill-improvement')),patch:PATCH}}});
+  const env={GROQ_API_KEY:'fixture',GEO_REPAIR_GROQ_FREE_ONLY:'true'};
+  const history=[prior];let last;
+  const opts=i=>({slot:slotAt(i),history,historyAvailable:true,files,env});
+  for(let i=1;i<=6;i++){
+   const p=sem.plan(opts(i));assert(p?.pending);
+   const cases=sem.fixture(p.pending.batch);
+   const arm=p.pending.arm;
+   const x=await sem.execute(p,{slot:slotAt(i),env,gateway:{runRepairs:async o=>{
+    assert.equal(o.maxRequests,1);assert.equal(o.allowAgent,false);assert.deepEqual(o.providerOrder,['groq']);
+    assert.equal(o.loadSkill('evidence-verification').includes(PATCH),arm==='candidate');
+    assert.equal(o.env.GEMINI_API_KEY,'');assert.equal(o.env.OPENROUTER_API_KEY,'');
+    return {requests:1,attempts:[{provider:'groq',model:'openai/gpt-oss-20b',actual_model:'openai/gpt-oss-20b',engine:'direct_api',inference_requests:1,result:'proposed'}],proposals:cases.map((c,j)=>({slot:j,verdict:c.expected,reason:'fixture',fields:[c.entry.copy_fields[0],c.correct]}))};
+   }}});
+   assert.deepEqual(x.scores,[true,true,true]);assert.equal(x.ledger.length,i);assert.equal(x.approved,false);assert.equal(x.activated,false);
+   history.push(receipt(i,{semantic_trial:x}));last=x;
+  }
+  assert.equal(last.comparison.complete,true);assert.equal(last.comparison.baseline,9);assert.equal(last.comparison.candidate,9);assert.equal(last.comparison.improved,false);
+  const done=sem.plan({...opts(7),history:[history.at(-1)]});assert.equal(done.pending,null);
+  assert.equal((await sem.execute(done,{slot:slotAt(7),env,gateway:{runRepairs:assert.fail}})).requests,0);
+  const p=sem.plan({...opts(1),history:[prior]});
+  const denied=await sem.execute(p,{slot:slotAt(1),env,gateway:{runRepairs:async()=>({requests:0,attempts:[],proposals:[]})}});
+  assert.equal(denied.status,'unavailable');assert.equal(denied.ledger[0].scores,null);
+  assert.equal(sem.plan({...opts(1),historyAvailable:false}),null);
+  assert.equal(sem.plan({...opts(1),env:{...env,GEO_SKILL_SEMANTIC_EVAL_ENABLED:'false'}}),null);
+  console.log('PASS frozen nine multilingual verdict cases, paired actual-model identity, bounded ledger and no automatic adoption');
+ }
  const task=require('../src/lib/geo-task-contract.cjs');
  const queueNow='2026-12-05T12:00:00.000Z',previousAt='2026-12-05T09:00:00.000Z',jobs=[{id:'a',digest:'v1'},{id:'b',digest:'v1'},{id:'c',digest:'v2'}];
  const previousSelections={a:{digest:'v1',at:previousAt},c:{digest:'v1',at:previousAt},removed:{digest:'v1',at:previousAt}};
