@@ -20,7 +20,7 @@ function records(slot,current,history){
 function sample(m){
  const t=m?.review?.translation;
  if(t?.storageConfirmed!==true||!nat(t.created)||!nat(t.updated)||!nat(t.requests)||!t.requests||!nat(t.selected)||!t.selected||t.created+t.updated>t.selected)return null;
- return {saved:t.created+t.updated,requests:t.requests,selected:t.selected,revision:t.strategy_revision===REVISION?REVISION:null};
+ return {saved:t.created+t.updated,requests:t.requests,selected:t.selected,revision:t.strategy_revision===REVISION?REVISION:null,routing:t.routing_revision??null};
 }
 function aggregate(rows){
  if(!rows.length)return null;
@@ -69,12 +69,16 @@ function buildStrategy({slot,current,history,historyAvailable}){
  const previous=rows.slice(0,-1).reverse().map(([,m])=>m?.review?.strategy_learning?.translation_experiment).find(e=>e?.revision===REVISION&&Number.isFinite(slotMs(e.first_slot))&&slotMs(e.first_slot)<slotMs(slot)&&e.baseline&&nat(e.baseline.cycles)&&e.baseline.cycles>=3&&e.baseline.cycles<=4&&nat(e.baseline.saved)&&nat(e.baseline.requests)&&e.baseline.requests>0&&nat(e.baseline.selected)&&e.baseline.selected>=e.baseline.saved);
  const baseline=previous?aggregate([{saved:previous.baseline.saved,requests:previous.baseline.requests,selected:previous.baseline.selected}]):aggregate(first?samples.filter(x=>x.ms<first.ms&&x.value.revision===null).slice(-4).map(x=>x.value):[]);
  if(previous&&baseline)baseline.cycles=previous.baseline.cycles;
- const after=aggregate(samples.filter(x=>x.value.revision===REVISION).slice(-4).map(x=>x.value));
- const comparable=!!historyAvailable&&!!baseline&&baseline.cycles>=3&&!!after&&after.cycles>=3;
+ // Routing changes are a new intervention, not evidence that the prior
+ // completion rule improved. Keep its original cohort and baseline separate.
+ const legacyAfter=samples.filter(x=>x.value.revision===REVISION&&x.value.routing===null);
+ const after=aggregate(legacyAfter.slice(-4).map(x=>x.value));
+ const routingChanged=t?.routing_revision==='validated-yield-v1';
+ const comparable=!routingChanged&&!!historyAvailable&&!!baseline&&baseline.cycles>=3&&!!after&&after.cycles>=3;
  // Same max budget, no claim of causal proof; observed improvement must
  // satisfy both yield and completion, with no greater requests per cycle.
  const improved=comparable&&after.saved*baseline.requests>baseline.saved*after.requests&&after.saved*baseline.selected>=baseline.saved*after.selected&&after.requests*baseline.cycles<=baseline.requests*after.cycles;
- const exp={revision:REVISION,first_slot:previous?.first_slot||(first?new Date(first.ms).toISOString().replace('.000Z','Z'):null),baseline,after,comparable,observed_improvement:!!improved};
+ const exp={revision:REVISION,first_slot:previous?.first_slot||(first?new Date(first.ms).toISOString().replace('.000Z','Z'):null),baseline,after,comparable,observed_improvement:!!improved,routing_changed:routingChanged};
  const metrics={coverage:rate(l?.current?.cycles,l?.expected_cycles),named_loads:nat(l?.skill_usage?.loads)&&nat(l?.skill_usage?.unnamed_loads)&&l.skill_usage.unnamed_loads<=l.skill_usage.loads?rate(l.skill_usage.loads-l.skill_usage.unnamed_loads,l.skill_usage.loads):null,translation_completion:rate(complete(l,'translations'),complete(l,'translation_selected')),audit_repair:rate(complete(l,'audit_repaired'),complete(l,'audit_reviewed')),goal_actionable:rate(g?.portfolio?.actionable,g?.portfolio?.reviewed),translation_per_request:null};
  const tr=complete(l,'translations'),req=complete(l,'translation_requests');
  if(nat(tr)&&nat(req)&&req>0)metrics.translation_per_request=Math.round(tr/req*100)/100;
