@@ -32,7 +32,9 @@ assert(!smoke.includes('length, 24'),'no hardcoded sitemap total');
  assert.throws(()=>auditGuideMarkup(html(wrong),path,origin,paths),/article language/);
  assert.throws(()=>auditGuideMarkup(html(schema,origin+path,'/zh/insights/planned-guide'),path,origin,paths),/unpublished insight/);
  assert.throws(()=>auditGuideMarkup(html(),path,origin,[path]),/hub missing/);
- assert(smoke.includes('auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths)'));
+ assert(smoke.includes('auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit})'));
+ assert.deepEqual(auditGuideMarkup(html(schema,origin+path,'/zh/insights/planned-guide'),path,origin,paths,{reportMissingLinks:true}),['/zh/insights/planned-guide']);
+ assert.throws(()=>auditGuideMarkup(html(bad),path,origin,paths,{reportMissingLinks:true}),/breadcrumb position/);
  console.log('PASS guide identity, breadcrumb order and unpublished insight rejection');
 }
 console.log('PASS dynamic sitemap: 27 base URLs + growing published insights, no duplicates, no external URLs, all extra URLs must be HTTP checked');
