@@ -68,7 +68,7 @@ function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingL
 
 
 function coreLinkEvidence(html,path,origin){
- const own=new URL(path,origin),links=new Set();
+ const own=new URL(path,origin),links=new Set(),contextual=[];
  for(const m of html.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/gi)){
   let url;try{url=new URL(m[1].replace(/&amp;/g,'&'),own);}catch{continue;}
   if(url.origin===own.origin&&/^\/(?:(?:en|zh)(?:\/|$))?(?:services\/[a-z0-9-]+|packages|faq|insights(?:\/[a-z0-9-]+)?)?\/?$/.test(url.pathname))
@@ -77,7 +77,21 @@ function coreLinkEvidence(html,path,origin){
  const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
   const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
  });
- return {links:[...links],schemas};
+ for(const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)){
+  const field=(m[1].match(/\sdata-service-context="([^"]+)"/)||[])[1],href=(m[1].match(/\shref="([^"]+)"/)||[])[1];
+  if(!field||!href)continue;
+  const anchor=m[2].replace(/<[^>]*>/g,'').trim();
+  try{const target=new URL(href.replace(/&amp;/g,'&'),own);if(target.origin===own.origin)contextual.push({field,path:target.pathname,anchor});}catch{}
+ }
+ return {links:[...links],schemas,contextual};
+}
+function contextualLinkFailures(evidence,path){
+ const prefix=path.startsWith('/en/')?'/en':path.startsWith('/zh/')?'/zh':'';
+ const local=path.slice(prefix.length);
+ const expected=local==='/services/company-formation'?[['prepare','/services/misa-license'],['budget','/packages'],['answer','/services/corporate-banking']]:
+  local==='/services/misa-license'?[['budget','/services/company-formation'],['insight','/services/premium-residency']]:[];
+ const links=evidence.contextual||[];
+ return expected.filter(([field,route])=>links.filter(l=>l.field===field&&l.path===prefix+route&&typeof l.anchor==='string'&&l.anchor.trim()).length!==1).map(([field,route])=>'contextual:'+field+':'+prefix+route);
 }
 function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLinks=false}={}){
  const published=new Set(publishedPaths.map(p=>new URL(p,origin).pathname.replace(/\/$/,'')||'/'));
@@ -105,4 +119,4 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,PUBLIC_PATHS,SERVICE_SLUGS};
+module.exports={auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS};
