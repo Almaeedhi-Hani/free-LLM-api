@@ -523,7 +523,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
 }
 
 {
- const {auditQuery,selectExcerpts}=require('../src/lib/geo-audit-evidence-relevance.cjs');
+ const {auditQuery,selectExcerpts,auditCandidates}=require('../src/lib/geo-audit-evidence-relevance.cjs');
  const copy='投资登记需要哪些文件、官方费用和办理时间？';
  const query=auditQuery('沙特 投资登记 site:gov.sa',copy,'zh');
  assert(query.includes('官方费用'));assert(query.includes('办理时限'));assert(query.endsWith('site:gov.sa'));assert(query.length<=240);
@@ -536,5 +536,14 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert(selected.every(r=>pages.some(p=>p.url===r.url&&p.sentences.includes(r.text))));
  assert.deepEqual(selectExcerpts(copy,[],repair.snippets),[]);
  assert.equal(auditQuery('existing query site:gov.sa','unknown','en'),'existing query site:gov.sa');
+ const safeUrl=require('../src/lib/telegram-ops-advanced-evidence.cjs').safeUrl;
+ const generic=['https://misa.gov.sa/activities/e-services/','https://rulebook.sama.gov.sa/en/account-opening-rules'];
+ const ar=auditCandidates({targets:['misa-license'],copy:'خطوات التسجيل والمستندات والمدة',lang:'ar',prior:generic[0],discovered:generic,base:generic,safeUrl});
+ assert.deepEqual(ar,['https://misa.gov.sa/ar/frequently-asked-questions/','https://misa.gov.sa/ar/activities/laws-regulations-copy/','https://misa.gov.sa/ar/sla/']);
+ const zh=auditCandidates({targets:['company-formation'],copy:'投资登记所需文件和费用',lang:'zh',prior:generic[1],discovered:['https://mc.gov.sa/en/Pages/Start-your-project.aspx','https://competitor.example/'],base:generic,safeUrl});
+ assert.equal(zh.length,3);assert(zh.includes('https://misa.gov.sa/frequently-asked-questions/'));assert(zh.includes('https://mc.gov.sa/en/Pages/Start-your-project.aspx'));assert(zh.every(u=>safeUrl(u)===u));
+ const unrelated=auditCandidates({targets:['corporate-banking'],copy:'bank account',lang:'en',prior:generic[1],discovered:[],base:[generic[1]],safeUrl});
+ assert.deepEqual(unrelated,[generic[1]]);
+ console.log('PASS topic-specific official sources retain fixed three-URL cap, reject unrelated hosts and preserve other topics');
  console.log('PASS claim-facet retrieval preserves verbatim evidence, multilingual relevance and fixed excerpt budget');
 }
