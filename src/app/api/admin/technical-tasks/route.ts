@@ -26,12 +26,33 @@ async function readRows(){
  if(!Array.isArray(rows)||rows.length>=100)throw Error('task_list_invalid_or_truncated');
  return rows;
 }
+function canonical(value:unknown):string{
+ return JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+}
+async function verifiedCompletions(){
+ const cfg=getSupabaseCredentials();
+ if(!cfg)throw Error('storage_not_configured');
+ const content=await getContent();
+ const url=cfg.url.replace(/\/$/,'')+'/rest/v1/audit_logs?select=entity_id,actor,created_at,metadata&action=eq.geo_backlog_technical_completion&entity_type=eq.editorial_item&actor=eq.owner_directed_maintenance&order=created_at.desc&limit=100';
+ const response=await fetch(url,{headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key},cache:'no-store',signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw Error('completion_store_unavailable');
+ const rows=await response.json();
+ if(!Array.isArray(rows)||rows.length>=100)throw Error('completion_inventory_unavailable');
+ const out=new Map<string,{item_id:string;pr:number;checked_at:string}>();
+ for(const row of rows){
+  const m=row?.metadata,item=content.editorialItems.find(i=>i.id===row?.entity_id);
+  if(!item||item.status!=='pending'||!['technical_seo','internal_link'].includes(item.kind)||out.has(item.id)||row.actor!=='owner_directed_maintenance'||m?.version!==1||m.completed!==true||m.impact_verified!==false||!Number.isSafeInteger(m.pull_request)||m.pull_request<1||!Number.isSafeInteger(m.production_run)||m.production_run<1||!Number.isSafeInteger(m.seo_run)||m.seo_run<1||!Number.isSafeInteger(m.admin_run)||m.admin_run<1||!(/^[a-f0-9]{40}$/).test(m.merge_commit||'')||!(/^dep-[a-z0-9]+$/).test(m.deploy_id||'')||!Number.isFinite(Date.parse(row.created_at))||Date.parse(row.created_at)>Date.now()||Date.parse(m.checked_at)!==Date.parse(row.created_at)||canonical(m.source_snapshot)!==canonical(item))continue;
+  out.set(item.id,{item_id:item.id,pr:m.pull_request,checked_at:row.created_at});
+ }
+ return Array.from(out.values());
+}
 export async function GET(req:NextRequest){
  if(!authorized(req))return NextResponse.json({error:'unauthorized'},{status:401});
  try{
   const rows=await readRows() as HandoffRow[];
   const tasks=await Promise.all(rows.map((row,i)=>i<15?observeProgress(row):Promise.resolve({...row,github_observation:'not_checked',render_deploy_status:'unverified'})));
-  return NextResponse.json({status:'available',tasks},{headers:{'Cache-Control':'no-store'}});
+  const completions=await verifiedCompletions().catch(()=>null);
+  return NextResponse.json({status:'available',tasks,completions},{headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({status:'unavailable',tasks:[],error:'technical_handoffs_unavailable'},{status:503})}
 }
 
@@ -97,6 +118,9 @@ export async function POST(req:NextRequest){
  if(!data||data.confirm!=='CREATE_GEO_TECHNICAL_ISSUE'||
   typeof id!=='string'||id.length<8||id.length>128)
   return NextResponse.json({error:'explicit_confirmation_required'},{status:422});
+ const completions=await verifiedCompletions().catch(()=>null);
+ if(completions===null)return NextResponse.json({error:'completion_inventory_unavailable'},{status:503});
+ if(completions.some(c=>c.item_id===id))return NextResponse.json({error:'already_verified_in_production'},{status:409});
  const token=(process.env.GEO_GITHUB_TOKEN||'').trim();
  if(!token)return NextResponse.json({error:'github_issues_token_not_configured'},{status:503});
  let item;

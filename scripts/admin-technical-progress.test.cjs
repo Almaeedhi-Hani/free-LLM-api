@@ -10,3 +10,7 @@ const ui=fs.readFileSync('src/components/TechnicalTaskBoard.tsx','utf8');
 for(const text of ['github_pr_state','render_deploy_status','النشر لم يتأكد','تم التحقق من وصول PR'])
  assert(ui.includes(text),'Missing progress disclosure: '+text);
 console.log('PASS GEO technical progress: issue -> PR -> merged -> Render ancestor evidence, no invented completion or SQL writes');
+
+for(const check of ["action=eq.geo_backlog_technical_completion","canonical(m.source_snapshot)!==canonical(item)","m.completed!==true","m.impact_verified!==false","already_verified_in_production","completion_inventory_unavailable"]){assert(route.includes(check),'Missing version-bound completion guard: '+check)}
+assert(ui.includes('منفذة بتحقق إنتاجي')&&ui.includes('pending.map(item=>')&&ui.includes('completions===null'));
+console.log('PASS explicit completion receipts separate from publication and prevent duplicate handoffs');
