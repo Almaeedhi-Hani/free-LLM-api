@@ -40,10 +40,11 @@ const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
  assert.match(report({enabled:true,groups:[{...group,exclusive_usage_verified:false}],attempts:[],observations,now}),/رصيد الحصة: غير مؤكد/);
  assert.match(report({enabled:true,groups:[group],attempts:null,observations,now}),/رصيد الحصة: غير مؤكد/);
  // Regression: the reservation baseline is saved after the nominal cycle slot.
- const afterSlot={...group,baseline_at:new Date(now+500).toISOString()};
- assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now}),/رصيد الحصة: غير مؤكد/);
- assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:now+1000}),/370/);
- assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:now+2000}),/انتهى دليل التحقق/);
+ const readSlot=Date.parse('2026-12-07T09:00:00Z');
+ const afterSlot={...group,baseline_day:pacificDay(readSlot),verified_at:new Date(readSlot-2000).toISOString(),expires_at:new Date(readSlot+2000).toISOString(),baseline_at:new Date(readSlot+500).toISOString()};
+ assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:readSlot}),/رصيد الحصة: غير مؤكد/);
+ assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:readSlot+1000}),/370/);
+ assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:readSlot+2000}),/انتهى دليل التحقق/);
  const notifier=require('node:fs').readFileSync('src/lib/telegram-ops-notifier.ts','utf8');
  assert(notifier.includes('formatter.report({enabled,observations,groups,attempts,now:Date.now()})'));
 
