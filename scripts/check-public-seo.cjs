@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {auditPublicSitemap,auditGuideMarkup,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -10,6 +10,7 @@ const canonicalBase = (
 
 (async () => {
   const titles = new Set();
+  const core=new Map();
   let pages = 0;
   for (const lang of ["ar", "en", "zh"]) {
     await Promise.all(
@@ -18,6 +19,7 @@ const canonicalBase = (
         const r = await fetch(base + path);
         assert.equal(r.status, 200, path);
         const html = await r.text();
+        core.set(path,coreLinkEvidence(html,path,canonicalBase));
         assert(
           html.includes(`lang="${lang === "zh" ? "zh-Hans" : lang}"`),
           path + " language",
@@ -74,6 +76,8 @@ const canonicalBase = (
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
   let guideChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
+  for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});if(failures.length)guideFindings.push({path,missing:failures});}
+  console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
   for(const extra of audited.extra){
     const response=await fetch(base+extra.path);
     assert.equal(response.status,200,extra.path+" published page");
