@@ -73,7 +73,7 @@ const canonicalBase = (
   const baselinePaths=PUBLIC_PATHS;
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
-  let guideChecks=0;
+  let guideChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
   for(const extra of audited.extra){
     const response=await fetch(base+extra.path);
     assert.equal(response.status,200,extra.path+" published page");
@@ -90,10 +90,12 @@ const canonicalBase = (
     assert(!titles.has(title),extra.path+" duplicate title");
     titles.add(title);
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
-      auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths);guideChecks++;
+      const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
+      if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
     }
   }
-  console.log(`PASS ${guideChecks} published guide details: breadcrumb sequence, article identity, canonical and published insight links`);
+  if(guideFindings.length)console.warn('PRE-DEPLOY LIVE LINK FINDINGS (old revision; strict candidate and post-deploy checks remain required): '+JSON.stringify(guideFindings));
+  console.log(`PASS ${guideChecks} published guide details: breadcrumb sequence, article identity and canonical${guideFindings.length?' | link audit found old-revision defects':', published insight links'}`);
   const robots = await (await fetch(base + "/robots.txt")).text();
   assert(robots.includes("Disallow: /admin/"));
   assert(/User-agent:\s*OAI-SearchBot/i.test(robots),"OAI Search crawler discoverability");
