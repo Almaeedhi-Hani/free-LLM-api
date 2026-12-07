@@ -44,7 +44,7 @@ async function verifiedCompletions(){
   if(!item||item.status!=='pending'||!['technical_seo','internal_link'].includes(item.kind)||out.has(item.id)||row.actor!=='owner_directed_maintenance'||m?.version!==1||m.completed!==true||m.impact_verified!==false||!Number.isSafeInteger(m.pull_request)||m.pull_request<1||!Number.isSafeInteger(m.production_run)||m.production_run<1||!Number.isSafeInteger(m.seo_run)||m.seo_run<1||!Number.isSafeInteger(m.admin_run)||m.admin_run<1||!(/^[a-f0-9]{40}$/).test(m.merge_commit||'')||!(/^dep-[a-z0-9]+$/).test(m.deploy_id||'')||!Number.isFinite(Date.parse(row.created_at))||Date.parse(row.created_at)>Date.now()||Date.parse(m.checked_at)!==Date.parse(row.created_at)||canonical(m.source_snapshot)!==canonical(item))continue;
   out.set(item.id,{item_id:item.id,pr:m.pull_request,checked_at:row.created_at});
  }
- return [...out.values()];
+ return Array.from(out.values());
 }
 export async function GET(req:NextRequest){
  if(!authorized(req))return NextResponse.json({error:'unauthorized'},{status:401});
