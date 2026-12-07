@@ -1,6 +1,9 @@
+import {contextualServiceParts} from '@/lib/service-context-links';
+import {localizedPath} from '@/lib/site-language';
 import {decisionPrompts} from "@/lib/service-guides";
 import type {ServiceModel} from "@/lib/services/model";
 export default function ServicePreparation({lang,labels,guide,slug}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug">) {
+  const linked=(field:Parameters<typeof contextualServiceParts>[2],copy:string)=>contextualServiceParts(slug,lang,field,copy).map((part,i)=>part.route?<a key={i} data-service-context={field} href={localizedPath(lang,part.route)}>{part.text}</a>:part.text);
   return <>
         <section className="investor-guide-body">
           <h2 id="service-preparation">{labels.prepare}</h2>
@@ -9,15 +12,15 @@ export default function ServicePreparation({lang,labels,guide,slug}:Pick<Service
             <div className="detail-step" key={i}>
               <span>0{i + 1}</span>
               <div>
-                <p>{step[lang]}</p>
+                <p>{linked('prepare',step[lang])}</p>
               </div>
             </div>
           ))}</div>
           <h2 id="service-insight">{labels.insight}</h2>
-          <p>{guide.insight[lang]}</p>
+          <p>{linked('insight',guide.insight[lang])}</p>
           <div className="guide-budget">
             <h2 id="service-budget">{labels.budget}</h2>
-            <p>{guide.budget[lang]}</p>
+            <p>{linked('budget',guide.budget[lang])}</p>
           </div>
           <section id="service-decisions" className="service-decision-checklist">
             <p className="eyebrow">{lang === "ar" ? "راجع قبل التقديم" : lang === "zh" ? "申请前核对" : "CHECK BEFORE APPLYING"}</p>
@@ -27,7 +30,7 @@ export default function ServicePreparation({lang,labels,guide,slug}:Pick<Service
           </section>
           <h2 id="service-question">{labels.question}</h2>
           <h3>{guide.q[lang]}</h3>
-          <p>{guide.a[lang]}</p>
+          <p>{linked('answer',guide.a[lang])}</p>
         </section>
   </>;
 }

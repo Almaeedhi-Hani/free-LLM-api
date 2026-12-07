@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -76,7 +76,7 @@ const canonicalBase = (
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
   let guideChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
-  for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});if(failures.length)guideFindings.push({path,missing:failures});}
+  for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});const contextual=contextualLinkFailures(evidence,path);if(!predeployLinkAudit)assert.equal(contextual.length,0,path+' '+contextual.join(', '));failures.push(...contextual);if(failures.length)guideFindings.push({path,missing:failures});}
   console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
   for(const extra of audited.extra){
     const response=await fetch(base+extra.path);
