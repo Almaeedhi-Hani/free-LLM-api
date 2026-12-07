@@ -61,7 +61,8 @@ function auditCandidates({targets,copy,lang,prior,discovered,base,safeUrl}){
  // Fees require specific live evidence. Preserve one discovered official
  // candidate if it is not merely the same law/FAQ. Never assert coverage.
  if(wanted.has('fees')){
-  const candidate=[prior,...discovered,...base].map(safeUrl).filter(Boolean).find(u=>!preferred.includes(u)&&/^(?:mc\.gov\.sa|misa\.gov\.sa)$/.test(new URL(u).hostname)&&new URL(u).pathname!=='/');
+  const candidates=[prior,...discovered,...base].map(safeUrl).filter(Boolean).filter(u=>!preferred.includes(u)&&/^(?:mc\.gov\.sa|misa\.gov\.sa)$/.test(new URL(u).hostname)&&new URL(u).pathname!=='/');
+  const candidate=formation?(candidates.find(u=>new URL(u).hostname==='mc.gov.sa')||commerce):candidates.find(u=>!(/\/activities\/e-services\/?$/i.test(new URL(u).pathname)));
   if(candidate)preferred.splice(2,0,candidate);
  }
  return [...new Set([...preferred,prior,...discovered,...base].map(safeUrl).filter(Boolean))].slice(0,3);
