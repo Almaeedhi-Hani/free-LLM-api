@@ -23,8 +23,8 @@ const expected={
 };
 const proofRequirements={
  [LAW]:[
-  'على المستثمر الأجنبي التسجيل لدى الوزارة قبل مزاولة أي استثمار',
-  'ويستثنى من ذلك الاستثمارات في الأوراق المالية الخاضعة لأحكام نظام السوق المالية',
+  'يسجل المستثمر الأجنبي لدى الوزارة قبل مباشرة أي استثمار',
+  'ولا يسري ذلك على الاستثمارات في الأوراق المالية الخاضعة لأحكام نظام السوق المالية',
   'إصدار سجل تجاري والحصول على التراخيص اللازمة',
   'استبدل نظام الاستثمار المحدث إجراءات الترخيص بالتسجيل',
   'مدرج في قائمة الأنشطة المستثناة'
@@ -36,13 +36,15 @@ const proofRequirements={
  ]
 };
 const normalized=s=>String(s||'').normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();
-function sourceProof(pages){
- if(!pages||typeof pages!=='object')return false;
- return Object.entries(proofRequirements).every(([url,claims])=>{
-  const page=pages[url];
-  return Array.isArray(page)&&page.length>0&&claims.every(claim=>page.some(text=>normalized(text).includes(normalized(claim))));
+function sourceDiagnostics(pages){
+ return Object.entries(proofRequirements).map(([url,claims])=>{
+  const page=pages?.[url];
+  const available=Array.isArray(page)&&page.length>0;
+  const missing=claims.map((claim,i)=>available&&page.some(text=>normalized(text).includes(normalized(claim)))?null:i+1).filter(x=>x!==null);
+  return {url,available,required:claims.length,matched:claims.length-missing.length,missing};
  });
 }
+function sourceProof(pages){return sourceDiagnostics(pages).every(x=>x.available&&x.missing.length===0);}
 const enBody='The updated Saudi Investment Law replaces the former investment licensing procedure with investment registration. Under Article 7, a foreign investor registers with the Ministry of Investment before undertaking investment within the scope of the Law; securities investments governed by the Capital Market Law are excepted from that registration provision. Following notification that registration is complete, the investor can proceed with commercial registration and the necessary activity-specific approvals. Activities on the excluded-activities list have a separate approval requirement under Article 8. The documents depend on the registration category and the chosen activity. Begin by identifying the proposed activity, investor category and ownership structure, then prepare the documents for that route. Government processing charges and professional advisory services are separate.';
 const zhBody='沙特现行投资法以投资登记取代原有投资许可程序。根据第7条，外国投资者在该法适用范围内开展投资前须向投资部登记；受资本市场法管辖的证券投资属于该条登记规定的例外。收到投资登记完成通知后，投资者可继续办理商业登记及相关主管部门要求的许可。第8条对列入排除活动清单的投资活动规定了相应的审批程序。申请材料因登记类别和拟开展的活动而异。准备申请时，可先明确投资主体、股权结构和经营活动，再整理适用于该类别的文件。政府收费与专业咨询服务费用分别计算。';
 const changes={
@@ -92,4 +94,4 @@ function plan(items,pages,now){
  }
  return {version:VERSION,items:items.map(i=>updated.get(i.id)||i),receipt,revised:3,retired:8,sources:[LAW,FAQ],independently_verified:false};
 }
-module.exports={VERSION,LAW,FAQ,expected,proofRequirements,hash,sourceProof,inventory,plan};
+module.exports={VERSION,LAW,FAQ,expected,proofRequirements,hash,sourceProof,sourceDiagnostics,inventory,plan};
