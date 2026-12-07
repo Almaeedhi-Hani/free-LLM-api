@@ -48,7 +48,7 @@ function processingHistory(rows,nowMs){
  const summaries=[...slots.values()].sort((a,b)=>a.slot-b.slot);
  let tr=0,ar=0,created=0,updated=0,treq=0,reviewed=0,repaired=0,uncertain=0,areq=0,unknownT=0,unknownA=0,zeroT=0,zeroA=0;
  let missing=null,remaining=null,ready=null,cooling=null;
- const rejectionKeys=['translation_slot_missing','translation_locale_mismatch','translation_faq_quality','translation_editorial_schema','translation_fields_invalid','translation_numeric_mismatch','translation_duplicate','translation_source_policy','translation_not_saved'];
+ const rejectionKeys=['translation_slot_missing','translation_locale_mismatch','translation_faq_quality','translation_editorial_schema','translation_editorial_field_short','translation_editorial_field_long','translation_public_copy','translation_fields_invalid','translation_numeric_mismatch','translation_duplicate','translation_source_policy','translation_not_saved'];
  const rejects=Object.fromEntries(rejectionKeys.map(k=>[k,0]));
  for(const {m} of summaries){
   const t=m.review?.translation,a=m.audit;

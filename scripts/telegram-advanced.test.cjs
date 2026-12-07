@@ -361,7 +361,8 @@ test('backlog priority preserves useful visitor output and bounded validation re
  const worker=fs.readFileSync('scripts/opencode-geo-analysis.js','utf8');
  assert(worker.includes('backlog_pending>=12')&&worker.includes('process existing topics first')&&worker.includes('retain validated visitor output'));
  const planner=fs.readFileSync('scripts/geo-opencode-planner.cjs','utf8');assert(planner.includes('Prioritize existing goals and backlog improvement'));
- assert(worker.includes('const repair=direct&&actualCalls<10'));
+ assert(worker.includes('const repair=direct&&!drain&&actualCalls<10'));
+ assert(worker.includes('admission.admit(result')&&planner.includes('Verified net backlog growth'));
 });
 
 test('official topic recovery recognizes observed register-a-company and foreign investment questions',()=>{

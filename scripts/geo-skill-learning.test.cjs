@@ -117,3 +117,28 @@ assert(cycleHtml(candidateReport).length<3800);
  assert.equal(roll({...row,exclusive_usage_verified:false},Date.parse('2026-12-07T09:00:00Z')).status,'evidence_unavailable');
  console.log('PASS Pacific day rollover cannot extend verified evidence or reset conservative usage');
 }
+
+{
+ const a=require('../src/lib/geo-backlog-admission.cjs');
+ const t='2026-12-07T09:00:00Z',old='2026-12-06T09:00:00Z';
+ const w=(opening,closing)=>({from:old,to:t,opening,closing,net_change:closing-opening,expected_cycles:8,observed_cycles:8});
+ const row={entity_id:t,created_at:'2026-12-07T09:03:00Z',metadata:{review:{translation:{storageConfirmed:true,remainingMissing:355},skill_learning:{backlog:{version:1,status:'observed',translation:{last_24h:w(340,355)},audit:{last_24h:w(297,321)}}}},audit:{status:'saved_partial_audit',remaining:321}}};
+ const now=Date.parse('2026-12-07T09:05:00Z'),p=a.pressure([row],now);
+ assert.equal(p.active,true);assert.equal(p.translation_change,15);assert.equal(p.audit_change,24);
+ assert.equal(a.pressure([row],now+21600000),null);
+ const invalid=JSON.parse(JSON.stringify(row));invalid.metadata.review.skill_learning.backlog.audit.last_24h.observed_cycles=7;
+ assert.equal(a.pressure([invalid],now),null);
+ const goal={id:'goal_11111111-1111-4111-8111-111111111111',type:'goal',language:'en',snippet:'goal_state=actionable; target=/en/packages'};
+ const linked={lang:'en',kind:'packages',target:'/packages',evidence_ids:[goal.id]};
+ const wrong={...linked,kind:'service',target:'company-formation'};
+ const generated={opportunities:[{}],goals:[{}],drafts:[{}],editorial_actions:[wrong,linked,linked]};
+ const filtered=a.admit(generated,{en:[goal]},p);
+ assert.equal(filtered.policy,'existing_goal_only');assert.deepEqual(filtered.result.editorial_actions,[linked]);
+ assert.equal(filtered.result.goals.length,0);assert.equal(filtered.result.drafts.length,0);
+ assert.equal(filtered.result.opportunities.length,1);assert.deepEqual(filtered.deferred,{goals:1,drafts:1,editorial_actions:2});
+ assert.equal(generated.editorial_actions.length,3);
+ assert.equal(a.admit(generated,{en:[goal]},null).result,generated);
+ const shrinking=JSON.parse(JSON.stringify(row));shrinking.metadata.review.skill_learning.backlog.translation.last_24h=w(360,355);shrinking.metadata.review.skill_learning.backlog.audit.last_24h=w(322,321);
+ assert.equal(a.pressure([shrinking],now).active,false);
+ console.log('PASS observed backlog admission preserves existing goal and research while stopping unrelated additions; no stale or partial metrics');
+}

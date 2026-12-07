@@ -42,7 +42,16 @@ function translationFieldsIssue(job:Job,p:unknown):string|null{
 function proposalFields(job:Job,p:unknown):string[]|null{
  return translationFieldsIssue(job,p)?null:(p as {fields:string[]}).fields;
 }
-function pendingEditorial(job:Job,f:string[],now:string):LinkedEditorial|null{
+function editorialFieldIssue(job:Job,f:string[]):string|null{
+ const bounds=editorialTranslationBounds(job.source.editorial!,job.locale);
+ if(bounds.length!==f.length)return 'translation_fields_invalid';
+ for(let i=0;i<f.length;i++){
+  if(f[i].trim().length<bounds[i][0])return 'translation_editorial_field_short';
+  if(f[i].length>bounds[i][1])return 'translation_editorial_field_long';
+ }
+ return null;
+}
+function pendingEditorial(job:Job,f:string[],now:string,onIssue?:(reason:string)=>void):LinkedEditorial|null{
  const src=job.source.editorial!;
  let i=3;
  const sections=src.sections?.map(s=>({...s,h2:f[i++],body:f[i++],subsections:s.subsections?.map(h=>({...h,h3:f[i++],body:f[i++]}))}));
@@ -52,7 +61,10 @@ function pendingEditorial(job:Job,f:string[],now:string):LinkedEditorial|null{
   status:'pending',createdAt:now,reviewedAt:undefined,updatedAt:undefined,approval_method:undefined,auto_published:undefined,auto_published_at:undefined,
   review_preflight:undefined,claim_evidence:undefined,verified_sources:undefined,cited_sources:undefined,source_verification:undefined,
   translation_source:{key:job.source.key,locale:job.source.locale,digest:job.digest,targetDigest:hash(f)}};
- try{return !editorialPublicationIssues(item).length&&validateEditorialItem(item)?item:null}catch{return null}
+ try{
+  if(editorialPublicationIssues(item).length){onIssue?.('translation_public_copy');return null;}
+  return validateEditorialItem(item)?item:null;
+ }catch{onIssue?.('translation_editorial_schema');return null;}
 }
 function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:number;divergent:number}{
  const all=c.editorialItems as LinkedEditorial[],drafts=c.drafts as LinkedDraft[];
@@ -154,7 +166,11 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   const reason=translationFieldsIssue(job,p);if(reason)return reason;
   const f=proposalFields(job,p)!;
   if(auditBody(f.join('\n'),domains).length)return 'translation_source_policy';
-  if(job.source.editorial)return pendingEditorial(job,f,now)?null:'translation_editorial_schema';
+  if(job.source.editorial){
+   const boundsIssue=editorialFieldIssue(job,f);if(boundsIssue)return boundsIssue;
+   let issue='translation_editorial_schema';
+   return pendingEditorial(job,f,now,code=>{issue=code;})?null:issue;
+  }
   const q=job.existingDraft?.q||f[0],a=f[1];
   if(!numericParity(job.source.fields[0],q)||!localeFits(q,job.locale))return 'translation_question_revision';
   if(q.length>450||faqLocale({q,a,lang:job.locale})!==job.locale||detectGeoDraftLocale(q)!==job.locale||!assessGeoDraftCopy(q,a).publishable)return 'translation_faq_quality';
@@ -217,7 +233,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
  }
  const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
- const last={...report,prompt_revision:'localization-only-v2',routing_revision:process.env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?'validated-yield-v1':'fixed-provider-order',strategy_revision:require('./geo-strategy-learning.cjs').REVISION as string,created,updated,accepted:intended,selectedWithInference:triedSlots.size,selectedWithoutInference:selected.length-triedSlots.size,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;skill_refs?:{name:string;sha256:string}[];inference_requests?:number;elapsed_ms?:number;model?:string;offered_slots?:number;validated_slots?:number;useful_slots?:number;raw_goal_count?:number;returned_slots?:number;rejection_codes?:string[]})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,skill_refs:a.skill_refs,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model,offered_slots:a.offered_slots,validated_slots:a.validated_slots,useful_slots:a.useful_slots,raw_goal_count:a.raw_goal_count,returned_slots:a.returned_slots,rejection_codes:a.rejection_codes})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,prompt_revision:'localization-bounds-v3',routing_revision:process.env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?'validated-yield-v1':'fixed-provider-order',strategy_revision:require('./geo-strategy-learning.cjs').REVISION as string,created,updated,accepted:intended,selectedWithInference:triedSlots.size,selectedWithoutInference:selected.length-triedSlots.size,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;skill_refs?:{name:string;sha256:string}[];inference_requests?:number;elapsed_ms?:number;model?:string;offered_slots?:number;validated_slots?:number;useful_slots?:number;raw_goal_count?:number;returned_slots?:number;rejection_codes?:string[]})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,skill_refs:a.skill_refs,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model,offered_slots:a.offered_slots,validated_slots:a.validated_slots,useful_slots:a.useful_slots,raw_goal_count:a.raw_goal_count,returned_slots:a.returned_slots,rejection_codes:a.rejection_codes})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,scheduled:nextScheduled,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
