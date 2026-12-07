@@ -25,9 +25,9 @@ export const services: {
       zh: "投资登记",
     },
     summary: {
-      ar: "يُلزم نظام الاستثمار المحدّث المستثمر الأجنبي بالتسجيل لدى وزارة الاستثمار قبل مزاولة الاستثمار. وتحتاج الأنشطة المستثناة إلى الموافقات المقررة؛ تختلف نسب التملك والمتطلبات باختلاف النشاط.",
-      en: "The updated Investment Law requires foreign investors to register with MISA before investing. Excluded activities require relevant approvals; ownership and requirements depend on the activity.",
-      zh: "根据更新后的投资法，外国投资者开展投资前须向投资部登记。受限制的活动须取得相应批准；持股比例及要求因活动而异。",
+      ar: "وفق المادة السابعة من نظام الاستثمار المحدّث، يسجل المستثمر الأجنبي لدى وزارة الاستثمار قبل مزاولة الاستثمار، باستثناء الاستثمار في الأوراق المالية الخاضعة لنظام السوق المالية. وتحتاج الأنشطة المستثناة إلى الموافقات المقررة؛ تختلف نسب التملك والمتطلبات باختلاف النشاط.",
+      en: "Article 7 of the updated Investment Law requires foreign investors to register with MISA before investing, except for securities investments governed by the Capital Market Law. Excluded activities require relevant approvals; ownership and requirements depend on the activity.",
+      zh: "根据更新后的投资法第7条，外国投资者开展投资前须向投资部登记，但受资本市场法管辖的证券投资除外。列入排除活动清单的活动须取得相应批准；持股比例及要求因活动而异。",
     },
   },
   {
