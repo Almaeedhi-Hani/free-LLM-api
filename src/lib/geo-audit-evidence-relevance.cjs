@@ -38,4 +38,34 @@ function selectExcerpts(copy,pages,lexical){
  for(const r of ranked)add(r);
  return out;
 }
-module.exports={auditQuery,selectExcerpts,facets};
+
+// Fixed official topic-specific URLs are discovery candidates, not evidence.
+// Keep the same three live fetches; reserve relevant sources instead of
+// filling all three slots with general law pages or unrelated search results.
+function auditCandidates({targets,copy,lang,prior,discovered,base,safeUrl}){
+ const t=new Set(targets),wanted=new Set(facets(copy).map(f=>f.id));
+ const registration=t.has('misa-license')||t.has('misa-registration')||t.has('company-formation')||t.has('misa-process')||t.has('company-documents');
+ if(!registration||t.has('corporate-banking')||t.has('premium-residency')||t.has('investment-funds'))
+  return [...new Set([prior,...discovered.slice(0,1),...base,...discovered].map(safeUrl).filter(Boolean))].slice(0,3);
+ // The Arabic official FAQ contains registration-category document
+ // requirements, partner rules and application procedure. English is
+ // available for English and Chinese copy; no machine-translated evidence.
+ const faq=lang==='ar'?'https://misa.gov.sa/ar/frequently-asked-questions/':'https://misa.gov.sa/frequently-asked-questions/';
+ const law=lang==='ar'?'https://misa.gov.sa/ar/activities/laws-regulations-copy/':'https://misa.gov.sa/activities/laws-regulations-copy/';
+ const sla=lang==='ar'?'https://misa.gov.sa/ar/sla/':'https://misa.gov.sa/sla/';
+ const formation=t.has('company-formation')||t.has('company-documents');
+ const commerce='https://mc.gov.sa/en/Pages/Start-your-project.aspx';
+ const preferred=[...(wanted.has('documents')||wanted.has('capital')?[faq]:[]),law,faq];
+ if(wanted.has('timeline'))preferred.push(sla);
+ if(formation&&!wanted.has('timeline'))preferred.push(commerce);
+ // Fees require specific live evidence. Preserve one discovered official
+ // candidate if it is not merely the same law/FAQ. Never assert coverage.
+ if(wanted.has('fees')){
+  const candidates=[prior,...discovered,...base].map(safeUrl).filter(Boolean).filter(u=>!preferred.includes(u)&&/^(?:mc\.gov\.sa|misa\.gov\.sa)$/.test(new URL(u).hostname)&&new URL(u).pathname!=='/');
+  const candidate=formation?(candidates.find(u=>new URL(u).hostname==='mc.gov.sa')||commerce):candidates.find(u=>!(/\/activities\/e-services\/?$/i.test(new URL(u).pathname)));
+  if(candidate)preferred.splice(2,0,candidate);
+ }
+ return [...new Set([...preferred,prior,...discovered,...base].map(safeUrl).filter(Boolean))].slice(0,3);
+}
+
+module.exports={auditQuery,selectExcerpts,facets,auditCandidates};

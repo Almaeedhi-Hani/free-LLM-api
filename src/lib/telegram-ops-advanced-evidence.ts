@@ -21,7 +21,7 @@ type Result={total:number;matched:number;proofs:EditorialClaimEvidence[];complet
 type RepairProposal={slot:number;q?:unknown;a?:unknown;title?:unknown;summary?:unknown;body?:unknown;fields?:unknown;verdict?:unknown;reason?:unknown;provider?:string};
 const repair=require('./geo-backlog-repair.cjs') as {VERSION:string;snippets:(text:string,pages:SourcePage[])=>{url:string;text:string}[];prompt:(entries:unknown[])=>string;proposals:(results:unknown[],n:number)=>RepairProposal[];selectBacklogBatch:(items:Candidate[],select:(items:Candidate[],limit?:number)=>Candidate[],canRepair:(x:Candidate)=>boolean,priority:(x:Candidate)=>boolean)=>Candidate[];repairDue:(meta:ReviewPreflight|undefined)=>boolean;sourceReadySlots:<T extends {entry:{kind:Kind;excerpts:unknown[]}}>(inputs:(T|null)[],limit?:number)=>T[];repairInputStatus:(inputs:unknown[],configured:boolean)=>string};
 const REPAIR_VERSION=repair.VERSION;
-const auditRelevance=require('./geo-audit-evidence-relevance.cjs') as {auditQuery:(base:string,copy:string,lang:string)=>string;selectExcerpts:(copy:string,pages:SourcePage[],lexical:typeof repair.snippets)=>{url:string;text:string}[]};
+const auditRelevance=require('./geo-audit-evidence-relevance.cjs') as {auditQuery:(base:string,copy:string,lang:string)=>string;auditCandidates:(options:{targets:string[];copy:string;lang:string;prior?:string;discovered:string[];base:string[];safeUrl:(value:unknown)=>string|null})=>string[];selectExcerpts:(copy:string,pages:SourcePage[],lexical:typeof repair.snippets)=>{url:string;text:string}[]};
 type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[];rejected?:{slot:number;reason:string}[]};
 const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>;validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null})=>Promise<RepairGatewayResult>};
 const safeRepairText=(s:unknown,max:number):s is string=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/<[^>]+>|https?:\/\//i.test(s);
@@ -152,6 +152,7 @@ async function discover(x:Candidate,context?:OfficialSearchContext){
  // A prior specific official reference is a candidate only; fetch it live
  // under the same three-URL cap, leaving room for fresh discovery.
  const priorSpecific=reviewed.find(u=>new URL(u).pathname!=='/'||new URL(u).search.length>0);
+ if(context?.audit)return auditRelevance.auditCandidates({targets,copy:[title,...fields(x)].join('\n'),lang,prior:priorSpecific,discovered,base,safeUrl:evidence.safeUrl});
  return Array.from(new Set([...(priorSpecific?[priorSpecific]:[]),...(context&&discovered.length?[discovered[0]]:[]),...base,...discovered])).slice(0,3);
 }
 type SourcePage={url:string;sentences:string[]};
@@ -277,7 +278,7 @@ export async function runDrainGuideConsolidation(now:string){
  const reader=evidence.cyclePageReader();
  const pages=Object.fromEntries(await Promise.all(urls.map(async url=>[url,await reader.read(url)])));
  const plan=drain.plan(c.editorialItems,pages,now) as {version:string;items:EditorialItem[];receipt:Saved['receipt'];revised:number;retired:number;sources:string[]}|null;
- if(!plan)return {status:'official_evidence_unavailable',revised:0,retired:0};
+ if(!plan)return {status:'official_evidence_unavailable',revised:0,retired:0,source_diagnostics:drain.sourceDiagnostics(pages)};
  const revisions=plan.receipt.filter(x=>x.action==='canonical_revised');
  if(revisions.length!==3||plan.retired!==8)return {status:'invalid_plan',revised:0,retired:0};
  for(const row of revisions){
@@ -449,7 +450,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={evidence_revision:'claim-facet-retrieval-v1',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={evidence_revision:'claim-topic-source-v2',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now,true);
