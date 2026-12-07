@@ -75,3 +75,23 @@ async function checkReader(){
  console.log('PASS production copy scan honors bounded Retry-After, preserves failure and revision checks, and never retries forbidden responses');
 }
 checkReader().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const {contextualLinkFailures}=require('./public-sitemap-audit.cjs');
+ const ts=require('typescript'),vm=require('node:vm');
+ const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});return exports;};
+ const {contextualServiceParts}=load('src/lib/service-context-links.ts'),{guides}=load('src/lib/service-guides.ts');
+ for(const lang of ['ar','en','zh'])for(const slug of ['company-formation','misa-license']){
+  const guide=guides[slug],prefix=lang==='ar'?'':'/'+lang;
+  const fields=[...guide.prepare.map(x=>['prepare',x[lang]]),['budget',guide.budget[lang]],['answer',guide.a[lang]],['insight',guide.insight[lang]]];
+  const html=fields.map(([field,copy])=>{const parts=contextualServiceParts(slug,lang,field,copy);assert.equal(parts.map(p=>p.text).join(''),copy);return parts.map(p=>p.route?'<a data-service-context="'+field+'" href="'+prefix+p.route+'">'+p.text+'</a>':p.text).join('');}).join('\n');
+  const path=prefix+'/services/'+slug,ev=coreLinkEvidence(html,path,origin);
+  assert.equal(ev.contextual.length,slug==='company-formation'?3:2);
+  assert.equal(contextualLinkFailures(ev,path).length,0);
+  assert(contextualLinkFailures({...ev,contextual:ev.contextual.slice(1)},path).length>0);
+  assert(contextualLinkFailures({...ev,contextual:ev.contextual.map(x=>({...x,anchor:''}))},path).length>0);
+ }
+ assert(!contextualServiceParts('company-formation','en','prepare','Changed copy').some(p=>p.route));
+ assert(!contextualServiceParts('company-formation','en','prepare','investment registration and investment registration').some(p=>p.route));
+ console.log('PASS 15 localized contextual links, exact text preservation, missing and empty anchor rejection');
+}
