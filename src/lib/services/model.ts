@@ -14,7 +14,15 @@ export async function loadServiceModel(slug:string) {
   const { contact } = content;
   const guide = guides[slug];
   const labels = guideLabels[lang];
-  const relatedGuides=approvedEditorial(content.editorialItems,lang).filter(e=>(e.kind==='guide'||e.kind==='comparison')&&e.slug&&e.related_service===slug).slice(0,3);
+  // Prioritize existing published guides for the two highest-volume task
+  // families. Do not create URLs for planned or unavailable translations.
+  const preferred:Record<string,string[]>={
+    'company-formation':['foreign-investor-company-documents','saudi-company-legal-structure','misa-vs-commercial-registration','saudi-company-structure-guide','saudi-foreign-investor-incorporation-documents'],
+    'misa-license':['misa-registration-process-guide','misa-compliance-guide','misa-license-rejection-reasons','misa-registration-guide','misa-vs-commercial-registration'],
+  };
+  const rank=preferred[slug]||[];
+  const guideCandidates=approvedEditorial(content.editorialItems,lang).filter(e=>(e.kind==='guide'||e.kind==='comparison')&&e.slug&&(e.related_service===slug||rank.includes(e.slug)));
+  const relatedGuides=guideCandidates.sort((a,b)=>(rank.includes(a.slug!)?rank.indexOf(a.slug!):rank.length)-(rank.includes(b.slug!)?rank.indexOf(b.slug!):rank.length)).filter((e,i,all)=>all.findIndex(x=>x.slug===e.slug)===i).slice(0,3);
   const schema = {
     "@context": "https://schema.org",
     "@graph": [
