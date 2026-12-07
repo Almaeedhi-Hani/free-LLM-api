@@ -5,6 +5,9 @@ type Handoff={item_id:string;status:'queued'|'issue_open'|'blocked';github_issue
 export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:string;items:EditorialItem[];onOpenDetails:()=>void}){
  const tasks=items.filter(x=>x.status==='pending'&&['technical_seo','internal_link'].includes(x.kind));
  const [history,setHistory]=useState<Handoff[]>([]);
+ const [completions,setCompletions]=useState<{item_id:string;pr:number;checked_at:string}[]|null>(null);
+ const completed=tasks.filter(t=>completions?.some(c=>c.item_id===t.id));
+ const pending=tasks.filter(t=>!completions?.some(c=>c.item_id===t.id));
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState<string|null>(null);
  const [available,setAvailable]=useState(false);
@@ -15,12 +18,12 @@ export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:
    if(!response.ok)throw Error('سجل مهام GitHub غير متاح');
    const payload=await response.json();
    if(!Array.isArray(payload.tasks))throw Error('استجابة سجل مهام غير صالحة');
-   setHistory(payload.tasks);setAvailable(true);
-  }catch(e){setAvailable(false);setMessage(e instanceof Error?e.message:'تعذر قراءة المهام')}
+   setHistory(payload.tasks);setCompletions(Array.isArray(payload.completions)?payload.completions:null);setAvailable(true);
+  }catch(e){setAvailable(false);setCompletions(null);setMessage(e instanceof Error?e.message:'تعذر قراءة المهام')}
  };
  useEffect(()=>{if(secret)void load()},[secret]);
  const create=async(item:EditorialItem)=>{
-  if(busy||!available)return;
+  if(busy||!available||completions===null||completions.some(c=>c.item_id===item.id))return;
   if(!window.confirm('إنشاء تذكرة GitHub لهذه المهمة التقنية؟ لن يُعدّ الكود منفذًا حتى يكتمل PR واختبار ونشر موثق.'))return;
   setBusy(item.id);setMessage('');
   try{
@@ -46,8 +49,10 @@ export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:
   </div>
   {message&&<p className="mt-3 text-sm text-slate-700" role="status">{message}</p>}
   <p className="mt-2 text-xs text-slate-500">{available?'سجل تسليم المهام متاح.':'تسليم المهام غير متاح حاليًا، ولن تُنشأ تذكرة بصورة صامتة.'}</p>
+  <p className="mt-2 text-xs text-slate-600">{completions===null?'تعذر التحقق من سجل الإنجاز؛ لا يمكن تأكيد عدد المتبقي.':`متبقية: ${pending.length} · منفذة بتحقق إنتاجي: ${completed.length}`}</p>
+  {completed.length>0&&<div className="mt-3 space-y-2">{completed.map(item=>{const proof=completions!.find(c=>c.item_id===item.id)!;return <div key={item.id} className="rounded-xl border border-slate-200 p-3 text-sm"><span className="font-semibold text-emerald-700">منفذة بتحقق إنتاجي</span> · {item.title} · <a className="text-blue-700 underline" href={'https://github.com/Almaeedhi-Hani/free-LLM-api/pull/'+proof.pr} target="_blank" rel="noopener noreferrer">PR #{proof.pr}</a></div>})}</div>}
   <div className="mt-4 space-y-3">
-   {tasks.map(item=>{
+   {pending.map(item=>{
     const saved=history.find(x=>x.item_id===item.id);
     return <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
      <div className="min-w-0 flex-1">
@@ -66,12 +71,12 @@ export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:
          saved.github_observation==='unavailable'?<span className="text-xs text-amber-800">تعذر التحقق المباشر من GitHub</span>:null}
        </div>:
        saved?<span className="text-xs text-amber-800">التسليم غير مؤكد؛ راجع GitHub قبل إعادة الطلب</span>:
-       <button type="button" className="btn-primary text-xs" disabled={!available||busy!==null}
+       <button type="button" className="btn-primary text-xs" disabled={!available||completions===null||busy!==null}
         onClick={()=>void create(item)}>{busy===item.id?'جارٍ التسليم':'إنشاء تذكرة تنفيذ'}</button>}
      </div>
     </article>;
    })}
-   {!tasks.length&&<p className="text-sm text-slate-500">لا توجد مهام تقنية جديدة تنتظر التسليم.</p>}
+   {!pending.length&&<p className="text-sm text-slate-500">لا توجد مهام تقنية جديدة تنتظر التسليم.</p>}
   </div>
   <button type="button" className="mt-3 text-sm text-blue-700 underline" onClick={onOpenDetails}>معاينة تفاصيل المقترحات والمراجع</button>
  </section>;
