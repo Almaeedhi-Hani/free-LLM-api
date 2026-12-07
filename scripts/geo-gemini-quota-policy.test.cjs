@@ -82,3 +82,23 @@ const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
  assert.equal((await discover({key:'fixture',fetchFn:async()=>({ok:false,status:403})})).ok,false);
  console.log('Gemini staged quota, task routing and metadata-only discovery checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const {auditAgentFallback,historicalPerformance}=require('../src/lib/geo-gemini-quota-policy.cjs');
+ const now=Date.parse('2026-12-08T00:00:00Z');
+ const attempt=(provider,engine,useful,result='proposed',elapsed_ms=5000)=>({provider,engine,result,elapsed_ms,inference_requests:1,offered_slots:3,validated_slots:result==='proposed'?3:0,useful_slots:useful});
+ const row=(slot,attempts,status='saved_skill_audit')=>({entity_id:slot,created_at:new Date(Date.parse(slot)+60000).toISOString(),metadata:{audit:{status,providerAttempts:attempts}}});
+ const rows=[row('2026-12-07T15:00:00Z',[attempt('groq','opencode_agent',0)]),row('2026-12-07T18:00:00Z',[attempt('groq','opencode_agent',0),attempt('openrouter','direct_api',0)]),row('2026-12-07T21:00:00Z',[attempt('openrouter','opencode_agent',0,'agent_output_truncated',40636),attempt('gemini','direct_api',3)])];
+ const h=historicalPerformance(rows,now);
+ assert.deepEqual(auditAgentFallback(h.audit),['groq','openrouter']);
+ assert.deepEqual(auditAgentFallback(h.translation),[]);
+ assert.deepEqual(auditAgentFallback(historicalPerformance(rows.slice(0,1),now).audit),[]);
+ assert.deepEqual(auditAgentFallback(historicalPerformance([row('2026-12-07T21:00:00Z',[attempt('groq','opencode_agent',0),attempt('groq','opencode_agent',0)],'save_unconfirmed')],now).audit),[]);
+ const positive=[...rows.slice(0,2),row('2026-12-07T21:00:00Z',[attempt('groq','opencode_agent',1)])];
+ assert.deepEqual(auditAgentFallback(historicalPerformance(positive,now).audit),[]);
+ assert.deepEqual(auditAgentFallback(historicalPerformance(rows,Date.parse('2026-12-09T00:00:00Z')).audit),[]);
+ const gateway=require('node:fs').readFileSync('src/lib/geo-repair-model-provider.cjs','utf8');
+ assert(gateway.includes("mode==='audit'&&auditDirectProviders.includes(p.id)"));
+ assert(gateway.includes("mode==='audit'&&routingFlag==='true'?auditAgentFallback(options.historicalPerformance):[]"));
+ console.log('PASS bounded audit agent fallback from confirmed zero-yield or slow truncation evidence; other modes unchanged');
+}
