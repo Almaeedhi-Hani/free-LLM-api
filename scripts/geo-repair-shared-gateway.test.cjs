@@ -198,6 +198,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  // Translation shares the same free gateway and requires full structured output.
  const translations=[{slot:0,kind:'editorial',sourceLocale:'en',locale:'ar',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']},{slot:1,kind:'editorial',sourceLocale:'en',locale:'zh',fields:['Guide title','Summary with 100 SAR','Full body and limitations','Section heading','Section body']}];
  const tp=JSON.parse(g.buildTranslationPrompt(translations));
+ assert(tp.task.includes('Check each translated string against its own minimum trimmed and maximum raw character length'));
  assert.deepEqual(tp.entries,translations);
  assert(tp.task.includes('Never add or remove claims'));
  assert(tp.task.includes('localization-only task'));
