@@ -152,6 +152,7 @@ async function discover(x:Candidate,context?:OfficialSearchContext){
  // A prior specific official reference is a candidate only; fetch it live
  // under the same three-URL cap, leaving room for fresh discovery.
  const priorSpecific=reviewed.find(u=>new URL(u).pathname!=='/'||new URL(u).search.length>0);
+ if(context?.audit)return auditRelevance.auditCandidates({targets,copy:[title,...fields(x)].join('\n'),lang,prior:priorSpecific,discovered,base,safeUrl:evidence.safeUrl});
  return Array.from(new Set([...(priorSpecific?[priorSpecific]:[]),...(context&&discovered.length?[discovered[0]]:[]),...base,...discovered])).slice(0,3);
 }
 type SourcePage={url:string;sentences:string[]};
@@ -449,7 +450,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={evidence_revision:'claim-facet-retrieval-v1',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={evidence_revision:'claim-topic-source-v2',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now,true);
