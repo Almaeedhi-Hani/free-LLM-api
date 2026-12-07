@@ -78,6 +78,15 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   assert(d.sourceProof(pages));
   assert(!d.sourceProof({...pages,[d.FAQ]:[]}));
   assert(!d.sourceProof({...pages,[d.LAW]:pages[d.LAW].slice(1)}));
+  const diagnostics=d.sourceDiagnostics({...pages,[d.LAW]:pages[d.LAW].slice(1)});
+  assert.deepEqual(diagnostics.find(x=>x.url===d.LAW).missing,[1]);
+  assert.equal(diagnostics.find(x=>x.url===d.FAQ).matched,3);
+  assert(d.proofRequirements[d.LAW][0].includes('قبل مباشرة أي استثمار'));
+  assert(d.proofRequirements[d.LAW][1].includes('ولا يسري ذلك'));
+  assert(!d.sourceProof({...pages,[d.LAW]:[]}));
+  const translationSource=require('node:fs').readFileSync('src/lib/geo-content-translations.ts','utf8');
+  assert(translationSource.includes('allowAgent:allocation?.active!==true'));
+  assert(translationSource.includes('drain-direct-with-skills-v1'));
   assert.equal(d.inventory([{id:'ed-de79e01be6e596322edf8abd',status:'approved'}]),null);
   assert.equal(d.plan([],pages,'2026-12-07T12:00:00Z'),null);
   assert.equal(Object.keys(d.expected).length,12);
