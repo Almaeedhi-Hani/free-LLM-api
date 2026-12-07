@@ -157,3 +157,23 @@ assert(guidePlan.rows.every(r=>r.scope_proposal?.proposed_deliverables===1&&r.sc
 assert(guidePlan.reviewQueue.length>0&&guidePlan.reviewQueue.length<=12);
 assert(guidePlan.reviewQueue.every(r=>r.requires_human===true&&r.can_close===false&&guideGoals.some(g=>g.id===r.goal_id)));
 console.log('PASS legacy goal-specific evidence contracts preserve goals and do not fabricate completion or targets');
+
+{
+ const at='2026-12-07T10:00:00Z',updated='2026-12-06T00:00:00Z',now=Date.parse('2026-12-07T11:00:00Z');
+ const gs=Array.from({length:4},(_,i)=>guideGoal('scope-'+i,'Verify official source '+i,{updated_at:updated,created_at:updated}));
+ const pm=new Map(gs.map(g=>[g.id,milestone]));
+ const p=reviewGoalPortfolio(gs,pm,[],x=>x,3,[],now);
+ assert.equal(p.reviewQueue.length,2);
+ const receipts=p.reviewQueue.map(q=>({entity_id:q.goal_id,actor:'owner_directed_review',created_at:at,metadata:{version:1,id:q.goal_id,goal_title:gs.find(g=>g.id===q.goal_id).title,checked_at:at,owner_requested_execution:true,goal_closed:false,public_content_changed:false,human_specialist_verified:false,state:'partial_evidence_prepared',scope:'Check source',output:'Prepared evidence'}}));
+ const rotated=reviewGoalPortfolio(gs,pm,[],x=>x,3,receipts,now);
+ assert.equal(rotated.preparedScopes.length,2);assert.equal(rotated.reviewQueue.length,2);
+ assert(rotated.reviewQueue.every(q=>!receipts.some(r=>r.entity_id===q.goal_id)));
+ assert.equal(rotated.totals.needs_scope,p.totals.needs_scope);
+ assert(rotated.preparedScopes.every(q=>q.can_close===false&&q.requires_review===true));
+ const stale=gs.map(g=>({...g,updated_at:'2026-12-07T10:30:00Z'}));
+ assert.equal(reviewGoalPortfolio(stale,pm,[],x=>x,3,receipts,now).preparedScopes.length,0);
+ const forged=receipts.map(r=>({...r,actor:'unknown'}));
+ assert.equal(reviewGoalPortfolio(gs,pm,[],x=>x,3,forged,now).preparedScopes.length,0);
+ assert.equal(reviewGoalPortfolio(gs,pm,[],x=>x,3,null,now).scopeReceiptStatus,'unavailable');
+ console.log('PASS prepared scope receipts rotate batches without closing goals; stale or untrusted receipts cannot defer work');
+}
