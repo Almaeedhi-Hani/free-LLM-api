@@ -159,7 +159,20 @@ function goalScopeContract(row){
  const [metric,criterion]=SCOPE_CONTRACTS[row.lane];
  return {version:1,state:'review_required',metric,criterion,target:row.target||null,requires_human:true,can_close:false};
 }
-function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
+// Only version-matched, owner-directed preparation receipts rotate a task
+// out of the next preparation batch. They never establish goal completion.
+function preparedGoalScopes(goals,receipts,nowMs){
+ if(!Array.isArray(receipts)||receipts.length>=1000||!Number.isFinite(nowMs))return null;
+ const byId=new Map(goals.map(g=>[g.id,g])),out=new Map();
+ const states=new Set(['partial_evidence_prepared','revision_draft_prepared','technical_check_passed_scope_limited','technical_baseline_passed','baseline_incomplete']);
+ for(const r of receipts){
+  const m=r?.metadata,g=byId.get(r?.entity_id),at=Date.parse(r?.created_at),updated=Date.parse(g?.updated_at);
+  if(!g||r.actor!=='owner_directed_review'||m?.version!==1||m.id!==g.id||m.goal_title!==g.title||!states.has(m.state)||m.owner_requested_execution!==true||m.goal_closed!==false||m.public_content_changed!==false||m.human_specialist_verified!==false||!Number.isFinite(at)||!Number.isFinite(updated)||at<updated||at>nowMs||Date.parse(m.checked_at)!==at||typeof m.scope!=='string'||!m.scope.trim()||m.output==null)continue;
+  if(!out.has(g.id)||out.get(g.id).at<at)out.set(g.id,{at,state:m.state});
+ }
+ return out;
+}
+function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3,scopeReceipts=[],nowMs=Date.now()){
  const allowed=new Set(liveRoutes.map(canonical).filter(Boolean));
  const occupied=new Set(goals.filter(measurable).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
  const rows=[],upgrades=[],seen=new Map(),routeReviewGroups=new Map(),lanes={explicit_page_copy:0,research_verification:0,performance_measurement:0,technical_review:0,publication_scope_review:0,manual_scope:0};
@@ -215,12 +228,17 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3){
   }
  }
  const priority={critical:0,high:1,medium:2,low:3};
- const reviewQueue=[];
+ const prepared=preparedGoalScopes(goals,scopeReceipts,nowMs);
+ const reviewQueue=[],preparedScopes=[];
  for(const lane of Object.keys(lanes)){
   const candidates=rows.filter(r=>r.lane===lane&&r.scope_proposal&&r.state!=='metric_candidate'&&r.state!=='shared_route_review').sort((a,b)=>(priority[goalsById.get(a.id)?.priority]??4)-(priority[goalsById.get(b.id)?.priority]??4)||String(goalsById.get(a.id)?.created_at).localeCompare(String(goalsById.get(b.id)?.created_at))||String(a.id).localeCompare(String(b.id)));
-  for(const r of candidates.slice(0,2))reviewQueue.push({goal_id:r.id,lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal});
+  for(const r of candidates.filter(r=>prepared?.has(r.id))){
+   const receipt=prepared.get(r.id);
+   preparedScopes.push({goal_id:r.id,lane,state:receipt.state,prepared_at:new Date(receipt.at).toISOString(),requires_review:true,can_close:false});
+  }
+  for(const r of candidates.filter(r=>!prepared?.has(r.id)).slice(0,2))reviewQueue.push({goal_id:r.id,lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal});
  }
- return {totals,rows,upgrades,lanes,reviewQueue,routeReviewGroups:[...routeReviewGroups.values()]};
+ return {totals,rows,upgrades,lanes,reviewQueue,preparedScopes,scopeReceiptStatus:prepared===null?'unavailable':'available',routeReviewGroups:[...routeReviewGroups.values()]};
 }
 // Select existing measurable work ahead of legacy investigation. Do not
 // starve goals whose exact pending publication is already in the queue.
