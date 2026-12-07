@@ -271,7 +271,7 @@ export async function runDrainGuideConsolidation(now:string){
  type DrainContent=SiteContent&{geoDrainGuideConsolidation?:Saved};
  const c=await getContent() as DrainContent;
  const prior=c.geoDrainGuideConsolidation;
- if(prior?.version===drain.VERSION)return {status:'previously_saved',revised:0,retired:0,previously_revised:prior.revised,previously_retired:prior.retired};
+ if(prior&&prior.version===drain.VERSION)return {status:'previously_saved',revised:0,retired:0,previously_revised:prior.revised,previously_retired:prior.retired};
  if(!drain.inventory(c.editorialItems))return {status:'revision_mismatch_or_absent',revised:0,retired:0};
  const urls=[drain.LAW,drain.FAQ] as string[];
  const reader=evidence.cyclePageReader();
