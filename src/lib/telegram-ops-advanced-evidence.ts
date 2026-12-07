@@ -431,7 +431,7 @@ async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavail
   return sample.length>=8&&clean.includes(sample)?'found':'not_found';
  }catch{return 'unavailable'}
 }
-export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>,requestBudget=4){
+export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>,requestBudget=4,selectionLimit=4){
  const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]};
  const c=await getContent() as PostAuditContent;
  const tick=String(Math.floor(Date.parse(now)/(3*3600000)));
@@ -447,10 +447,10 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const improvements=new Map<string,EditorialItem[]>();
  for(const item of c.editorialItems){const target=routeImprovementTarget(item,c.editorialItems);if(target){const key='editorial:'+target.id;improvements.set(key,[...(improvements.get(key)||[]),item]);}}
  const digestOf=(x:typeof all[number])=>createHash('sha256').update(JSON.stringify([localeFor(x.candidate),identityFields(x.candidate),...(improvements.get(x.key)||[]).map(i=>[i.id,i.title,i.summary,i.body])])).digest('hex');
- const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
+ const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),selectionLimit===6?6:4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={evidence_revision:'claim-topic-source-v2',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={selection_cap:selectionLimit===6?6:4,evidence_revision:'claim-topic-source-v2',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now,true);
