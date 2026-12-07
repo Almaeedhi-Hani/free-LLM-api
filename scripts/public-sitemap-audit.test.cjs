@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {auditPublicSitemap,auditGuideMarkup,PUBLIC_PATHS}=require('./public-sitemap-audit.cjs');
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,PUBLIC_PATHS}=require('./public-sitemap-audit.cjs');
 const origin='https://example.test';
 const baseline=PUBLIC_PATHS;
 const extras=['/insights','/insights/saudi-company-formation'];
@@ -36,6 +36,17 @@ assert(!smoke.includes('length, 24'),'no hardcoded sitemap total');
  assert.deepEqual(auditGuideMarkup(html(schema,origin+path,'/zh/insights/planned-guide'),path,origin,paths,{reportMissingLinks:true}),['/zh/insights/planned-guide']);
  assert.throws(()=>auditGuideMarkup(html(bad),path,origin,paths,{reportMissingLinks:true}),/breadcrumb position/);
  console.log('PASS guide identity, breadcrumb order and unpublished insight rejection');
+}
+{
+ const path='/en/services/company-formation';
+ const schema={'@graph':[{'@type':'Service',url:origin+path},{'@type':'BreadcrumbList',itemListElement:[{position:1,item:origin+'/en'},{position:2,item:origin+path}]}]};
+ const required=['/en','/en/services/misa-license','/en/services/corporate-banking','/en/packages'];
+ const markup='<script type="application/ld+json">'+JSON.stringify(schema)+'</script>'+required.map(p=>'<a href="'+p+'">Link</a>').join('');
+ const evidence=coreLinkEvidence(markup,path,origin);
+ assert.deepEqual(auditCoreEvidence(evidence,path,origin,baseline),[]);
+ assert.throws(()=>auditCoreEvidence(coreLinkEvidence(markup+'<a href="/en/insights/unknown">x</a>',path,origin),path,origin,baseline),/unpublished/);
+ assert.throws(()=>auditCoreEvidence({...evidence,links:evidence.links.filter(p=>p!=='/en/packages')},path,origin,baseline),/missing:/);
+ assert.throws(()=>auditCoreEvidence({...evidence,schemas:[]},path,origin,baseline),/breadcrumb/);
 }
 console.log('PASS dynamic sitemap: 27 base URLs + growing published insights, no duplicates, no external URLs, all extra URLs must be HTTP checked');
 
