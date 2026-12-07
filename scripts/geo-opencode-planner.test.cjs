@@ -49,6 +49,9 @@ for(const locale of LANGS){
  assert(repair.instructions.some(line=>line.includes('GUIDE/COMPARISON SLUG FINAL CHECK')),
   'single allowed repair must retain slug guard for '+locale);
 }
+const draining=JSON.parse(promptForDirectLocale('en',evidence.slice(0,2),undefined,true,true));
+assert(draining.instructions.some(s=>s.includes('Verified net backlog growth')&&s.includes('do not create new goals or FAQ drafts')));
+assert(!directEn.instructions.some(s=>s.includes('Verified net backlog growth')));
 assert.throws(()=>promptForLocale("fr",evidence),/Unsupported/);
 assert.throws(()=>promptForLocale("ar",[]),/Evidence must/);
 const worker=require("node:fs").readFileSync("scripts/opencode-geo-analysis.js","utf8");
