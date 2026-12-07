@@ -8,8 +8,9 @@ const calls=[],stored=new Map();
 const workers={
  getContent:async()=>({editorialItems:[],drafts:[]}),getGeoFeedbackIndex:async()=>new Map(),
  runRadar:async()=>{calls.push('radar');return {run_id:'fixture'};},
+ runDrainGuideConsolidation:async(s)=>{assert.equal(s,slot);calls.push('consolidation');return {status:'revision_mismatch_or_absent',revised:0,retired:0};},
  runReviewEvidenceBatch:async()=>{calls.push('review');return {status:'saved_verified'};},
- runGeoTranslations:async(s)=>{assert.equal(s,slot);calls.push('translation');return {status:'translations_saved'};},
+ runGeoTranslations:async(s,h,allocation)=>{assert.equal(s,slot);assert.equal(allocation.translation_cap,4);calls.push('translation');return {status:'translations_saved'};},
  runPostPublicationAudit:async(s,h,budget)=>{assert.equal(s,slot);assert.equal(budget,4);calls.push('audit');return {status:'saved_skill_audit'};},
  reconcileGrowthGoals:async()=>{calls.push('learning');return {status:'checked',closed:0};}
 };
@@ -39,13 +40,13 @@ global.fetch=async(url,opts)=>{
  assert.equal((await preflight(env,workers)).status,'ready');assert.equal(calls.length,0);
  await assert.rejects(()=>run({...env,GITHUB_RUN_ATTEMPT:'2'},workers,slot),/unverified/);assert.equal(calls.length,0);
  await run(env,workers,slot);
- assert.deepEqual(calls,['geo_external_worker_claim','radar','review','translation','audit','learning','geo_external_worker_summary','notification']);
+ assert.deepEqual(calls,['geo_external_worker_claim','radar','consolidation','review','translation','audit','learning','geo_external_worker_summary','notification']);
  const result=stored.get(receiptId(slot,'summary')).metadata;
  assert.equal(result.run_id,'123');assert.equal(result.review.translation.status,'translations_saved');
  assert.equal(result.audit.status,'saved_skill_audit');assert.equal(result.audit.request_budget,4);assert.equal(result.review.business_evidence.status,'partial');assert.equal(result.review.business_evidence.recorded_leads_28d,0);assert.equal(result.review.business_evidence.comparable,false);
  assert.equal(result.review.skill_learning.current.cycles,1);assert.equal(result.review.skill_learning.inference_requests_added,0);
  await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
- assert.equal(calls.length,8);
+ assert.equal(calls.length,9);
  const artifact={pipeline_run:new Date().toISOString(),stage_results:{geo_analysis:{research_attempts:[],languages:{}}},stages:{},summary:{}};
  assert.equal((await recordResearch(env,slot,artifact)).status,'saved');
  assert.equal(stored.get(receiptId(slot,'research')).metadata.requests,0);
