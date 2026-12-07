@@ -28,7 +28,7 @@ function auditPublicSitemap(xml,canonicalBase,expectedPaths=PUBLIC_PATHS){
 
 // Validate the actual rendered guide, not a model's schema suggestion.
 // Only published insight destinations are admitted as local guide links.
-function auditGuideMarkup(html,path,canonicalBase,publishedPaths){
+function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingLinks=false}={}){
  assert(typeof html==='string'&&Array.isArray(publishedPaths),'Guide markup and sitemap inventory required');
  assert(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path),'Expected a published guide detail route');
  const prefix=path.startsWith('/en/')?'/en':path.startsWith('/zh/')?'/zh':'';
@@ -54,13 +54,16 @@ function auditGuideMarkup(html,path,canonicalBase,publishedPaths){
  assert.equal(canonical,expected[2],path+' guide canonical');
  const published=new Set(publishedPaths.map(p=>new URL(p,canonicalBase).pathname));
  assert(published.has(prefix+'/insights'),path+' guide hub missing from sitemap');
- for(const m of html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>/gi)){
+ const missingLinks=[];
+ for(const m of html.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/gi)){
   let url;try{url=new URL(m[1].replace(/&amp;/g,'&'),expected[2]);}catch{continue;}
   if(url.origin!==new URL(canonicalBase).origin)continue;
-  if(/^\/(?:(?:en|zh)\/)?insights(?:\/|$)/.test(url.pathname))
-   assert(published.has(url.pathname),path+' link to unpublished insight '+url.pathname);
+  if(/^\/(?:(?:en|zh)\/)?insights(?:\/|$)/.test(url.pathname)&&!published.has(url.pathname)){
+   if(!reportMissingLinks)assert.fail(path+' link to unpublished insight '+url.pathname);
+   missingLinks.push(url.pathname);
+  }
  }
- return true;
+ return reportMissingLinks?Array.from(new Set(missingLinks)):true;
 }
 
 module.exports={auditPublicSitemap,auditGuideMarkup,PUBLIC_PATHS,SERVICE_SLUGS};
