@@ -95,3 +95,18 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(!contextualServiceParts('company-formation','en','prepare','investment registration and investment registration').some(p=>p.route));
  console.log('PASS 15 localized contextual links, exact text preservation, missing and empty anchor rejection');
 }
+
+{
+ const ts=require('typescript'),vm=require('node:vm');
+ const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});return exports;};
+ const {services}=load('src/lib/service-catalog.ts'),{guides}=load('src/lib/service-guides.ts');
+ const misa=services.find(s=>s.slug==='misa-license'),guide=guides['misa-license'];
+ for(const [lang,article,exception,sequence] of [['ar','المادة السابعة','الأوراق المالية','بعد إشعار اكتمال التسجيل'],['en','Article 7','securities investments','After notification of completed investment registration'],['zh','第7条','证券投资除外','收到投资登记完成通知后']]){
+  assert(misa.summary[lang].includes(article)&&misa.summary[lang].includes(exception));
+  assert(guide.insight[lang].includes(sequence));
+  assert(/10/.test(guide.budget[lang])&&/5/.test(guide.budget[lang]));
+ }
+ assert(guide.references.some(r=>r.url==='https://misa.gov.sa/sla/'));
+ assert(guide.budget.ar.includes('ليست ضمانًا')&&guide.budget.en.includes('not a guarantee')&&guide.budget.zh.includes('并不保证'));
+ console.log('PASS multilingual MISA registration scope and service-specific SLA, with existing official reference');
+}

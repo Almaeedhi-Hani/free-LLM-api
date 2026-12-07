@@ -48,14 +48,14 @@ export const guides: Record<
       },
     ],
     insight: {
-      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. فالتسجيل الاستثماري لا يغني عن موافقات الأنشطة المقيّدة أو تراخيص الجهة القطاعية. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه.",
-      en: "Start with the activity. Investment registration does not replace restricted-activity approvals or sector licences. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route.",
-      zh: "先明确业务活动。投资登记不能替代受限业务批准或行业许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。",
+      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه.",
+      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route.",
+      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。",
     },
     budget: {
-      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. مدة مراجعة الطلب ليست مدة إطلاق المشروع بالكامل؛ احصل على تقدير مرتبط باكتمال ملفك.",
-      en: "Separate registration, incorporation, translation, authentication and sector charges. Application review time is not the full launch timeline; request an estimate based on your completed file.",
-      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。申请审核时间不等于项目全部落地时间，应根据完整材料评估进度。",
+      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تحدد اتفاقية مستوى الخدمة لدى الوزارة 10 أيام عمل لتسجيل الاستثمارات و5 أيام عمل للتحديث السنوي. هذه مدد الخدمتين المعلنة وليست ضمانًا لمدة تأسيس المشروع بالكامل.",
+      en: "Separate registration, incorporation, translation, authentication and sector charges. The Ministry's service level agreement lists 10 working days for investment registration and 5 working days for the annual update. These published service times are not a guarantee of the full business setup timeline.",
+      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。投资部服务水平协议列明投资登记为10个工作日，年度更新为5个工作日。上述公布的服务时限并不保证企业设立的整体完成时间。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
@@ -75,6 +75,10 @@ export const guides: Record<
       {
         label: "MISA · Investment Law",
         url: "https://misa.gov.sa/activities/laws-regulations-copy/",
+      },
+      {
+        label: "MISA · Service Level Agreement",
+        url: "https://misa.gov.sa/sla/",
       },
     ],
   },
