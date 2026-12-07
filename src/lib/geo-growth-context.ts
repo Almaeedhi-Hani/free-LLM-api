@@ -18,7 +18,7 @@ import {createHash} from 'node:crypto';
 import {logAudit} from './geo-store';
 
 export type GrowthEvidence={id:string;type:string;source:string;name:string;language:'ar'|'en'|'zh'|'multi';snippet:string;observed_at?:string};
-export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];sources:Record<string,string>;backlog_pending?:number};
+export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];sources:Record<string,string>;backlog_pending?:number;backlog_pressure?:{version:number;slot:string;active:boolean;translation_change:number;audit_change:number;translation_remaining:number;audit_remaining:number}|null};
 type QueryRow=GscPageRecord;
 type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};
@@ -187,7 +187,8 @@ export async function loadGrowthContext(keywords:readonly {term?:string;keyword?
   push({id:'inventory_'+lang,type:'inventory',source:'content_store',language:lang,name:'Existing content / reviewer learning',snippet:short(JSON.stringify({feed_scope:'sitewide_process_24h',feed_bot_requests:feedStats.botRequests,feed_bot_body_responses:feedStats.botBodyResponses,feed_is_citation_proof:false,top_feed:feedStats.byFeed[0]?.path||null,ai_referral_views:feedStats.aiReferrals,available:!!content,excluded:countFeedback,live:liveTitles,pending:pendingTitles,faq:liveFaq}),285)});
  }
  const backlog_pending=content?content.drafts.filter(d=>d.status==='pending'&&!d.review_preflight?.archived&&!excludesFaq(memory,d.q)).length+pending.filter(e=>!e.review_preflight?.archived&&!['technical_seo','internal_link'].includes(e.kind)).length:undefined;
- return {status:Object.values(sources).every(s=>s==='available')?'available':'partial',items,sources,backlog_pending};
+ const backlog_pressure=require('./geo-backlog-admission.cjs').pressure(workerHistory,now.getTime());
+ return {status:Object.values(sources).every(s=>s==='available')?'available':'partial',items,sources,backlog_pending,backlog_pressure};
 }
 
 /** A goal can be closed only with an explicit machine-verifiable metric, an
