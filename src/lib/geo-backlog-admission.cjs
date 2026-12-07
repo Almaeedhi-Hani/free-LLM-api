@@ -14,12 +14,21 @@ function pressure(rows,now){
  const validWindow=(w,n)=>w&&w.to===row.entity_id&&Date.parse(w.to)-Date.parse(w.from)===86400000&&nat(w.opening)&&nat(w.closing)&&w.closing===n&&w.net_change===w.closing-w.opening&&w.expected_cycles===8&&w.observed_cycles===8;
  const tw=b.translation?.last_24h,aw=b.audit?.last_24h;
  if(!validWindow(tw,t.remainingMissing)||!validWindow(aw,a.remaining))return null;
- // Resume normal admission when neither inventory has net growth.
- const active=tw.net_change>0||aw.net_change>0;
+ // Exit only after both measured inventories are below the approved target
+ // and neither is growing. Never infer that unavailable evidence means zero.
+ const active=tw.net_change>0||aw.net_change>0||tw.closing>=50||aw.closing>=50;
  return {version:1,slot:row.entity_id,active,translation_change:tw.net_change,audit_change:aw.net_change,translation_remaining:tw.closing,audit_remaining:aw.closing};
 }
 function activePressure(p){
- return p?.version===1&&p.active===true&&Number.isSafeInteger(p.translation_change)&&Number.isSafeInteger(p.audit_change)&&(p.translation_change>0||p.audit_change>0)&&nat(p.translation_remaining)&&nat(p.audit_remaining);
+ return p?.version===1&&p.active===true&&Number.isSafeInteger(p.translation_change)&&Number.isSafeInteger(p.audit_change)&&nat(p.translation_remaining)&&nat(p.audit_remaining)&&(p.translation_change>0||p.audit_change>0||p.translation_remaining>=50||p.audit_remaining>=50);
+}
+// The existing central worker has a 3-request review, 4-request translation,
+ // and 4-request audit envelope. Only an explicitly idle review may release
+ // its allocation; no use of a failed or unconfirmed request as spare quota.
+function allocation(p,review){
+ const active=activePressure(p);
+ const spare=active&&review?.status==='idle'&&review.processed===0&&review.ready===0?3:0;
+ return {version:1,active,translation_cap:4+spare,translation_selection:active?(spare?12:9):6,review_reallocated:spare,audit_cap:4,research_cap:active?3:10,central_cap:11};
 }
 function matchesGoal(item,lang,evidence){
  const goal=actionableTarget(evidence,lang);
@@ -36,4 +45,4 @@ function admit(result,evidenceByLocale,p){
  const deferred={goals:result.goals.length,drafts:result.drafts.length,editorial_actions:result.editorial_actions.length-allowed.length};
  return {result:{...result,goals:[],drafts:[],editorial_actions:allowed},policy:'existing_goal_only',deferred};
 }
-module.exports={pressure,activePressure,matchesGoal,admit};
+module.exports={pressure,activePressure,allocation,matchesGoal,admit};
