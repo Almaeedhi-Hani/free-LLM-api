@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {auditPublicSitemap,PUBLIC_PATHS}=require('./public-sitemap-audit.cjs');
+const {auditPublicSitemap,auditGuideMarkup,PUBLIC_PATHS}=require('./public-sitemap-audit.cjs');
 const origin='https://example.test';
 const baseline=PUBLIC_PATHS;
 const extras=['/insights','/insights/saudi-company-formation'];
@@ -20,6 +20,21 @@ const smoke=fs.readFileSync('scripts/check-public-seo.cjs','utf8');
 assert(smoke.includes('auditPublicSitemap(sitemap,canonicalBase,baselinePaths)'));
 assert(smoke.includes('for(const extra of audited.extra)'),'every extra URL must receive a real HTTP validation');
 assert(!smoke.includes('length, 24'),'no hardcoded sitemap total');
+{
+ const path='/zh/insights/example-guide',paths=['/zh','/zh/insights',path];
+ const schema={'@context':'https://schema.org','@graph':[{'@type':'Article',url:origin+path,inLanguage:'zh-Hans'},{'@type':'BreadcrumbList',itemListElement:paths.map((p,i)=>({'@type':'ListItem',position:i+1,name:'Label '+i,item:origin+p}))}]};
+ const html=(data=schema,canonical=origin+path,link='/zh/insights')=>'<link rel="canonical" href="'+canonical+'"/><script type="application/ld+json">'+JSON.stringify(data)+'</script><a href="'+link+'">Guide</a>';
+ assert.equal(auditGuideMarkup(html(),path,origin,paths),true);
+ assert.throws(()=>auditGuideMarkup(html(schema,origin+'/en/insights/example-guide'),path,origin,paths),/guide canonical/);
+ const bad=JSON.parse(JSON.stringify(schema));bad['@graph'][1].itemListElement[1].position=3;
+ assert.throws(()=>auditGuideMarkup(html(bad),path,origin,paths),/breadcrumb position/);
+ const wrong=JSON.parse(JSON.stringify(schema));wrong['@graph'][0].inLanguage='en';
+ assert.throws(()=>auditGuideMarkup(html(wrong),path,origin,paths),/article language/);
+ assert.throws(()=>auditGuideMarkup(html(schema,origin+path,'/zh/insights/planned-guide'),path,origin,paths),/unpublished insight/);
+ assert.throws(()=>auditGuideMarkup(html(),path,origin,[path]),/hub missing/);
+ assert(smoke.includes('auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths)'));
+ console.log('PASS guide identity, breadcrumb order and unpublished insight rejection');
+}
 console.log('PASS dynamic sitemap: 27 base URLs + growing published insights, no duplicates, no external URLs, all extra URLs must be HTTP checked');
 
 async function checkReader(){
