@@ -24,11 +24,11 @@ function loadWorkers(){
  registerServerTypeScript();
  const {getContent}=require('../src/lib/content-store.ts');
  const {getGeoFeedbackIndex}=require('../src/lib/geo-agent-feedback.ts');
- const {runReviewEvidenceBatch,runPostPublicationAudit}=require('../src/lib/telegram-ops-advanced-evidence.ts');
+ const {runReviewEvidenceBatch,runPostPublicationAudit,runDrainGuideConsolidation}=require('../src/lib/telegram-ops-advanced-evidence.ts');
  const {runGeoTranslations}=require('../src/lib/geo-content-translations.ts');
  const {reconcileGrowthGoals}=require('../src/lib/geo-growth-context.ts');
  const {runRadar}=require('../src/lib/market/radar.ts');
- return {getContent,getGeoFeedbackIndex,runReviewEvidenceBatch,runPostPublicationAudit,runGeoTranslations,reconcileGrowthGoals,runRadar};
+ return {getContent,getGeoFeedbackIndex,runReviewEvidenceBatch,runPostPublicationAudit,runDrainGuideConsolidation,runGeoTranslations,reconcileGrowthGoals,runRadar};
 }
 const log=(tag,data)=>process.stdout.write('['+tag+'] '+JSON.stringify(data)+'\n');
 const trusted=env=>env.GITHUB_ACTIONS==='true'&&env.GITHUB_REPOSITORY==='Almaeedhi-Hani/free-LLM-api'&&env.GITHUB_REF==='refs/heads/main';
@@ -104,6 +104,7 @@ async function run(env,workers,slot){
    if(env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true')history=require('../src/lib/geo-gemini-quota-policy.cjs').historicalPerformance(rows,Date.parse(slot));
   }
  }catch{}
+ const consolidation=await stage('guide_consolidation',()=>workers.runDrainGuideConsolidation(slot),{status:'unavailable',revised:0,retired:0});
  const review=await stage('review',()=>workers.runReviewEvidenceBatch(history.repair),{status:'unverified',processed:0,ready:0});
  const backlogPolicy=require('../src/lib/geo-backlog-admission.cjs');
  const drain=backlogPolicy.allocation(historyAvailable?backlogPolicy.pressure(learningRows,Date.parse(slot)):null,review);
@@ -143,6 +144,7 @@ async function run(env,workers,slot){
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
  report.review.skill_learning.business_evidence=business;
  report.review.skill_learning.drain_allocation=drain;
+ report.review.skill_learning.guide_consolidation=consolidation;
  report.review.skill_learning.gemini_day=geminiRollover;
  report.audit.request_budget=auditBudget;
  if((semanticPlan&&!semanticPlan.pending)||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
