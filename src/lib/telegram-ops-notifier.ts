@@ -30,16 +30,17 @@ async function rows(path:string):Promise<Row[]|null>{
  try{const cfg=getSupabaseCredentials();if(!cfg)return null;
  const r=await fetch(cfg.url+'/rest/v1/'+path,{headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key},signal:AbortSignal.timeout(4500),redirect:'error',cache:'no-store'});if(!r.ok)return null;const j=await r.json();return Array.isArray(j)?j:null;}catch{return null;}
 }
-async function geminiQuotaText(now:string){
+async function geminiQuotaText(){
  const formatter=require('./geo-gemini-quota-report.cjs') as {report:(input:{enabled:boolean;groups:Row[]|null;attempts:Row[]|null;observations:Row[]|null;now:number})=>string};
  const enabled=process.env.GEO_GEMINI_ATOMIC_QUOTA_ENABLED==='true';
- const since=encodeURIComponent(new Date(Date.parse(now)-26*3600000).toISOString());
+ const since=encodeURIComponent(new Date(Date.now()-26*3600000).toISOString());
  const [observations,groups,attempts]=await Promise.all([
   rows('audit_logs?select=created_at,metadata&action=eq.provider_usage_response&entity_type=eq.external_provider&entity_id=eq.gemini&created_at=gte.'+since+'&order=created_at.desc&limit=1000'),
   enabled?rows('geo_gemini_quota_groups?select=quota_group,models,enabled,free_verified,exclusive_usage_verified,verified_at,expires_at,rpd,baseline_day,baseline_requests,baseline_at,cooldown_until&project_id=eq.gen-lang-client-0708117494&limit=100'):Promise.resolve(null),
   enabled?rows('geo_gemini_quota_reservations?select=quota_group,reserved_at&project_id=eq.gen-lang-client-0708117494&reserved_at=gte.'+since+'&limit=1000'):Promise.resolve(null)
  ]);
- return formatter.report({enabled,observations,groups,attempts,now:Date.parse(now)});
+ // A rollover can be saved after the nominal cycle slot. Read the live balance at readback time, not the slot timestamp.
+ return formatter.report({enabled,observations,groups,attempts,now:Date.now()});
 }
 async function snapshot(now:string){
  const d:Record<string,unknown>={now};
@@ -120,7 +121,7 @@ export async function runTelegramTick(now:string,reviewEvidence:Record<string,un
  const translation=reviewEvidence.translation as {status?:string;missing?:number;selected?:number;created?:number;requests?:number;legacySameRoute?:number;updated?:number;pending?:number;divergent?:number;remainingMissing?:number;pendingAfter?:number;accepted?:number;rejected?:Record<string,number>;providerAttempts?:unknown}|undefined;
  const audit=storedAudit??await runPostPublicationAudit(now).catch(()=>({status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]}));
  const [credit,tavily]=await creditPromise;
- const geminiText=await geminiQuotaText(now).catch(()=> 'Gemini: رصيد الحصة غير مؤكد');
+ const geminiText=await geminiQuotaText().catch(()=> 'Gemini: رصيد الحصة غير مؤكد');
  const balance=(v:CreditBalance)=>typeof v.remaining==='number'?'متبقٍ '+v.remaining+' من '+v.plan+' — '+(v.blocked?'متوقف: '+v.status:'متاح'):'غير مؤكد ('+v.status+')';
  // Learning is a separate outcome: report confirmed central-cycle learning even when no audit was due.
  if(reviewEvidence.skill_learning||(audit.status!=='already_checked'&&audit.status!=='nothing_due')){
