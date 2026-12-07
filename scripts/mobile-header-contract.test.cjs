@@ -7,7 +7,7 @@ assert(layout.includes("<SiteHeader lang={lang} hasGuides={hasGuides} guideLocal
 const menu=fs.readFileSync("src/components/MobileFloatingNav.tsx","utf8");
 const css=require('./support/global-styles.cjs').readGlobalStyles();
 
-assert(header.includes('<MobileFloatingNav locale={lang} brand={t.brand} hasGuides={hasGuides} />'),
+assert(header.includes('<MobileFloatingNav locale={lang} brand={t.brand} hasGuides={hasGuides} guideLocales={guideLocales} />'),
   "Mobile header must be shared across all trilingual public routes");
 const desktop=fs.readFileSync("src/components/layout/DesktopNavigation.tsx","utf8");
 assert(header.includes('<DesktopNavigation ')&&desktop.includes('<nav className="desktop-nav"'),"Desktop navigation retained");
@@ -30,7 +30,20 @@ assert(menu.includes('hashchange')&&menu.includes('"/packages"')&&menu.includes(
   "Page and anchor navigation update active highlighting");
 assert(menu.includes('hasGuides?')&&menu.includes('langHref(lang)'),
   "Optional guides and locale links are preserved");
-assert(menu.includes('site-language=${lang};'),"Language changes retain the configured cookie");
+assert(menu.includes('site-language=${lang};')&&menu.includes('allowsLanguagePreference(consent)'),"Language preferences respect consent");
+const ts=require('typescript'),vm=require('node:vm');
+const moduleFixture={exports:{}};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/guide-language.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:moduleFixture.exports});
+const unavailable=moduleFixture.exports.guideLanguageUnavailable,locales={single:['ar','zh'],complete:['ar','en','zh']};
+assert.equal(unavailable('/insights/single','en','ar',locales),true);
+assert.equal(unavailable('/insights/single','zh','ar',locales),false);
+assert.equal(unavailable('/en/insights/complete','ar','en',locales),false);
+assert.equal(unavailable('/zh/insights/single','en','zh',undefined),true);
+assert.equal(unavailable('/insights','en','ar',{single:['ar']}),true);
+assert.equal(unavailable('/services/company-formation','en','ar',undefined),false);
+const switcher=fs.readFileSync('src/components/LanguageSwitcher.tsx','utf8');
+for(const source of [menu,switcher])assert(source.includes('guideLanguageUnavailable(pathname,lang,locale,guideLocales)')&&source.includes('href={missing?undefined:')&&source.includes('aria-disabled={missing||undefined}'));
+console.log('PASS both mobile and desktop suppress unavailable localized guides; core pages and consent retained');
 assert(menu.includes('className="mobile-floating-header-languages"'),
   "Language choices must be visible in the top header without opening the dropdown");
 assert(menu.indexOf('className="mobile-floating-header-languages"') < menu.indexOf('className="mobile-floating-menu-toggle"'),
