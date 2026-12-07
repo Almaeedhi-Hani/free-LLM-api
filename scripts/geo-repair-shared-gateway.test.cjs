@@ -547,3 +547,30 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  console.log('PASS topic-specific official sources retain fixed three-URL cap, reject unrelated hosts and preserve other topics');
  console.log('PASS claim-facet retrieval preserves verbatim evidence, multilingual relevance and fixed excerpt budget');
 }
+
+{
+ const {planAuditQueue}=require('../src/lib/geo-audit-queue.cjs');
+ const {summarizeAudit}=require('../src/lib/geo-audit-outcomes.cjs');
+ const {buildBacklog}=require('../src/lib/geo-net-backlog.cjs');
+ const now=Date.parse('2026-12-08T00:00:00Z'),slot=10800000;
+ const items=Array.from({length:10},(_,i)=>({key:'editorial:'+i,digest:'digest-'+i}));
+ assert.equal(planAuditQueue(items,[],now).selected.length,4);
+ assert.equal(planAuditQueue(items,[],now,6).selected.length,6);
+ assert.equal(planAuditQueue(items,[],now,100).selected.length,6);
+ const q=planAuditQueue(items,[{key:items[0].key,digest:items[0].digest,status:'uncertain',checked_at:new Date(now-slot).toISOString()}],now,6);
+ assert.equal(q.cooling,1);assert.equal(q.selected.length,6);assert(!q.selected.some(x=>x.key===items[0].key));
+ const records=Array.from({length:6},(_,i)=>({locale:['ar','en','zh'][i%3],status:'no_issue_found',verdict:'no_issue_found'}));
+ const quality=summarizeAudit({records,selected:6,reviewed:6,requests:4,searchRequests:3,confirmed:true});
+ assert.equal(quality.counts.model_no_issue,6);
+ assert.equal(summarizeAudit({records,selected:6,reviewed:6,requests:5,searchRequests:3,confirmed:true}),null);
+ const allocation={version:1,active:true,review_reallocated:3,translation_cap:7,audit_cap:4,central_cap:11};
+ const sample=(requests,drain)=>({review:{translation:{status:'translations_saved',storageConfirmed:true,created:3,updated:1,selected:12,remainingMissing:336,requests,request_budget:7,drain_selection_cap:12},skill_learning:{drain_allocation:drain}}});
+ const window=(m)=>buildBacklog({rows:[[now-slot,sample(4,allocation)],[now,m]],now,historyAvailable:true}).translation.last_cycle;
+ assert.equal(window(sample(7,allocation)).requests,7);
+ assert.equal(window(sample(7,allocation)).resolved_per_request,.57);
+ assert.equal(window(sample(7,undefined)).requests,null);
+ assert.equal(window(sample(7,{...allocation,review_reallocated:0})).requests,null);
+ assert.equal(window(sample(8,allocation)).requests,null);
+ assert.equal(window(sample(4,undefined)).requests,4);
+ console.log('PASS six candidate drain audit with unchanged four-call budget, cooldown and authorized seven-call translation accounting');
+}
