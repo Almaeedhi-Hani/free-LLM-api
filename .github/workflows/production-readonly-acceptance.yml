@@ -36,6 +36,10 @@ jobs:
         run: node scripts/prod-readonly-acceptance.cjs
       - name: Verify live multilingual pages and every indexed guide
         env:
+          # PR reads the already-deployed revision, not the proposed fix. Report
+          # old guide-link defects explicitly; candidate fixtures and post-deploy
+          # checks retain strict link rejection. All other live checks stay strict.
+          GUIDE_PREDEPLOY_LINK_AUDIT_ONLY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           SEO_TEST_BASE_URL: https://free-llm-api-1-didl.onrender.com
           SITE_URL: https://free-llm-api-1-didl.onrender.com
         run: node scripts/check-public-seo.cjs
