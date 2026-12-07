@@ -71,6 +71,23 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   assert.equal(sem.plan({...opts(1),env:{...env,GEO_SKILL_SEMANTIC_EVAL_ENABLED:'false'}}),null);
   console.log('PASS frozen nine multilingual verdict cases, paired actual-model identity, bounded ledger and no automatic adoption');
  }
+
+ {
+  const d=require('../src/lib/geo-drain-editorial.cjs');
+  const pages=Object.fromEntries(Object.entries(d.proofRequirements).map(([u,phrases])=>[u,phrases.map(p=>p+'، نص الاختبار')]));
+  assert(d.sourceProof(pages));
+  assert(!d.sourceProof({...pages,[d.FAQ]:[]}));
+  assert(!d.sourceProof({...pages,[d.LAW]:pages[d.LAW].slice(1)}));
+  assert.equal(d.inventory([{id:'ed-de79e01be6e596322edf8abd',status:'approved'}]),null);
+  assert.equal(d.plan([],pages,'2026-12-07T12:00:00Z'),null);
+  assert.equal(Object.keys(d.expected).length,12);
+  const entries=Array.from({length:7},(_,slot)=>({slot,kind:'faq',locale:'ar',sourceLocale:'en',fields:['Example question '+slot,'Example answer '+slot]}));
+  const run=async(reallocatedIdleReview,mode='translation')=>g.runBatches({entries,mode,batchSize:1,maxRequests:7,reallocatedIdleReview,deadlineMs:40000,env:{...keyEnv,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},allowAgent:false,loadSkill:()=> 'Fixture skill guidance',generate:async(prompt,model,opts)=>{opts.onRequest();const data=JSON.parse(prompt);return {data:{...fixture,goals:data.entries.map(e=>({slot:e.slot,fields:['مثال للسؤال','إجابة الاختبار'],verdict:'uncertain',reason:'fixture'}))}};},proposalReview:assert.fail});
+  const ordinary=await run(0);assert(ordinary.requests<=4);
+  const transferred=await run(3);assert.equal(transferred.requests,7);
+  const invalid=await run(4);assert(invalid.requests<=4);
+  console.log('PASS exact source and revision gate, idle-only translation allocation and unchanged default request ceiling');
+ }
  const task=require('../src/lib/geo-task-contract.cjs');
  const queueNow='2026-12-05T12:00:00.000Z',previousAt='2026-12-05T09:00:00.000Z',jobs=[{id:'a',digest:'v1'},{id:'b',digest:'v1'},{id:'c',digest:'v2'}];
  const previousSelections={a:{digest:'v1',at:previousAt},c:{digest:'v1',at:previousAt},removed:{digest:'v1',at:previousAt}};
