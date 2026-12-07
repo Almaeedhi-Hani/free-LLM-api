@@ -39,6 +39,14 @@ const {report}=require('../src/lib/geo-gemini-quota-report.cjs');
  assert.match(report({enabled:true,groups:[group],attempts:[{quota_group:'fixture',reserved_at:new Date(now-1000).toISOString()}],observations,now}),/369/);
  assert.match(report({enabled:true,groups:[{...group,exclusive_usage_verified:false}],attempts:[],observations,now}),/رصيد الحصة: غير مؤكد/);
  assert.match(report({enabled:true,groups:[group],attempts:null,observations,now}),/رصيد الحصة: غير مؤكد/);
+ // Regression: the reservation baseline is saved after the nominal cycle slot.
+ const afterSlot={...group,baseline_at:new Date(now+500).toISOString()};
+ assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now}),/رصيد الحصة: غير مؤكد/);
+ assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:now+1000}),/370/);
+ assert.match(report({enabled:true,groups:[afterSlot],attempts:[],observations,now:now+2000}),/انتهى دليل التحقق/);
+ const notifier=require('node:fs').readFileSync('src/lib/telegram-ops-notifier.ts','utf8');
+ assert(notifier.includes('formatter.report({enabled,observations,groups,attempts,now:Date.now()})'));
+
  const receipt={entity_id:'2026-12-04T06:00:00.000Z',created_at:'2026-12-04T06:04:00.000Z',metadata:{review:{status:'saved_verified',repair_provider_attempts:[{provider:'groq',result:'proposed',inference_requests:1,elapsed_ms:10000}],translation:{status:'translations_saved',providerAttempts:[{provider:'openrouter',result:'proposed',inference_requests:2,elapsed_ms:20000}]}},audit:{status:'saved_partial_audit',providerAttempts:[{provider:'groq',result:'no_usable_proposals',inference_requests:1,elapsed_ms:15000},{provider:'gemini',result:'verified_daily_budget_missing',inference_requests:0,elapsed_ms:100}]}}};
  const history=historicalPerformance([receipt,{...receipt,created_at:'2026-12-04T06:05:00.000Z'},{...receipt,entity_id:'2026-12-04T09:00:00.000Z'}],now);
  assert.deepEqual(history.repair.groq,{attempted:1,accepted:1,latencyMs:10000});
