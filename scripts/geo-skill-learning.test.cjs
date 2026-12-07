@@ -139,6 +139,14 @@ assert(cycleHtml(candidateReport).length<3800);
  assert.equal(generated.editorial_actions.length,3);
  assert.equal(a.admit(generated,{en:[goal]},null).result,generated);
  const shrinking=JSON.parse(JSON.stringify(row));shrinking.metadata.review.skill_learning.backlog.translation.last_24h=w(360,355);shrinking.metadata.review.skill_learning.backlog.audit.last_24h=w(322,321);
- assert.equal(a.pressure([shrinking],now).active,false);
+ assert.equal(a.pressure([shrinking],now).active,true);
+ const small=JSON.parse(JSON.stringify(row));small.metadata.review.translation.remainingMissing=40;small.metadata.audit.remaining=39;small.metadata.review.skill_learning.backlog.translation.last_24h=w(41,40);small.metadata.review.skill_learning.backlog.audit.last_24h=w(41,39);
+ assert.equal(a.pressure([small],now).active,false);
+ assert.equal(a.allocation(p,{status:'idle',processed:0,ready:0}).translation_cap,7);
+ assert.equal(a.allocation(p,{status:'idle',processed:0,ready:0}).central_cap,11);
+ assert.equal(a.allocation(p,{status:'unverified',processed:0,ready:0}).translation_cap,4);
+ assert.equal(a.allocation(p,{status:'saved_verified',repair_requests:0}).translation_cap,4);
+ assert.equal(a.allocation(p,null).research_cap,3);
+ assert.equal(a.allocation(null,{status:'idle',processed:0,ready:0}).translation_cap,4);
  console.log('PASS observed backlog admission preserves existing goal and research while stopping unrelated additions; no stale or partial metrics');
 }
