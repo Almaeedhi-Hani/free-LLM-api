@@ -35,7 +35,7 @@ export default function SiteHeader({lang,hasGuides,guideLocales}:{lang:Locale;ha
             <a href={localizedPath(lang,"/faq")}>{lang==="ar"?"الأسئلة الشائعة":lang==="zh"?"常见问题":"FAQs"}</a>
             <a href={localizedPath(lang) + "#contact"}>{t.contact}</a>
           </nav>
-          <MobileFloatingNav locale={lang} brand={t.brand} hasGuides={hasGuides} />
+          <MobileFloatingNav locale={lang} brand={t.brand} hasGuides={hasGuides} guideLocales={guideLocales} />
         </header>
   );
 }
