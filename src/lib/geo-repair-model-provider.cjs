@@ -7,7 +7,7 @@ const router=require('./geo-openrouter-review.cjs');
 const repair=require('./geo-backlog-repair.cjs');
 const agent=require('../../scripts/geo-opencode-agent.cjs');
 const {shouldSplit,packTranslationRows}=require('./geo-task-contract.cjs');
-const {adaptiveOrder,addAttempt}=require('./geo-gemini-quota-policy.cjs');
+const {adaptiveOrder,addAttempt,auditAgentFallback}=require('./geo-gemini-quota-policy.cjs');
 const SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert']);
 const MAX_PROMPT=15500,MAX_REQUESTS=2;
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
@@ -85,7 +85,7 @@ function usableAudit(results,entries){
   return usableProposals([{data:{goals:[p]}}],entries).length>0;
  });
 }
-async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation,validateAudit,allowAgent=true,heldProviders=[]}={}){
+async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=direct.generate,proposalReview=router.runProposalReview,loadSkill,mode='repair',maxRequests=MAX_REQUESTS,providerOrder=[],validateTranslation,validateAudit,allowAgent=true,heldProviders=[],auditDirectProviders=[]}={}){
  const translate=mode==='translation';
  const rejected=[];
  let returnedSlots=0,rawGoalCount=0,rejectionStart=0;
@@ -136,7 +136,7 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
    // Only the real production transport uses the CLI. Injected fixture
    // transports remain deterministic. A verified runtime may use up to two
    // actual inference calls, charged against the existing per-batch budget.
-   if(allowAgent&&!agentTried&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=(translate?1:2)&&stop-Date.now()>=40000){
+   if(allowAgent&&!agentTried&&!(mode==='audit'&&auditDirectProviders.includes(p.id))&&generate===direct.generate&&proposalReview===router.runProposalReview&&agent.ready(env)&&limit-out.requests>=(translate?1:2)&&stop-Date.now()>=40000){
     agentTried=true;
     const time=stop-Date.now();
     const attempt=await agent.runAgent(prompt,p.id+':'+p.model,{env,timeoutMs:Math.max(1000,time-12000),startupMs:Math.min(40000,time-22000),maxRequests:Math.min(2,limit-out.requests),onRequest:()=>out.requests++}).catch(()=>({error:'opencode_runtime_error',requests:0}));
@@ -210,6 +210,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
  }
  const done=new Set(),visited=new Set(),unhealthy=new Set(),held=new Set(),performance=Object.create(null);let iteration=0,agentAttempted=false;
  const routingFlag=(options.env||process.env).GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED;
+ const auditDirectProviders=mode==='audit'&&routingFlag==='true'?auditAgentFallback(options.historicalPerformance):[];
  const translationAdaptive=mode==='translation'&&routingFlag==='true';
  const adaptive=routingFlag==='true'||translationAdaptive;
  if(adaptive)for(const id of ['groq','gemini','openrouter']){const h=options.historicalPerformance?.[id];if(h&&Number.isSafeInteger(h.attempted)&&h.attempted>0&&h.attempted<=128&&Number.isSafeInteger(h.accepted)&&h.accepted>=0&&h.accepted<=h.attempted&&Number.isFinite(h.latencyMs)&&h.latencyMs>=0&&h.latencyMs<=85000)performance[id]={...h};}
@@ -223,7 +224,7 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   // Real OpenRouter responses took over 30 seconds in the latest cycle.
   // Give a direct batch time to finish; keep the same total deadline and calls.
   const allowAgent=options.allowAgent!==false&&!agentAttempted&&agent.ready(options.env)&&(!options.generate||options.generate===direct.generate)&&stop-Date.now()>=40000;
-  const result=await runRepairs({...options,allowAgent,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent&&mode!=='translation'?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:45000,stop-Date.now())});
+  const result=await runRepairs({...options,allowAgent,auditDirectProviders,heldProviders:[...held],entries:rows.map((e,i)=>({...e,slot:i})),validateTranslation:typeof options.validateTranslation==='function'?(entry,p)=>options.validateTranslation(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,validateAudit:typeof options.validateAudit==='function'?(entry,p)=>options.validateAudit(rows[entry.slot],{...p,slot:rows[entry.slot].slot}):undefined,mode,providerOrder:order,maxRequests:Math.min(task.retry||allowAgent&&mode!=='translation'?2:1,budget-out.requests),deadlineMs:Math.min(allowAgent?70000:45000,stop-Date.now())});
   if(result.attempts.some(a=>a.engine==='opencode_agent'))agentAttempted=true;
   out.requests+=result.requests;out.reviewed=out.reviewed||result.reviewed;out.reason=result.reason;
   for(const rejection of result.rejected||[])if(rows[rejection.slot])out.rejected.push({...rejection,slot:rows[rejection.slot].slot});
