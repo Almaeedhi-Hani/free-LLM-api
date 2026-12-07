@@ -113,7 +113,21 @@ function addAttempt(history,a){
  if(num(a.offered_slots)&&a.offered_slots>=1&&a.offered_slots<=3&&num(a.useful_slots)&&a.useful_slots<=a.offered_slots&&num(a.validated_slots)&&a.validated_slots>=a.useful_slots&&a.validated_slots<=a.offered_slots&&(a.result==='proposed'||a.validated_slots===0)){
   next.slots=(next.slots||0)+a.offered_slots;next.usefulSlots=(next.usefulSlots||0)+a.useful_slots;
  }
+ // Keep agent-specific measurements separate from aggregate provider yield.
+ // Only confirmed audit receipts populate these counters.
+ if(prev.auditAgent)next.auditAgent=prev.auditAgent;
  history[a.provider]=next;
+}
+function addAuditAgentAttempt(history,a){
+ if(a?.engine!=='opencode_agent'||!['groq','gemini','openrouter'].includes(a.provider)||!history[a.provider]||!num(a.inference_requests)||a.inference_requests<1||a.inference_requests>2||!Number.isFinite(a.elapsed_ms)||a.elapsed_ms<0||a.elapsed_ms>85000||!num(a.offered_slots)||a.offered_slots<1||a.offered_slots>3||!num(a.useful_slots)||a.useful_slots>a.offered_slots||!num(a.validated_slots)||a.validated_slots<a.useful_slots||a.validated_slots>a.offered_slots||(a.result!=='proposed'&&a.validated_slots!==0))return;
+ const old=history[a.provider].auditAgent||{attempts:0,useful:0,slowTruncations:0};
+ history[a.provider].auditAgent={attempts:old.attempts+1,useful:old.useful+a.useful_slots,slowTruncations:old.slowTruncations+Number(a.result==='agent_output_truncated'&&a.elapsed_ms>=30000)};
+}
+function auditAgentFallback(history){
+ return ['groq','gemini','openrouter'].filter(id=>{
+  const h=history?.[id]?.auditAgent;
+  return h&&num(h.attempts)&&h.attempts>=1&&h.attempts<=32&&h.useful===0&&num(h.slowTruncations)&&h.slowTruncations<=h.attempts&&(h.attempts>=2||h.slowTruncations>=1);
+ });
 }
 function historicalPerformance(rows,now=Date.now()){
  const out={repair:Object.create(null),translation:Object.create(null),audit:Object.create(null)};
@@ -129,8 +143,8 @@ function historicalPerformance(rows,now=Date.now()){
    ['translation',(t?.status==='translations_saved'||t?.storageConfirmed===true&&!['save_conflict','save_unconfirmed','save_conflict_or_unavailable','already_checked'].includes(t.status))?t.providerAttempts:null],
    ['audit',['saved_skill_audit','saved_partial_audit'].includes(a?.status)?a.providerAttempts:null]
   ];
-  for(const [kind,attempts] of stages)if(Array.isArray(attempts)&&attempts.length<=32)for(const attempt of attempts)addAttempt(out[kind],attempt);
+  for(const [kind,attempts] of stages)if(Array.isArray(attempts)&&attempts.length<=32)for(const attempt of attempts){addAttempt(out[kind],attempt);if(kind==='audit')addAuditAgentAttempt(out[kind],attempt);}
  }
  return out;
 }
-module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank,adaptiveOrder,addAttempt,historicalPerformance};
+module.exports={SNAPSHOT,CATALOG_CANDIDATES,knownGeminiModel,pacificDay,evaluate,rank,adaptiveOrder,addAttempt,historicalPerformance,auditAgentFallback};
