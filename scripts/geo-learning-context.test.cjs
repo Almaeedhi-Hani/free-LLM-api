@@ -177,3 +177,24 @@ console.log('PASS legacy goal-specific evidence contracts preserve goals and do 
  assert.equal(reviewGoalPortfolio(gs,pm,[],x=>x,3,null,now).scopeReceiptStatus,'unavailable');
  console.log('PASS prepared scope receipts rotate batches without closing goals; stale or untrusted receipts cannot defer work');
 }
+
+{
+ const at='2026-12-07T11:00:00Z',updated='2026-12-06T00:00:00Z',now=Date.parse('2026-12-07T11:30:00Z');
+ const gs=Array.from({length:4},(_,i)=>guideGoal('group-'+i,'Verify official source '+i,{updated_at:updated,created_at:updated}));
+ const pm=new Map(gs.map(g=>[g.id,milestone]));
+ const receipt=(id,members)=>({entity_id:'2026-12-07:'+id,actor:'owner_directed_planning',created_at:at,metadata:{id,version:1,state:'grouped_execution_plan',goal_closed:false,public_content_changed:false,checked_at:at,members:members.map(g=>({id:g.id,title:g.title,updated_at:g.updated_at}))}});
+ const receipts=[receipt('registration',gs.slice(0,3)),receipt('formation',gs.slice(3))];
+ const p=reviewGoalPortfolio(gs,pm,[],x=>x,3,[],now,receipts);
+ assert.equal(p.workPackageSummary.mapped_goals,4);
+ assert.equal(p.workPackageSummary.packages,2);
+ assert.equal(p.reviewQueue.length,2);
+ assert.equal(new Set(p.reviewQueue.map(x=>x.work_package)).size,2);
+ assert.equal(p.totals.needs_scope,4);
+ assert.equal(p.preparedScopes.length,0);
+ assert(p.reviewQueue.every(x=>x.can_close===false));
+ const stale=gs.map(g=>({...g,updated_at:'2026-12-07T11:20:00Z'}));
+ assert.equal(reviewGoalPortfolio(stale,pm,[],x=>x,3,[],now,receipts).workPackageSummary.mapped_goals,0);
+ assert.equal(reviewGoalPortfolio(gs,pm,[],x=>x,3,[],now,[...receipts,receipt('cost',gs.slice(0,1))]).workPackageSummary.mapped_goals,3);
+ assert.equal(reviewGoalPortfolio(gs,pm,[],x=>x,3,[],now,null).workPackageSummary,null);
+ console.log('PASS shared work-package queue keeps exact goal revision, rotates distinct topics and does not count plans as preparation or closure');
+}

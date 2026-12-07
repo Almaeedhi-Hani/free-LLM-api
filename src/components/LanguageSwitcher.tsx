@@ -1,16 +1,15 @@
 "use client";
 import { usePathname } from "next/navigation";
+import {guideLanguageUnavailable} from '@/lib/guide-language';
 import {CONSENT_NAME,allowsLanguagePreference} from "@/lib/investor-events";
 export function LanguageSwitcher({ locale = "ar",guideLocales }: { locale?: string;guideLocales?:Record<string,string[]> }) {
   const pathname = usePathname();
   const path = pathname.replace(/^\/(ar|en|zh)(?=\/|$)/, "") || "/";
-  const slug=/^\/insights\/([^/]+)\/?$/.exec(path)?.[1];
-  const available=slug?guideLocales?.[slug]:undefined;
   const missingLabel=locale==='ar'?'النسخة اللغوية قيد الإعداد':locale==='zh'?'此语言版本正在准备中':'This language version is being prepared';
   return (
     <div className="language-switch" aria-label="اختر اللغة / Choose language / 选择语言">
       {["ar", "en", "zh"].map((lang) => {
-        const missing=!!slug&&!!guideLocales&&lang!==locale&&!available?.includes(lang);
+        const missing=guideLanguageUnavailable(pathname,lang,locale,guideLocales);
         return (
         <a
           key={lang}

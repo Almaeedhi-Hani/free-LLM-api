@@ -172,7 +172,27 @@ function preparedGoalScopes(goals,receipts,nowMs){
  }
  return out;
 }
-function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3,scopeReceipts=[],nowMs=Date.now()){
+// A package is a planning reference, never an executable instruction or proof
+// of any member's completion. Reject stale and ambiguous membership.
+function currentWorkPackages(goals,receipts,nowMs){
+ if(!Array.isArray(receipts)||receipts.length>=100||!Number.isFinite(nowMs))return null;
+ const ids=new Map(goals.map(g=>[g.id,g])),out=new Map(),ambiguous=new Set(),packages=new Set();
+ const validIds=new Set(['registration','rejection','cost','formation','comparison','timeline','structure','renewal','banking','knowledge','formation_visibility','market_visibility','enquiries','residency','packages','technical']);
+ for(const r of receipts){
+  const m=r?.metadata,at=Date.parse(r?.created_at);
+  if(r.actor!=='owner_directed_planning'||m?.version!==1||m.state!=='grouped_execution_plan'||m.goal_closed!==false||m.public_content_changed!==false||!validIds.has(m.id)||!Number.isFinite(at)||at>nowMs||Date.parse(m.checked_at)!==at||r.entity_id!==new Date(at).toISOString().slice(0,10)+':'+m.id||!Array.isArray(m.members)||m.members.length>500)continue;
+  for(const member of m.members){
+   const goal=ids.get(member?.id);
+   if(!goal||goal.title!==member.title||Date.parse(goal.updated_at)!==Date.parse(member.updated_at)||!Number.isFinite(Date.parse(goal.updated_at))||Date.parse(goal.updated_at)>at)continue;
+   if(out.has(goal.id)&&out.get(goal.id)!==m.id)ambiguous.add(goal.id);
+   else out.set(goal.id,m.id);
+  }
+ }
+ for(const id of ambiguous)out.delete(id);
+ for(const id of out.values())packages.add(id);
+ return {byGoal:out,packages};
+}
+function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3,scopeReceipts=[],nowMs=Date.now(),workPackageReceipts=[]){
  const allowed=new Set(liveRoutes.map(canonical).filter(Boolean));
  const occupied=new Set(goals.filter(measurable).map(g=>canonical(g.success_metrics[0].measurement)).filter(Boolean));
  const rows=[],upgrades=[],seen=new Map(),routeReviewGroups=new Map(),lanes={explicit_page_copy:0,research_verification:0,performance_measurement:0,technical_review:0,publication_scope_review:0,manual_scope:0};
@@ -229,16 +249,24 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3,scopeRe
  }
  const priority={critical:0,high:1,medium:2,low:3};
  const prepared=preparedGoalScopes(goals,scopeReceipts,nowMs);
- const reviewQueue=[],preparedScopes=[];
+ const grouped=currentWorkPackages(goals,workPackageReceipts,nowMs);
+ const reviewQueue=[],preparedScopes=[],selectedPackages=new Set();
  for(const lane of Object.keys(lanes)){
   const candidates=rows.filter(r=>r.lane===lane&&r.scope_proposal&&r.state!=='metric_candidate'&&r.state!=='shared_route_review').sort((a,b)=>(priority[goalsById.get(a.id)?.priority]??4)-(priority[goalsById.get(b.id)?.priority]??4)||String(goalsById.get(a.id)?.created_at).localeCompare(String(goalsById.get(b.id)?.created_at))||String(a.id).localeCompare(String(b.id)));
   for(const r of candidates.filter(r=>prepared?.has(r.id))){
    const receipt=prepared.get(r.id);
    preparedScopes.push({goal_id:r.id,lane,state:receipt.state,prepared_at:new Date(receipt.at).toISOString(),requires_review:true,can_close:false});
   }
-  for(const r of candidates.filter(r=>!prepared?.has(r.id)).slice(0,2))reviewQueue.push({goal_id:r.id,lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal});
+  let chosen=0;
+  for(const r of candidates.filter(r=>!prepared?.has(r.id))){
+   const workPackage=grouped?.byGoal.get(r.id);
+   if(workPackage&&selectedPackages.has(workPackage))continue;
+   if(workPackage)selectedPackages.add(workPackage);
+   reviewQueue.push({goal_id:r.id,lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal,...(workPackage?{work_package:workPackage}:{})});
+   if(++chosen===2)break;
+  }
  }
- return {totals,rows,upgrades,lanes,reviewQueue,preparedScopes,scopeReceiptStatus:prepared===null?'unavailable':'available',routeReviewGroups:[...routeReviewGroups.values()]};
+ return {totals,rows,upgrades,lanes,reviewQueue,preparedScopes,workPackageSummary:grouped?{packages:grouped.packages.size,mapped_goals:grouped.byGoal.size,selected_packages:selectedPackages.size}:null,scopeReceiptStatus:prepared===null?'unavailable':'available',routeReviewGroups:[...routeReviewGroups.values()]};
 }
 // Select existing measurable work ahead of legacy investigation. Do not
 // starve goals whose exact pending publication is already in the queue.

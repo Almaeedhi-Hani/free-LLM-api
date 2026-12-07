@@ -2,6 +2,8 @@
 
 import {useEffect, useId, useMemo, useState} from "react";
 import {usePathname} from "next/navigation";
+import {guideLanguageUnavailable} from '@/lib/guide-language';
+import {CONSENT_NAME,allowsLanguagePreference} from '@/lib/investor-events';
 
 type Locale="ar"|"en"|"zh";
 type NavKey="home"|"services"|"packages"|"residency"|"guides"|"journey"|"sources"|"faq"|"contact";
@@ -46,8 +48,8 @@ function selectedPage(pathname:string,hash:string):NavKey{
 
 /** Client-only mobile presentation. The desktop header and its URLs are unchanged. */
 export default function MobileFloatingNav({
-  locale,brand,hasGuides
-}:{locale:Locale;brand:string;hasGuides:boolean}){
+  locale,brand,hasGuides,guideLocales
+}:{locale:Locale;brand:string;hasGuides:boolean;guideLocales?:Record<string,string[]>}){
   const pathname=usePathname()||"/";
   const [open,setOpen]=useState(false);
   const [hash,setHash]=useState("");
@@ -81,7 +83,8 @@ export default function MobileFloatingNav({
   ],[locale,hasGuides,home,t]);
   const active=selectedPage(pathname,hash);
   const currentPath=pathname.replace(/^\/(?:ar|en|zh)(?=\/|$)/,"")||"/";
-  const langHref=(lang:Locale)=>pathFor(lang,currentPath)+hash;
+  const langHref=(lang:Locale)=>(lang==='ar'&&currentPath==='/'?'/?lang=ar':pathFor(lang,currentPath))+hash;
+  const missingLabel=locale==='ar'?'النسخة اللغوية قيد الإعداد':locale==='zh'?'此语言版本正在准备中':'This language version is being prepared';
 
   return <div className="mobile-floating-nav-shell">
     {open&&<button type="button" className="mobile-floating-menu-backdrop" onClick={()=>setOpen(false)}
@@ -95,12 +98,15 @@ export default function MobileFloatingNav({
         </span>
       </a>
       <div className="mobile-floating-header-languages" role="group" aria-label={t.languages}>
-        {(["ar","en","zh"] as const).map(lang=><a key={lang} lang={lang}
-          href={langHref(lang)}
+        {(["ar","en","zh"] as const).map(lang=>{
+          const missing=guideLanguageUnavailable(pathname,lang,locale,guideLocales);
+          return <a key={lang} lang={lang}
+          href={missing?undefined:langHref(lang)}
           aria-current={locale===lang?"page":undefined}
-          onClick={()=>{document.cookie=`site-language=${lang}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;setOpen(false);}}>
+          aria-disabled={missing||undefined} title={missing?missingLabel:undefined}
+          onClick={missing?undefined:()=>{const consent=document.cookie.split('; ').find(x=>x.startsWith(CONSENT_NAME+'='))?.slice(CONSENT_NAME.length+1);if(allowsLanguagePreference(consent))document.cookie=`site-language=${lang}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol==='https:'?'; Secure':''}`;setOpen(false);}}>
           {lang==="ar"?"العربية":lang==="en"?"English":"中文"}
-        </a>)}
+        </a>})}
       </div>
       <button type="button" className="mobile-floating-menu-toggle"
         aria-label={open?t.close:t.open} aria-expanded={open} aria-controls={id}
