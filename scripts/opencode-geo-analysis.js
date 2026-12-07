@@ -462,9 +462,9 @@ async function stageGeoAnalysis() {
   const modelCalls=new Map();
   const repairable=[];
   const outputFields=['drafts','editorial_actions'];
-  const admission=require('../src/lib/geo-backlog-admission.cjs');
   const pressure=direct?stageResults.evidence?.backlog_pressure:null;
-  const drain=admission.activePressure(pressure);
+  const admission=pressure?require('../src/lib/geo-backlog-admission.cjs'):null;
+  const drain=admission?.activePressure(pressure)===true;
   const backlogPriority=!!direct&&Number.isSafeInteger(stageResults.evidence?.backlog_pending)&&stageResults.evidence.backlog_pending>=12;
   if(backlogPriority)logStage('GEO_ANALYSIS','Backlog priority: continue producing useful visitor copy and process existing topics first');
   const checkOutputs=(data,lang,limits)=>{
