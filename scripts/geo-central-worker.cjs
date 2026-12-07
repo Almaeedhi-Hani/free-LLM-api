@@ -105,7 +105,9 @@ async function run(env,workers,slot){
   }
  }catch{}
  const review=await stage('review',()=>workers.runReviewEvidenceBatch(history.repair),{status:'unverified',processed:0,ready:0});
- const translation=await stage('translation',()=>workers.runGeoTranslations(slot,history.translation),{status:'translation_unavailable'});
+ const backlogPolicy=require('../src/lib/geo-backlog-admission.cjs');
+ const drain=backlogPolicy.allocation(historyAvailable?backlogPolicy.pressure(learningRows,Date.parse(slot)):null,review);
+ const translation=await stage('translation',()=>workers.runGeoTranslations(slot,history.translation,drain),{status:'translation_unavailable'});
  let catalog=[];const skillFiles=new Map();
  for(const name of SKILLS){
   const file=path.join(root,'.opencode','skills',name,'SKILL.md');
@@ -140,6 +142,7 @@ async function run(env,workers,slot){
 
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
  report.review.skill_learning.business_evidence=business;
+ report.review.skill_learning.drain_allocation=drain;
  report.review.skill_learning.gemini_day=geminiRollover;
  report.audit.request_budget=auditBudget;
  if((semanticPlan&&!semanticPlan.pending)||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
