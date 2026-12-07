@@ -277,7 +277,7 @@ export async function runDrainGuideConsolidation(now:string){
  const reader=evidence.cyclePageReader();
  const pages=Object.fromEntries(await Promise.all(urls.map(async url=>[url,await reader.read(url)])));
  const plan=drain.plan(c.editorialItems,pages,now) as {version:string;items:EditorialItem[];receipt:Saved['receipt'];revised:number;retired:number;sources:string[]}|null;
- if(!plan)return {status:'official_evidence_unavailable',revised:0,retired:0};
+ if(!plan)return {status:'official_evidence_unavailable',revised:0,retired:0,source_diagnostics:drain.sourceDiagnostics(pages)};
  const revisions=plan.receipt.filter(x=>x.action==='canonical_revised');
  if(revisions.length!==3||plan.retired!==8)return {status:'invalid_plan',revised:0,retired:0};
  for(const row of revisions){
