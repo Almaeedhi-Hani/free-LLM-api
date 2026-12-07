@@ -19,6 +19,12 @@ function formatCycleReport({now,audit:a,translation:t,goals:g,learning:l,researc
  if(l?.version===1){
   const c=l.current||{},u=l.skill_usage||{},p=l.previous||{};
   rows.push('• الدورات: '+n(c.cycles)+' من '+n(l.expected_cycles),'• ترجمة: '+metric(c.translations,c.cycles)+'، إصلاح: '+metric(c.audit_repaired,c.cycles),'• أهداف منجزة: '+metric(c.goals_closed,c.cycles));
+  const gc=l.guide_consolidation;
+  if(gc?.status==='saved_verified')rows.push('• توحيد الأدلة: '+n(gc.revised)+' صفحات مصححة، '+n(gc.retired)+' مسودات محفوظة كمرفوضة');
+  else if(gc?.status==='previously_saved')rows.push('• توحيد الأدلة سابقًا: '+n(gc.previously_retired)+' مسودات');
+  else if(gc)rows.push('• توحيد الأدلة: لم يُحفظ تعديل جديد');
+  const d=l.drain_allocation;
+  if(d?.active===true)rows.push('• وضع تصفية التراكم: نشط | سقف الترجمة '+n(d.translation_cap)+'، نقل '+n(d.review_reallocated)+' من المراجعة الخاملة');
   const backlog=l.backlog,delta=v=>Number.isSafeInteger(v)?(v>0?'+'+v:String(v)):'غير مؤكد';
   if(backlog?.status==='observed')rows.push('• صافي المتبقي/24س: ترجمة '+delta(backlog.translation?.last_24h?.net_change)+'، فحص '+delta(backlog.audit?.last_24h?.net_change));
   if(l.comparable&&c.translations?.known===c.cycles&&p.translations?.known===p.cycles)rows.push('• الترجمة: أمس '+n(p.translations.value)+'، اليوم '+n(c.translations.value));

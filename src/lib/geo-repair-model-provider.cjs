@@ -185,7 +185,8 @@ async function runRepairs({entries,env=process.env,deadlineMs=45000,generate=dir
 async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,batchSize=2,providerOrder=['groq','gemini','openrouter'],...options}={}){
  const cfg=configuration(options.env),out={status:'blocked',reason:'provider_unavailable',requests:0,configured:cfg.configured,eligible:cfg.eligible,attempts:[],proposals:[],reviewed:false,rejected:[]};
  if(!Array.isArray(entries)||!entries.length)return {...out,reason:'nothing_due'};
- const budget=Math.max(0,Math.min(4,Math.floor(maxRequests)||0)),stop=Date.now()+Math.min(85000,Math.max(1000,deadlineMs));
+ const transferred=mode==='translation'&&options.reallocatedIdleReview===3?3:0;
+ const budget=Math.max(0,Math.min(4+transferred,Math.floor(maxRequests)||0)),stop=Date.now()+Math.min(85000,Math.max(1000,deadlineMs));
  const size=Math.max(1,Math.min(mode==='translation'||mode==='audit'?3:2,Math.floor(batchSize)||1));
  const queue=[];
  const translationGroups=mode==='translation'?packTranslationRows(entries,size,rows=>{try{buildTranslationPrompt(rows.map((e,slot)=>({...e,slot})),options.loadSkill);return true}catch{return false}}):null;

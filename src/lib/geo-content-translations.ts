@@ -122,7 +122,7 @@ function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:n
  return {jobs,legacySameRoute,pending,divergent};
 }
 
-export async function runGeoTranslations(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>){
+export async function runGeoTranslations(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>,allocation?:{active:boolean;translation_cap:number;translation_selection:number;review_reallocated:number}){
  const c=await getContent() as TranslationContent;
  const tick=String(Math.floor(Date.parse(now)/10800000));
  const prior=c.geoTranslationProgress;
@@ -141,6 +141,8 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  // Reserve the first pair for guides; fill remaining pairs across FAQ and
  // page copy. Prefer the two missing languages of the same original. Within
  // each lane, oldest attempted work wins (no infinite retry priority).
+ const transferred=allocation?.active===true&&allocation.review_reallocated===3&&allocation.translation_cap===7?3:0;
+ const selectionCap=allocation?.active===true?(transferred?12:9):6;
  const selected:Job[]=[];
  const addFamily=(first:Job|undefined,cap:number)=>{
   if(!first||selected.length>=cap)return;
@@ -151,8 +153,8 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  };
  addFamily(ranked.find(j=>j.lane==='guide'),2);
  const otherLanes=preferred==='faq'?['faq','page']:['page','faq'];
- for(const lane of otherLanes)addFamily(ranked.find(j=>j.lane===lane&&!selected.includes(j)),Math.min(6,selected.length+2));
- for(const j of ranked){if(selected.length>=6)break;if(!selected.includes(j))addFamily(j,6)}
+ for(const lane of otherLanes)addFamily(ranked.find(j=>j.lane===lane&&!selected.includes(j)),Math.min(selectionCap,selected.length+2));
+ for(const j of ranked){if(selected.length>=selectionCap)break;if(!selected.includes(j))addFamily(j,selectionCap)}
  const gateway=require('./geo-repair-model-provider.cjs');
  const entries=selected.map((j,slot)=>({slot,kind:j.source.faq?'faq':'editorial',sourceLocale:j.source.locale,locale:j.locale,fields:j.source.fields,field_lengths:j.source.editorial?editorialTranslationBounds(j.source.editorial,j.locale):[[15,450],[90,12000]]}));
  report.selected=selected.length;
@@ -177,7 +179,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   if(!job.existingDraft&&(c.faqs.some(x=>x.q===q)||c.drafts.some(x=>x.q===q)))return 'translation_duplicate';
   return null;
  };
- const trial=await gateway.runBatches({entries,mode:'translation',batchSize:3,historicalPerformance,deadlineMs:85000,maxRequests:4,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
+ const trial=await gateway.runBatches({entries,mode:'translation',batchSize:3,historicalPerformance,deadlineMs:85000,maxRequests:4+transferred,reallocatedIdleReview:transferred,providerOrder:['groq','gemini','openrouter'],validateTranslation}).catch(()=>({requests:0,proposals:[],attempts:[],rejected:[],reason:'provider_unavailable'}));
  report.requests=Number(trial.requests)||0;
  const attempts=Array.isArray(trial.attempts)?trial.attempts:[];
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
@@ -233,7 +235,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
  }
  const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
- const last={...report,prompt_revision:'localization-bounds-v3',routing_revision:process.env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?'validated-yield-v1':'fixed-provider-order',strategy_revision:require('./geo-strategy-learning.cjs').REVISION as string,created,updated,accepted:intended,selectedWithInference:triedSlots.size,selectedWithoutInference:selected.length-triedSlots.size,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;skill_refs?:{name:string;sha256:string}[];inference_requests?:number;elapsed_ms?:number;model?:string;offered_slots?:number;validated_slots?:number;useful_slots?:number;raw_goal_count?:number;returned_slots?:number;rejection_codes?:string[]})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,skill_refs:a.skill_refs,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model,offered_slots:a.offered_slots,validated_slots:a.validated_slots,useful_slots:a.useful_slots,raw_goal_count:a.raw_goal_count,returned_slots:a.returned_slots,rejection_codes:a.rejection_codes})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,request_budget:4+transferred,drain_selection_cap:selectionCap,prompt_revision:'localization-bounds-v3',routing_revision:process.env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?'validated-yield-v1':'fixed-provider-order',strategy_revision:require('./geo-strategy-learning.cjs').REVISION as string,created,updated,accepted:intended,selectedWithInference:triedSlots.size,selectedWithoutInference:selected.length-triedSlots.size,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;skill_refs?:{name:string;sha256:string}[];inference_requests?:number;elapsed_ms?:number;model?:string;offered_slots?:number;validated_slots?:number;useful_slots?:number;raw_goal_count?:number;returned_slots?:number;rejection_codes?:string[]})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,skill_refs:a.skill_refs,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model,offered_slots:a.offered_slots,validated_slots:a.validated_slots,useful_slots:a.useful_slots,raw_goal_count:a.raw_goal_count,returned_slots:a.returned_slots,rejection_codes:a.rejection_codes})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,scheduled:nextScheduled,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;

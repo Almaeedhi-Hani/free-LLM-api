@@ -66,4 +66,43 @@ function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingL
  return reportMissingLinks?Array.from(new Set(missingLinks)):true;
 }
 
-module.exports={auditPublicSitemap,auditGuideMarkup,PUBLIC_PATHS,SERVICE_SLUGS};
+
+function coreLinkEvidence(html,path,origin){
+ const own=new URL(path,origin),links=new Set();
+ for(const m of html.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/gi)){
+  let url;try{url=new URL(m[1].replace(/&amp;/g,'&'),own);}catch{continue;}
+  if(url.origin===own.origin&&/^\/(?:(?:en|zh)(?:\/|$))?(?:services\/[a-z0-9-]+|packages|faq|insights(?:\/[a-z0-9-]+)?)?\/?$/.test(url.pathname))
+   links.add(url.pathname.replace(/\/$/,'')||'/');
+ }
+ const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
+  const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
+ });
+ return {links:[...links],schemas};
+}
+function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLinks=false}={}){
+ const published=new Set(publishedPaths.map(p=>new URL(p,origin).pathname.replace(/\/$/,'')||'/'));
+ const prefix=path.startsWith('/en/')||path==='/en'?'/en':path.startsWith('/zh/')||path==='/zh'?'/zh':'';
+ const local=path.slice(prefix.length)||'/';
+ const failures=evidence.links.filter(x=>!published.has(x)).map(x=>'unpublished:'+x);
+ const required=local==='/'?['/services/company-formation','/services/misa-license','/services/corporate-banking','/packages','/insights']:
+  local==='/services/company-formation'?['/','/services/misa-license','/services/corporate-banking','/packages']:
+  local==='/services/misa-license'?['/','/services/company-formation','/packages','/insights']:[];
+ for(const route of required){
+  const target=prefix+(route==='/'?'':route)||'/';
+  if(published.has(target)&&!evidence.links.includes(target))failures.push('missing:'+target);
+ }
+ if(local.startsWith('/services/')){
+  const expected=[prefix||'/',path].map(x=>new URL(x,origin).href);
+  const bc=evidence.schemas.filter(s=>s?.['@type']==='BreadcrumbList');
+  assert.equal(bc.length,1,path+' service breadcrumb schema');
+  assert.equal(bc[0].itemListElement?.length,2,path+' service breadcrumb depth');
+  for(let i=0;i<2;i++){const item=bc[0].itemListElement[i];assert.equal(item.position,i+1,path+' service breadcrumb position');assert.equal(item.item,expected[i],path+' service breadcrumb URL');}
+  const services=evidence.schemas.filter(s=>s?.['@type']==='Service');
+  assert.equal(services.length,1,path+' service schema');
+  assert.equal(services[0].url,expected[1],path+' service URL');
+ }
+ if(!reportMissingLinks)assert.equal(failures.length,0,path+' '+failures.join(', '));
+ return failures;
+}
+
+module.exports={auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,PUBLIC_PATHS,SERVICE_SLUGS};

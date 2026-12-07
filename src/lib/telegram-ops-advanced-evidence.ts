@@ -262,6 +262,37 @@ function routeImprovementTarget(item:EditorialItem,items:EditorialItem[]){
  if(item.status!=='pending'||!['guide','comparison'].includes(item.kind)||!item.slug||item.target!==item.slug)return undefined;
  return items.find(x=>x.status==='approved'&&x.auto_published===true&&x.id!==item.id&&x.lang===item.lang&&['guide','comparison'].includes(x.kind)&&x.target===item.target&&x.slug===item.slug);
 }
+// Owner-approved, one-time consolidation of previously reviewed duplicates.
+// Official pages must still support the fixed replacement copy at execution.
+// This is an existing-route maintenance action, not a new publication.
+export async function runDrainGuideConsolidation(now:string){
+ const drain=require('./geo-drain-editorial.cjs');
+ type Saved={version:string;checked_at:string;revised:number;retired:number;sources:string[];receipt:Array<{id:string;before:EditorialItem;after:EditorialItem;action:string}>};
+ type DrainContent=SiteContent&{geoDrainGuideConsolidation?:Saved};
+ const c=await getContent() as DrainContent;
+ const prior=c.geoDrainGuideConsolidation;
+ if(prior&&prior.version===drain.VERSION)return {status:'previously_saved',revised:0,retired:0,previously_revised:prior.revised,previously_retired:prior.retired};
+ if(!drain.inventory(c.editorialItems))return {status:'revision_mismatch_or_absent',revised:0,retired:0};
+ const urls=[drain.LAW,drain.FAQ] as string[];
+ const reader=evidence.cyclePageReader();
+ const pages=Object.fromEntries(await Promise.all(urls.map(async url=>[url,await reader.read(url)])));
+ const plan=drain.plan(c.editorialItems,pages,now) as {version:string;items:EditorialItem[];receipt:Saved['receipt'];revised:number;retired:number;sources:string[]}|null;
+ if(!plan)return {status:'official_evidence_unavailable',revised:0,retired:0};
+ const revisions=plan.receipt.filter(x=>x.action==='canonical_revised');
+ if(revisions.length!==3||plan.retired!==8)return {status:'invalid_plan',revised:0,retired:0};
+ for(const row of revisions){
+  const x:Candidate={kind:'editorial',item:row.after};
+  if(!reviewCopyQuality(x)||!await reviewContentPolicy(x).catch(()=>false))return {status:'validation_blocked',revised:0,retired:0};
+ }
+ const receipt:Saved={version:plan.version,checked_at:now,revised:plan.revised,retired:plan.retired,sources:plan.sources,receipt:plan.receipt};
+ try{
+  await setContent({editorialItems:plan.items,geoDrainGuideConsolidation:receipt} as Partial<DrainContent>,{replaceArrays:true,expectedUpdatedAt:c.updatedAt});
+  const saved=await getContent() as DrainContent;
+  if(!saved.geoDrainGuideConsolidation||drain.hash(saved.geoDrainGuideConsolidation)!==drain.hash(receipt)||!receipt.receipt.every(r=>saved.editorialItems.some(i=>i.id===r.id&&drain.hash(i)===drain.hash(r.after))))return {status:'save_unconfirmed',revised:0,retired:0};
+  return {status:'saved_verified',revised:plan.revised,retired:plan.retired,source_fetches:reader.stats().fetched,added_inference_requests:0,independently_verified:false};
+ }catch{return {status:'save_conflict_or_unavailable',revised:0,retired:0};}
+}
+
 export async function runReviewEvidenceBatch(historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>){
  if(!getSupabaseCredentials())return {status:'storage_unavailable',processed:0,ready:0};
  const c=await getContent();
