@@ -42,6 +42,7 @@ const evidence=require('./telegram-ops-advanced-evidence.cjs') as {
  readBounded:(r:Response,limit:number,mime:RegExp)=>Promise<string|null>;
  page:(url:string,request?:typeof fetch)=>Promise<string[]>;
  cyclePageReader:()=>{read:(url:string)=>Promise<string[]>;stats:()=>{fetched:number;reused:number}};
+ auditCyclePageReader:()=>{read:(url:string)=>Promise<string[]>;stats:()=>{fetched:number;reused:number}};
  liveProofReceipt:(fields:string[],claims:EditorialClaimEvidence[],refs:EditorialRef[],request?:typeof fetch)=>Promise<PublicationReceipt|null>;
  match:(fields:string[],pages:{url:string;sentences:string[]}[])=>Result;
  matchPublication:(fields:string[],pages:{url:string;sentences:string[]}[],lane:EvidenceLane,catalog:{url:string;sentences:string[]})=>Result;
@@ -450,11 +451,11 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),selectionLimit===6?6:4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={selection_cap:selectionLimit===6?6:4,evidence_revision:'claim-topic-source-v2',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={selection_cap:selectionLimit===6?6:4,evidence_revision:'claim-topic-sla-v3',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now,true);
- const sourcePages=evidence.cyclePageReader();
+ const sourcePages=evidence.auditCyclePageReader();
  const visibility=Promise.all(selected.map(entry=>auditPublicCopy(entry.candidate)));
  const packets=await Promise.all(selected.map(async (entry,slot)=>{
   const x=entry.candidate;
