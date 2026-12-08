@@ -250,21 +250,25 @@ function reviewGoalPortfolio(goals,progress,liveRoutes,canonical,limit=3,scopeRe
  const priority={critical:0,high:1,medium:2,low:3};
  const prepared=preparedGoalScopes(goals,scopeReceipts,nowMs);
  const grouped=currentWorkPackages(goals,workPackageReceipts,nowMs);
- const reviewQueue=[],preparedScopes=[],selectedPackages=new Set();
- for(const lane of Object.keys(lanes)){
-  const candidates=rows.filter(r=>r.lane===lane&&r.scope_proposal&&r.state!=='metric_candidate'&&r.state!=='shared_route_review').sort((a,b)=>(priority[goalsById.get(a.id)?.priority]??4)-(priority[goalsById.get(b.id)?.priority]??4)||String(goalsById.get(a.id)?.created_at).localeCompare(String(goalsById.get(b.id)?.created_at))||String(a.id).localeCompare(String(b.id)));
-  for(const r of candidates.filter(r=>prepared?.has(r.id))){
+ const reviewQueue=[],preparedScopes=[],selectedPackages=new Set(),chosenByLane=new Map();
+ // Prioritize globally before reserving a shared work package. Iterating lanes
+ // first allowed a lower-priority member to consume the package of a later,
+ // higher-priority member. Retain at most two items per lane and one per
+ // package; neither planning nor preparing a scope is completion.
+ const candidates=rows.filter(r=>r.lane&&r.scope_proposal&&r.state!=='metric_candidate'&&r.state!=='shared_route_review').sort((a,b)=>(priority[goalsById.get(a.id)?.priority]??4)-(priority[goalsById.get(b.id)?.priority]??4)||String(goalsById.get(a.id)?.created_at).localeCompare(String(goalsById.get(b.id)?.created_at))||String(a.id).localeCompare(String(b.id)));
+ for(const r of candidates){
+  if(prepared?.has(r.id)){
    const receipt=prepared.get(r.id);
-   preparedScopes.push({goal_id:r.id,lane,state:receipt.state,prepared_at:new Date(receipt.at).toISOString(),requires_review:true,can_close:false});
+   preparedScopes.push({goal_id:r.id,lane:r.lane,state:receipt.state,prepared_at:new Date(receipt.at).toISOString(),requires_review:true,can_close:false});
+   continue;
   }
-  let chosen=0;
-  for(const r of candidates.filter(r=>!prepared?.has(r.id))){
-   const workPackage=grouped?.byGoal.get(r.id);
-   if(workPackage&&selectedPackages.has(workPackage))continue;
-   if(workPackage)selectedPackages.add(workPackage);
-   reviewQueue.push({goal_id:r.id,lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal,...(workPackage?{work_package:workPackage}:{})});
-   if(++chosen===2)break;
-  }
+  const chosen=chosenByLane.get(r.lane)||0;
+  if(chosen>=2)continue;
+  const workPackage=grouped?.byGoal.get(r.id);
+  if(workPackage&&selectedPackages.has(workPackage))continue;
+  if(workPackage)selectedPackages.add(workPackage);
+  chosenByLane.set(r.lane,chosen+1);
+  reviewQueue.push({goal_id:r.id,lane:r.lane,priority:goalsById.get(r.id)?.priority||null,...r.scope_proposal,...(workPackage?{work_package:workPackage}:{})});
  }
  return {totals,rows,upgrades,lanes,reviewQueue,preparedScopes,workPackageSummary:grouped?{packages:grouped.packages.size,mapped_goals:grouped.byGoal.size,selected_packages:selectedPackages.size}:null,scopeReceiptStatus:prepared===null?'unavailable':'available',routeReviewGroups:[...routeReviewGroups.values()]};
 }
