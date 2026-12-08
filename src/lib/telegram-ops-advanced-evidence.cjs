@@ -44,7 +44,33 @@ async function readBounded(res,limit,mime){
  const reader=res.body.getReader(),dec=new TextDecoder();let bytes=0,out='';
  try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit){await reader.cancel();return null}out+=dec.decode(value,{stream:true})}return out+dec.decode()}finally{reader.releaseLock()}
 }
-async function page(url,request=fetch){
+// Audit-only structured context from the exact official SLA pages.
+// Preserve each service/time pair within its own row. Do not manufacture
+// prose, join different rows, or expose these pairs as publication proofs.
+function slaAuditRows(url,html,decode){
+ const names=url==='https://misa.gov.sa/ar/sla/'?['تسجيل الاستثمارات','تحديث التسجيل السنوي']:url==='https://misa.gov.sa/sla/'?['Investment Registration','Annual Registration Update']:null;
+ if(!names)return [];
+ const headers=url.includes('/ar/')?['اسم الخدمة','وقت تنفيذ الخدمة']:['Service Name','Service Execution Time'];
+ const found=new Map(),duplicates=new Set();
+ for(const table of html.matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table>/gi)){
+  if(/\b(?:hidden|aria-hidden\s*=\s*["']true)/i.test(table[1])||/<table\b/i.test(table[2]))continue;
+  const rows=[];
+  for(const row of table[2].matchAll(/<tr\b([^>]*)>([\s\S]*?)<\/tr>/gi)){
+   if(/\b(?:hidden|aria-hidden\s*=\s*["']true)/i.test(row[1]))continue;
+   const cells=Array.from(row[2].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi));
+   if(cells.length!==2||cells.some(c=>/\b(?:hidden|rowspan|colspan|aria-hidden\s*=\s*["']true)/i.test(c[2])||/<(?:table|input|button|form)\b/i.test(c[3])))continue;
+   rows.push(cells.map(c=>decode(c[3])));
+  }
+  if(!rows.some(r=>r[0]===headers[0]&&r[1]===headers[1]))continue;
+  for(const [name,time] of rows){
+   if(!names.includes(name)||!/^(?:[0-9]{1,3} working days?|[0-9٠-٩]{1,3} أيام عمل)$/u.test(time))continue;
+   if(found.has(name))duplicates.add(name);
+   found.set(name,name+' | '+time);
+  }
+ }
+ return names.filter(n=>found.has(n)&&!duplicates.has(n)).map(n=>found.get(n));
+}
+async function page(url,request=fetch,auditOnly=false){
  if(!safeUrl(url))return [];
  try{
   const res=await request(url,{method:'GET',redirect:'manual',cache:'no-store',headers:{Accept:'text/html'},signal:AbortSignal.timeout(8000)});
@@ -57,7 +83,7 @@ async function page(url,request=fetch){
   // form or navigation elements. Never join separate table cells or infer facts.
   const main=Array.from(clean.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/gi),m=>m[2]).join(' ').replace(/<(form|button|aside|select|svg)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
   const list=Array.from(main.matchAll(/<(li|dd)\b([^>]*)>([\s\S]*?)<\/\1>/gi)).filter(m=>!/\b(?:hidden|aria-hidden\s*=\s*["']true)/i.test(m[2])&&!/<(?:li|dd|ul|ol|dl|p|a|button|input)\b/i.test(m[3])).map(m=>decode(m[3])).filter(s=>s.length>=28&&s.length<=450).slice(0,80);
-  return parts([...paragraphs,...list]);
+  return [...parts([...paragraphs,...list]),...(auditOnly?slaAuditRows(url,clean,decode):[])];
  }catch{return []}
 }
 function match(fields,pages){
@@ -192,4 +218,5 @@ function cyclePageReader(load=page){
  }
  return {read,stats:()=>({fetched,reused})};
 }
-module.exports={cyclePageReader,matchPublication,livePublicationReceipt,SOURCE_DISCOVERY_VERSION,discoveryRepairDue,assessPublicationRisk,liveProofReceipt,parts,digest,safeUrl,topicUrls,readBounded,page,match,eligible,due,editorialIdentityFields,selectReviewBatch,faqTopicTargets,selectOfficialCandidates};
+const auditCyclePageReader=()=>cyclePageReader(url=>page(url,fetch,true));
+module.exports={auditCyclePageReader,slaAuditRows,cyclePageReader,matchPublication,livePublicationReceipt,SOURCE_DISCOVERY_VERSION,discoveryRepairDue,assessPublicationRisk,liveProofReceipt,parts,digest,safeUrl,topicUrls,readBounded,page,match,eligible,due,editorialIdentityFields,selectReviewBatch,faqTopicTargets,selectOfficialCandidates};
