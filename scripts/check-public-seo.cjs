@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createReader,verifyRevision}=require("./check-public-copy.cjs");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -44,11 +44,8 @@ const canonicalBase = (
           new URL(canonicalBase + path).href,
           path + " canonical",
         );
-        for (const l of ["ar", "en", "zh-Hans", "x-default"])
-          assert(
-            new RegExp(`hrefLang="${l}"`, "i").test(html),
-            path + " hreflang " + l,
-          );
+        const alternateErrors=alternateFailures(html,path,canonicalBase,PUBLIC_PATHS);
+        assert.equal(alternateErrors.length,0,path+' alternate destinations: '+alternateErrors.join(', '));
         const title = (html.match(/<title>(.*?)<\/title>/) || [])[1];
         assert(title);
         assert(!titles.has(title), path + " duplicate title");
@@ -94,6 +91,10 @@ const canonicalBase = (
     assert(title,extra.path+" title");
     assert(!titles.has(title),extra.path+" duplicate title");
     titles.add(title);
+    const hub=/^\/(?:(?:en|zh)\/)?insights$/.test(extra.path);
+    const alternates=alternateFailures(html,extra.path,canonicalBase,publishedPaths);
+    if(hub&&predeployLinkAudit&&alternates.length)console.warn('PRE-DEPLOY HUB ALTERNATE FINDINGS '+JSON.stringify({path:extra.path,failures:alternates}));
+    else assert.equal(alternates.length,0,extra.path+' alternate destinations: '+alternates.join(', '));
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});

@@ -125,3 +125,22 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(smoke.includes('missingContentLinks(html,extra.path,canonicalBase,publishedPaths)'));
  console.log('PASS full localized route namespaces, unpublished nested links, insight hub coverage and exclusion of external/non-content endpoints');
 }
+
+{
+ const {expectedAlternates,alternateFailures}=require('./public-sitemap-audit.cjs');
+ const path='/zh/insights/guide-a',inventory=[...PUBLIC_PATHS,'/en/insights','/zh/insights','/en/insights/guide-a',path,'/insights/guide-b'];
+ const render=entries=>Object.entries(entries).map(([lang,url])=>'<link rel="alternate" hrefLang="'+lang+'" href="'+url+'"/>').join('');
+ const expected={'en':origin+'/en/insights/guide-a','zh-hans':origin+path};
+ assert.deepEqual(expectedAlternates(path,origin,inventory),expected);
+ assert.deepEqual(alternateFailures(render(expected),path,origin,inventory),[]);
+ assert.deepEqual(alternateFailures(render({...expected,ar:origin+'/insights/guide-a'}),path,origin,inventory),['unexpected:ar']);
+ assert(alternateFailures(render({...expected,en:origin+'/en/insights/guide-b'}),path,origin,inventory).includes('missing_or_wrong:en'));
+ assert(alternateFailures(render(expected)+render(expected),path,origin,inventory).includes('duplicate:en'));
+ const hubs=expectedAlternates('/zh/insights',origin,inventory);
+ assert.deepEqual(hubs,{en:origin+'/en/insights','zh-hans':origin+'/zh/insights'});
+ assert.deepEqual(alternateFailures(render(hubs),'/en/insights',origin,inventory),[]);
+ const home=expectedAlternates('/en',origin,inventory);
+ assert.deepEqual(home,{ar:origin+'/',en:origin+'/en','zh-hans':origin+'/zh','x-default':origin+'/'});
+ assert.deepEqual(alternateFailures(render(home),'/en',origin,inventory),[]);
+ console.log('PASS exact reciprocal alternate destinations, unavailable language suppression, duplicate and wrong-target rejection');
+}
