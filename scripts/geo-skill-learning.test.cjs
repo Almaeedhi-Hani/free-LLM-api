@@ -150,3 +150,34 @@ assert(cycleHtml(candidateReport).length<3800);
  assert.equal(a.allocation(null,{status:'idle',processed:0,ready:0}).translation_cap,4);
  console.log('PASS observed backlog admission preserves existing goal and research while stopping unrelated additions; no stale or partial metrics');
 }
+
+// Regression for the actual production retrieval v2 and drain allocation.
+// Do not confuse more slots or changed retrieval with a better skill.
+{
+ const {SKILLS}=require('../src/lib/geo-skill-learning.cjs');
+ const {sample,buildAuditExperiment}=require('../src/lib/geo-audit-experiment.cjs');
+ const {kinds}=require('../src/lib/geo-audit-outcomes.cjs');
+ const catalog=SKILLS.map(name=>({name,sha256:skillVersion(name+'-base')}));
+ const base=catalog.find(x=>x.name==='evidence-verification').sha256,candidate=skillVersion('candidate');
+ const proposal={version:1,status:'contract_passed_review_required',candidate:{id:'audit-evidence-verdict-v1',skill:'evidence-verification',contract_passed:true,base_sha256:base,candidate_sha256:candidate}};
+ const fixture=(cap,revision,selected=cap)=>{
+  const by_locale=Object.fromEntries(['ar','en','zh'].map(l=>[l,Object.fromEntries(kinds.map(k=>[k,0]))]));
+  for(let i=0;i<selected;i++){const l=['ar','en','zh'][i%3];by_locale[l][i<3?'model_no_issue':'model_uncertain']++;}
+  const counts=Object.fromEntries(kinds.map(k=>[k,Object.values(by_locale).reduce((n,l)=>n+l[k],0)]));
+  return {review:{skill_learning:{catalog,improvement_trial:proposal}},audit:{status:'saved_partial_audit',evidence_revision:revision,selection_cap:cap,request_budget:4,selected,reviewed:selected,repaired:0,uncertain:counts.model_uncertain,requests:2,searchRequests:3,providerAttempts:[{provider:'groq',engine:'direct_api',model:'openai/gpt-oss-20b',inference_requests:2}],audit_quality:{version:1,confirmed:true,independent_verification:false,selected,reviewed:selected,requests:2,search_requests:3,counts,by_locale}}};
+ };
+ const s='2026-12-09T00:00:00Z',six=fixture(6,'claim-topic-source-v2'),four=fixture(4,'claim-topic-source-v2');
+ assert.equal(sample(s,s)?.selected,undefined); // malformed metadata fails closed
+ const x=sample(six,s),y=sample(four,s),old=sample(fixture(4,'claim-facet-retrieval-v1'),s);
+ assert.equal(x.selected,6);assert.equal(x.selection_cap,6);assert.equal(y.selected,4);assert(old);
+ assert.notEqual(x.other,y.other);assert.notEqual(y.other,old.other);
+ assert.equal(sample(fixture(4,'claim-topic-source-v2',6),s),null);
+ assert.equal(sample(fixture(6,'claim-facet-retrieval-v1'),s),null);
+ assert.equal(sample(fixture(6,'unknown'),s),null);
+ assert.equal(sample({...six,audit:{...six.audit,request_budget:3}},s),null);
+ const prior=[row('2026-12-08T18:00:00Z',six),row('2026-12-08T21:00:00Z',six),row('2026-12-08T15:00:00Z',four)];
+ const observed=buildAuditExperiment({slot:s,current:six,history:prior,historyAvailable:true});
+ assert.equal(observed.status,'baseline_ready_review_required');assert.equal(observed.baseline.cycles,3);assert.equal(observed.baseline.selected,18);
+ assert.equal(observed.baseline_frozen,true);assert.equal(observed.approval_granted,false);assert.equal(observed.causal_proof,false);assert.equal(observed.added_inference_requests,0);
+ console.log('PASS production retrieval v2 audit cohorts, distinct allocation fingerprints, multilingual baseline and fail-closed unknown revisions');
+}
