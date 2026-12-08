@@ -12,7 +12,7 @@ const groups={
  'الرئيسية':['الرئيسية'],
  'السوق والمنافسون':['المنافسون','كلمات البحث السوقية','الأدلة ومصادر النتائج'],
  'الفرص وخطة العمل':['الفرص','الأهداف'],
- 'المحتوى والنشر':['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع'],
+ 'المحتوى والنشر':['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع','المحتوى المنشور: الروابط'],
  'القياس والظهور':['SEO وظهور الذكاء الاصطناعي'],
  'طلبات العملاء':['طلبات الباقات'],
  'التشغيل والإعدادات':['وكيل GEO','سجل التشغيل','الإعدادات','التواصل','إدارة الكوكيز','SEO والتكاملات']
@@ -299,6 +299,50 @@ const groups={
   assert(content.faqs.some(x=>x.q===targetQuestion));
   assert(content.adminReviewedContent.some(m=>m.key==='faq:'+targetQuestion));
   checkpoint('Reviewed publications persist and disappear without changing public content');
+
+  // Bulk selection is restricted to visible, route-backed published records.
+  content=await request('GET','/api/admin/content');
+  const bulkFaqs=[
+   {q:'سؤال مجموعة التدقيق ألف',a:'هذه إجابة عربية لاختبار المجموعة.'},
+   {q:'سؤال مجموعة التدقيق باء',a:'هذه إجابة عربية أخرى لاختبار المجموعة.'},
+   {q:'سؤال خارج المجموعة جيم',a:'هذه إجابة لاختبار حماية العناصر غير المحددة.'}
+  ];
+  await request('POST','/api/admin/content',{faqs:[...content.faqs,...bulkFaqs],expectedUpdatedAt:content.updatedAt});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await navigate('المحتوى المنشور: الروابط');
+  const searchPublished=page.getByRole('textbox',{name:'بحث في روابط المحتوى المنشور'});
+  const toolbar=page.locator('[aria-label="الإجراءات الجماعية للمحتوى المنشور"]');
+  await searchPublished.fill('سؤال مجموعة التدقيق');
+  await toolbar.getByRole('checkbox',{name:'تحديد الكل',exact:true}).check();
+  await toolbar.getByText('المحدد: 2 من 2',{exact:true}).waitFor();
+  await toolbar.getByRole('button',{name:'معاينة المحدد',exact:true}).click();
+  const bulkPreview=page.locator('section[aria-label="معاينة العناصر المحددة"]');
+  await bulkPreview.getByRole('heading',{name:bulkFaqs[0].q}).waitFor();
+  assert((await bulkPreview.getByRole('link',{name:'فتح الصفحة العامة'}).getAttribute('href')).startsWith('/#faq-'));
+  await bulkPreview.getByRole('button',{name:'التالي',exact:true}).click();
+  await bulkPreview.getByRole('heading',{name:bulkFaqs[1].q}).waitFor();
+  await bulkPreview.getByRole('button',{name:'إغلاق معاينة المحدد'}).click();
+  await searchPublished.fill('سؤال خارج المجموعة');
+  await toolbar.getByText('المحدد: 0 من 1',{exact:true}).waitFor();
+  await searchPublished.fill('سؤال مجموعة التدقيق');
+  await toolbar.getByRole('checkbox',{name:'تحديد الكل',exact:true}).check();
+  await page.setViewportSize({width:390,height:844});
+  assert(await toolbar.getByRole('button',{name:'حذف المحدد'}).isVisible());
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Bulk page must not overflow on mobile');
+  await page.setViewportSize({width:1360,height:850});
+  // File fixture deliberately lacks persistent deletion memory.
+  await toolbar.getByRole('button',{name:'حذف المحدد'}).click();
+  await toolbar.getByText('نتيجة الإجراءات: نجح 0 · غير مؤكد 1 · لم ينفذ 1',{exact:true}).waitFor({timeout:15000});
+  content=await request('GET','/api/admin/content');
+  assert(bulkFaqs.every(f=>content.faqs.some(x=>x.q===f.q)));
+  await toolbar.getByRole('checkbox',{name:'تحديد الكل',exact:true}).check();
+  await toolbar.getByRole('button',{name:'مراجعة المحدد'}).click();
+  await toolbar.getByText('نتيجة الإجراءات: نجح 2 · غير مؤكد 0 · لم ينفذ 0',{exact:true}).waitFor({timeout:20000});
+  content=await request('GET','/api/admin/content');
+  assert(bulkFaqs.slice(0,2).every(f=>content.adminReviewedContent.some(m=>m.key==='faq:'+f.q)));
+  assert(!content.adminReviewedContent.some(m=>m.key==='faq:'+bulkFaqs[2].q));
+  assert(bulkFaqs.every(f=>content.faqs.some(x=>x.q===f.q&&x.a===f.a)));
+  checkpoint('Bulk published selection, filter reset, preview queue, deletion fails closed, atomic versioned review and unselected isolation');
 
   // Remaining screens have read-only or explicitly gated functions; do not
   // pretend that missing external tokens constitute operational evidence.

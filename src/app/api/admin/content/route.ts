@@ -7,6 +7,8 @@ import {rememberGeoDeletion,inferFeedbackLanguage} from '@/lib/geo-agent-feedbac
 import {editorialPath} from '@/lib/content-impact';
 import {approvedEditorial} from '@/lib/editorial-workflow';
 import {editorialReviewIdentity,faqReviewIdentity,recordReview} from '@/lib/admin-content-review';
+import {validPublishedTargets,targetKey} from '@/lib/admin-published-batch';
+import {publishedBulkRows} from '@/lib/admin-published-rows';
 import {normalizeWhatsAppNumber,validWhatsAppAdvisorField} from '@/lib/whatsapp-contacts';
 
 export const dynamic = 'force-dynamic';
@@ -65,6 +67,20 @@ export async function POST(req: NextRequest) {
        if(!faq||!faqLocale(faq))return NextResponse.json({status:'error',message:'Translate FAQ question and answer to the intended language before publication'},{status:422});
       }
     }
+    if(patch.markPublishedBatch!==undefined){
+      const targets=patch.markPublishedBatch;
+      if(Object.keys(patch).length!==1||!validPublishedTargets(targets)||typeof expectedUpdatedAt!=='string'||!expectedUpdatedAt)
+        return NextResponse.json({status:'error',message:'Invalid versioned bulk review'},{status:400});
+      const current=await getContent();
+      if(current.updatedAt!==expectedUpdatedAt)throw new StorageConflictError();
+      const live=new Map(publishedBulkRows(current.editorialItems,current.faqs).map(row=>[row.key,row]));
+      if(targets.some(target=>!live.has(targetKey(target))))return NextResponse.json({status:'error',message:'Published content changed; reload'},{status:409});
+      let marks=[...(current.adminReviewedContent||[])];
+      const at=new Date().toISOString();
+      for(const target of targets){const {key,version}=live.get(targetKey(target))!;marks=recordReview(marks,{key,version},at);}
+      const content=await setContent({adminReviewedContent:marks},{replaceArrays:true,expectedUpdatedAt});
+      return NextResponse.json({status:'updated',content});
+    }
     if(patch.markGeoReviewed!==undefined){
       const action=patch.markGeoReviewed as Record<string,unknown>;
       if(Object.keys(patch).length!==1||!action||typeof action!=='object'||Array.isArray(action)||typeof expectedUpdatedAt!=='string'||!expectedUpdatedAt)
@@ -92,6 +108,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({status:'error',message:'Invalid versioned deletion'},{status:400});
       const current=await getContent();
       if(current.updatedAt!==expectedUpdatedAt)throw new StorageConflictError();
+      if(action.publishedOnly===true){
+        const target=action.kind==='editorial'?{kind:'editorial',id:action.id}:{kind:'faq',question:action.question};
+        if(!validPublishedTargets([target])||!publishedBulkRows(current.editorialItems,current.faqs).some(row=>row.key===targetKey(target as import('@/lib/admin-published-batch').BulkTarget)))
+          return NextResponse.json({status:'error',message:'Published content changed; reload'},{status:409});
+      }
       let next:Parameters<typeof setContent>[0];
       if(action.kind==='editorial'&&typeof action.id==='string'){
         const item=current.editorialItems.find(x=>x.id===action.id);

@@ -9,13 +9,17 @@ import GeoWorkPriorities from '@/components/GeoWorkPriorities';
 import type {ImpactItem,ImpactMeasurement,ImpactStats} from '@/lib/content-impact';
 import {usePublicationControls} from './admin/impact/usePublicationControls';
 import PublicationControls from './admin/impact/PublicationControls';
+import PublishedBulkControls,{usePublishedBulk,BulkRowCheckbox} from './admin/dashboard/PublishedBulkControls';
+import {publishedBulkRows} from '@/lib/admin-published-rows';
+import {targetKey} from '@/lib/admin-published-batch';
+import type {BulkHandler} from '@/lib/admin-published-batch';
 
 import {editorialReviewIdentity,faqReviewIdentity,wasReviewed} from '@/lib/admin-content-review';
 import type {ReviewMarks,ReviewTarget} from '@/lib/admin-content-review';
 import {editorialAnchor,faqAnchor} from '@/lib/publication-anchors';
 type Props={
  editorialItems:EditorialItem[];faqs:ContentFAQ[];drafts:ContentDraft[];
- adminSecret:string;saving:boolean;reviewMarks?:ReviewMarks;onReview:(target:ReviewTarget)=>Promise<boolean>;onDelete:(target:ReviewTarget)=>Promise<boolean>;
+ adminSecret:string;saving:boolean;reviewMarks?:ReviewMarks;onReview:(target:ReviewTarget)=>Promise<boolean>;onDelete:(target:ReviewTarget)=>Promise<boolean>;contentVersion:string;onBulk:BulkHandler;
  onSaveItems:(items:EditorialItem[])=>Promise<boolean>;
  onSaveDrafts:(items:ContentDraft[])=>Promise<boolean>;
  onNavigate:(tab:'editorial'|'reviews'|'content'|'visibility'|'published_links')=>void;
@@ -32,7 +36,7 @@ const number=(v:number)=>v.toLocaleString('ar-SA');
 const date=(v:string|null)=>v&&!Number.isNaN(Date.parse(v))?new Date(v).toLocaleString('ar-SA'):'غير متوفر';
 const metric=(value:number|null|undefined)=>value===null||value===undefined?'—':number(value);
 export default function ContentImpactCenter({
- editorialItems,faqs,drafts,adminSecret,saving,reviewMarks,onReview,onDelete,onSaveItems,onSaveDrafts,onNavigate,publishedLinksEnabled=false
+ editorialItems,faqs,drafts,adminSecret,saving,reviewMarks,onReview,onDelete,contentVersion,onBulk,onSaveItems,onSaveDrafts,onNavigate,publishedLinksEnabled=false
 }:Props){
  const [showReviewed,setShowReviewed]=useState(false);
  const [search,setSearch]=useState('');
@@ -62,6 +66,8 @@ export default function ContentImpactCenter({
  const filtered=followup.filter(x=>(category==='all'||x.category===category)&&
   (status==='all'||x.status===status)&&(language==='all'||x.lang===language)&&
   (!search.trim()||[x.title,x.summary,x.kind,x.targetPath||''].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
+ const visibleKeys=new Set(filtered.flatMap(x=>{const target=targetFor(x);return x.status==='published'&&target?[targetKey(target)]:[];}));
+ const bulk=usePublishedBulk(publishedBulkRows(editorialItems,faqs).filter(r=>visibleKeys.has(r.key)),JSON.stringify([search,category,status,language,showReviewed]),contentVersion,saving,onBulk);
  const selected=followup.find(x=>x.id===selectedId)||null;
  useEffect(()=>{
   let active=true;
@@ -167,6 +173,7 @@ export default function ContentImpactCenter({
     </select>
    </div>
    <label className="mb-3 flex gap-2 text-xs text-slate-600"><input type="checkbox" checked={showReviewed} onChange={e=>setShowReviewed(e.target.checked)}/> إظهار ما تمت مراجعته</label>
+   <PublishedBulkControls bulk={bulk}/>
    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="سجل المحتوى">
     <table className="w-full min-w-[800px] text-right text-sm">
      <thead className="border-b bg-slate-50 text-slate-700"><tr>
@@ -176,7 +183,7 @@ export default function ContentImpactCenter({
      <tbody>{filtered.map(item=>{
       const m=visibleMeasure(item);
       return <tr key={item.id} className="border-b align-top">
-       <td className="p-3"><p className="font-semibold text-slate-900">{item.title}</p><p className="mt-1 max-w-xs truncate text-xs text-slate-500" dir="auto">{item.targetPath||item.summary}</p></td>
+       <td className="p-3"><div className="flex min-w-0 items-start gap-2">{item.status==='published'&&targetFor(item)&&<BulkRowCheckbox bulk={bulk} rowKey={targetKey(targetFor(item)!)} title={item.title}/>}<p className="font-semibold text-slate-900">{item.title}</p></div><p className="mt-1 max-w-xs truncate text-xs text-slate-500" dir="auto">{item.targetPath||item.summary}</p></td>
        <td className="p-3">{kinds[item.kind]||item.kind}<p className="text-xs text-slate-500">{langs[item.lang]}</p></td>
        <td className="p-3">{statuses[item.status]||item.status}<p className="text-xs text-slate-500">{item.origin==='manual_or_legacy'?'يدوي / قديم':'مقترح GEO'}</p></td>
        <td className="p-3">{m?metric(m.clicks)+' / '+metric(m.impressions):'—'}<p className="text-xs text-slate-500">{m?'قياسات صفحة':'لا توجد بيانات منسوبة'}</p></td>

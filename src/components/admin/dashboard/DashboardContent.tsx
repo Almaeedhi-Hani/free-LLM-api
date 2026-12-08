@@ -1,14 +1,20 @@
 'use client';
 import {useState} from 'react';
+import PublishedBulkControls,{usePublishedBulk,BulkRowCheckbox} from './PublishedBulkControls';
+import {publishedBulkRows} from '@/lib/admin-published-rows';
+import type {BulkHandler} from '@/lib/admin-published-batch';
+import type {ContentFAQ} from '@/lib/content-store';
 import {faqReviewIdentity,wasReviewed} from '@/lib/admin-content-review';
 import type {ReviewTarget} from '@/lib/admin-content-review';
 import {faqAnchor} from '@/lib/publication-anchors';
 import type {DashboardViewContracts} from "@/lib/admin/dashboard/view-contracts";
 
-type Props=Pick<DashboardViewContracts,"content"|"goldenDraft"|"setGoldenDraft"|"saveGolden"|"saving"|"setTab"|"editingFaq"|"setEditingFaq"|"updateFaq"|"deleteFaq"|"newFaq"|"setNewFaq"|"addFaq">&{onReview:(target:ReviewTarget)=>Promise<boolean>};
+type Props=Pick<DashboardViewContracts,"content"|"goldenDraft"|"setGoldenDraft"|"saveGolden"|"saving"|"setTab"|"editingFaq"|"setEditingFaq"|"updateFaq"|"deleteFaq"|"newFaq"|"setNewFaq"|"addFaq">&{onReview:(target:ReviewTarget)=>Promise<boolean>;contentVersion:string;onBulk:BulkHandler};
 
-export default function DashboardContent({content,goldenDraft,setGoldenDraft,saveGolden,saving,setTab,editingFaq,setEditingFaq,updateFaq,deleteFaq,newFaq,setNewFaq,addFaq,onReview}:Props) {
+export default function DashboardContent({content,goldenDraft,setGoldenDraft,saveGolden,saving,setTab,editingFaq,setEditingFaq,updateFaq,deleteFaq,newFaq,setNewFaq,addFaq,onReview,contentVersion,onBulk}:Props) {
   const [showReviewed,setShowReviewed]=useState(false);
+  const rows=publishedBulkRows([],content.faqs||[]).filter(r=>showReviewed||!content.faqs.some((f:ContentFAQ)=>'faq:'+f.q===r.key&&wasReviewed(content.adminReviewedContent,faqReviewIdentity(f))));
+  const bulk=usePublishedBulk(rows,String(showReviewed),contentVersion,saving||editingFaq!==null,onBulk);
   return <>
               <div className="space-y-6">
                 <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
@@ -24,6 +30,7 @@ export default function DashboardContent({content,goldenDraft,setGoldenDraft,sav
                 <section className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
                   <h2 className="text-xl font-bold mb-4">الأسئلة الشائعة</h2>
                   <label className="mb-3 flex gap-2 text-xs text-slate-600"><input type="checkbox" checked={showReviewed} onChange={e=>setShowReviewed(e.target.checked)}/> إظهار ما تمت مراجعته</label>
+                  <PublishedBulkControls bulk={bulk}/>
                   <ul className="space-y-3">
                     {content.faqs.map((f: any, i: number) => (!showReviewed&&wasReviewed(content.adminReviewedContent,faqReviewIdentity(f))?null:(
                       <li key={i} className="bg-slate-50 rounded-lg p-4">
@@ -38,7 +45,7 @@ export default function DashboardContent({content,goldenDraft,setGoldenDraft,sav
                           </div>
                         ) : (
                           <>
-                            <p className="font-semibold">{f.q}</p>
+                            <div className="flex min-w-0 items-start gap-2"><BulkRowCheckbox bulk={bulk} rowKey={'faq:'+f.q} title={f.q}/><p className="min-w-0 break-words font-semibold">{f.q}</p></div>
                             <p className="text-slate-600 text-sm mt-1">{f.a}</p>
                             <div className="flex gap-2 mt-2">
                               <button onClick={() => setEditingFaq({ index: i, q: f.q, a: f.a })} className="text-xs text-emerald-700 hover:underline">تعديل</button>

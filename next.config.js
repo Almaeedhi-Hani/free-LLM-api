@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // The development-only route indicator overlaps the public WhatsApp button
+  // at narrow viewports in isolated CI. Keep real build/runtime error overlays.
+  ...(process.env.CI === 'true' ? {devIndicators: false} : {}),
   // Next 16 blocks development HMR from the loopback browser fixture.
   // This is a development-only host allowlist, not a production CORS change.
   allowedDevOrigins: ['127.0.0.1'],

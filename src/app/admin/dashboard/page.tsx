@@ -34,7 +34,7 @@ import {useDashboardController} from "@/components/admin/dashboard/hooks/useDash
 import {deriveDashboardSummary} from "@/lib/admin/dashboard/summary";
 
 export default function AdminDashboard() {
-  const {secret,setSecret,authed,content,error,setError,tab,setTab,openHub,setOpenHub,sidebarOpen,setSidebarOpen,newFaq,setNewFaq,editingFaq,setEditingFaq,draftReviewEdits,setDraftReviewEdits,newMarketKeyword,setNewMarketKeyword,competitorSearch,setCompetitorSearch,keywordSearch,setKeywordSearch,feedbackTarget,setFeedbackTarget,competitorFilter,setCompetitorFilter,goldenDraft,setGoldenDraft,contactForm,setContactForm,saving,setSaving,competitors,keywords,opportunities,goals,runs,editingCompetitor,setEditingCompetitor,newCompetitor,setNewCompetitor,lastUpdated,evidenceData,evidenceLoading,recordedBriefs,marketLoading,marketSources,editingMarketKeyword,setEditingMarketKeyword,newGoal,setNewGoal,editingGoal,setEditingGoal,editingOpportunity,setEditingOpportunity,keywordLanguage,setKeywordLanguage,notice,setNotice,refreshingAll,visibilityRefreshKey,restoringSession,fetchContent,login,save,marketFetch,refreshMarketCollection,refreshMarket,fetchMarketSources,fetchEvidence,approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,saveGolden,saveContact,refreshAll,logout}=useDashboardController();
+  const {secret,setSecret,authed,content,error,setError,tab,setTab,openHub,setOpenHub,sidebarOpen,setSidebarOpen,newFaq,setNewFaq,editingFaq,setEditingFaq,draftReviewEdits,setDraftReviewEdits,newMarketKeyword,setNewMarketKeyword,competitorSearch,setCompetitorSearch,keywordSearch,setKeywordSearch,feedbackTarget,setFeedbackTarget,competitorFilter,setCompetitorFilter,goldenDraft,setGoldenDraft,contactForm,setContactForm,saving,setSaving,competitors,keywords,opportunities,goals,runs,editingCompetitor,setEditingCompetitor,newCompetitor,setNewCompetitor,lastUpdated,evidenceData,evidenceLoading,recordedBriefs,marketLoading,marketSources,editingMarketKeyword,setEditingMarketKeyword,newGoal,setNewGoal,editingGoal,setEditingGoal,editingOpportunity,setEditingOpportunity,keywordLanguage,setKeywordLanguage,notice,setNotice,refreshingAll,visibilityRefreshKey,restoringSession,fetchContent,login,save,bulkPublished,marketFetch,refreshMarketCollection,refreshMarket,fetchMarketSources,fetchEvidence,approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,saveGolden,saveContact,refreshAll,logout}=useDashboardController();
   if (restoringSession) {
     return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600" dir="rtl" role="status">جارٍ التحقق من جلسة الإدارة...</div>;
   }
@@ -84,7 +84,7 @@ export default function AdminDashboard() {
             )}
 
             {tab === 'content' && (
-            <DashboardContent content={content} goldenDraft={goldenDraft} setGoldenDraft={setGoldenDraft} saveGolden={saveGolden} saving={saving} setTab={setTab} editingFaq={editingFaq} setEditingFaq={setEditingFaq} updateFaq={updateFaq} deleteFaq={deleteFaq} newFaq={newFaq} setNewFaq={setNewFaq} addFaq={addFaq} onReview={markReviewed} />
+            <DashboardContent content={content} goldenDraft={goldenDraft} setGoldenDraft={setGoldenDraft} saveGolden={saveGolden} saving={saving} setTab={setTab} editingFaq={editingFaq} setEditingFaq={setEditingFaq} updateFaq={updateFaq} deleteFaq={deleteFaq} newFaq={newFaq} setNewFaq={setNewFaq} addFaq={addFaq} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} />
             )}
 
             {tab === 'agent' && <GeoEngineMonitor secret={secret} runs={runs} competitors={competitors} keywords={keywords} opportunities={opportunities} goals={goals} sources={marketSources} loading={marketLoading} refresh={() => { void refreshMarket(); void fetchMarketSources(); }} />}
@@ -95,10 +95,10 @@ export default function AdminDashboard() {
             )}
 
             {tab === 'reviews' && (
-            <DashboardReviews content={content} saving={saving} onDeleteFaq={q=>save({deleteGeoContent:{kind:'faq',question:q}})} onReview={markReviewed} />
+            <DashboardReviews content={content} saving={saving} onDeleteFaq={q=>save({deleteGeoContent:{kind:'faq',question:q}})} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} />
             )}
 
-            {tab === 'published_links' && ADMIN_PUBLISHED_LINKS_ENABLED && <PublishedLinksList editorialItems={content.editorialItems||[]} faqs={content.faqs||[]} drafts={content.drafts||[]} adminSecret={secret} saving={saving} reviewMarks={content.adminReviewedContent} onReview={markReviewed} onDelete={deletePublished} />}
+            {tab === 'published_links' && ADMIN_PUBLISHED_LINKS_ENABLED && <PublishedLinksList editorialItems={content.editorialItems||[]} faqs={content.faqs||[]} drafts={content.drafts||[]} adminSecret={secret} saving={saving} reviewMarks={content.adminReviewedContent} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} onDelete={deletePublished} />}
 
             {tab === 'impact' && <GeoFeedbackMemory adminSecret={secret} initial={feedbackTarget} candidates={uniqueCorrectionCandidates} />}
             {tab === 'impact' && (
@@ -108,7 +108,7 @@ export default function AdminDashboard() {
                 drafts={content.drafts||[]}
                 adminSecret={secret}
                 saving={saving}
-                reviewMarks={content.adminReviewedContent} onReview={markReviewed} onDelete={deletePublished}
+                reviewMarks={content.adminReviewedContent} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} onDelete={deletePublished}
                 onSaveItems={async items=>await save({editorialItems:items})}
                 onSaveDrafts={async drafts=>await save({drafts})}
                 onNavigate={section=>setTab(section)}
@@ -120,7 +120,7 @@ export default function AdminDashboard() {
               <EditorialReviewPanel
                 items={content.editorialItems||[]}
                 saving={saving}
-                reviewMarks={content.adminReviewedContent} onReview={markReviewed}
+                reviewMarks={content.adminReviewedContent} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished}
                 onDeleteItem={id=>save({deleteGeoContent:{kind:'editorial',id}})}
               />
             )}
