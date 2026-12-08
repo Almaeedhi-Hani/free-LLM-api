@@ -257,6 +257,8 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
           await page.goto(base+(lang.id==='ar'?'':'/'+lang.id)+'/services/premium-residency',{waitUntil:'domcontentloaded'});
           const assessment=page.locator('#assessment');
           await assessment.waitFor();
+          await page.locator('#assessment[data-ready="true"]').waitFor({state:'visible',timeout:30000});
+          assert(await assessment.locator('button[type="submit"]').isEnabled(),name+' assessment hydrated');
           assert.equal(await assessment.locator('select').count(),3);
           for(const select of await assessment.locator('select').all())assert.equal(await select.evaluate(e=>getComputedStyle(e).borderTopColor),'rgb(184, 134, 11)');
           assert.equal(await assessment.locator('button[type="submit"]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(184, 134, 11)');
