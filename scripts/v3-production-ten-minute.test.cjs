@@ -47,6 +47,14 @@ for(const [kind,time,due] of cases){
  assert.match(master,/cancel-in-progress: false/);
  assert.match(master,/V3_MASTER_PAUSED != 'true'/);
  assert.match(master,/secrets: inherit/);
+ const shadow=master.split('  gemini-quota-shadow:')[1].split('  # W02')[0];
+ assert(shadow.includes("inputs.source == 'supabase'")&&shadow.includes('inputs.external_workers')&&shadow.includes("inputs.central_slot != ''")&&shadow.includes('github.run_attempt == 1')&&shadow.includes("github.event_name == 'workflow_dispatch'"));
+ assert(shadow.includes('id-token: write')&&shadow.includes('shadow: true'));
+ assert(!shadow.includes('secrets:')&&!shadow.includes('contents: write'));
+ const diag=read('gemini-quota-wif-diagnostic.yml');
+ assert(diag.includes('workflow_call:')&&diag.includes('evidence_renewed": False')&&diag.includes('usage_verified": False'));
+ assert(!/^  schedule:/m.test(diag),'No independent quota scheduler');
+ assert(!master.split('  geo-intelligence:')[1].split('  geo-publisher:')[0].includes('gemini-quota-shadow'),'Shadow failures must not block existing providers');
  const calls={
   'market-radar':'market-radar.yml',
   'geo-intelligence':'geo-analysis.yml',
