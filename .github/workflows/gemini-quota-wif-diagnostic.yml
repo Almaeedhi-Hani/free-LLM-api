@@ -2,6 +2,12 @@ name: Gemini quota WIF read-only diagnostic
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      shadow:
+        description: Read-only quota snapshot for the existing production cycle
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -14,6 +20,8 @@ jobs:
     steps:
       - name: Probe identity and quota metadata (no inference)
         shell: bash
+        env:
+          QUOTA_SHADOW: ${{ inputs.shadow && 'true' || 'false' }}
         run: |
           python3 - <<'PY'
           import datetime, json, os, sys, urllib.parse, urllib.request, urllib.error
@@ -105,6 +113,42 @@ jobs:
               sys.exit("Quota pagination incomplete")
           print("Quota metric count (all pages):", len(metrics))
           print("Quota pagination complete: True")
+          if os.environ.get("QUOTA_SHADOW") == "true":
+              billing = request("Project billing status", f"https://cloudbilling.googleapis.com/v1/projects/{project}/billingInfo", headers, required=True)
+              model = "gemini-3.5-flash-lite"
+              wanted = {
+                  ("generate_content_free_tier_requests", "1/min/{project}/{model}"): ("rpm", 15),
+                  ("generate_content_free_tier_requests", "1/d/{project}/{model}"): ("rpd", 500),
+                  ("generate_content_free_tier_input_token_count", "1/min/{project}/{model}"): ("tpm", 250000),
+              }
+              found = {key: [] for key in wanted}
+              for metric in metrics:
+                  for limit in metric.get("consumerQuotaLimits", []):
+                      key = (metric.get("metric", "").removeprefix(service + "/"), limit.get("unit"))
+                      if key not in wanted:
+                          continue
+                      for bucket in limit.get("quotaBuckets", []):
+                          if bucket.get("dimensions") == {"model": model}:
+                              found[key].append(bucket.get("effectiveLimit"))
+              limits = {}
+              for key, (label, existing_max) in wanted.items():
+                  values = found[key]
+                  if len(values) != 1 or not isinstance(values[0], str) or not values[0].isascii() or not values[0].isdigit() or len(values[0]) > 10 or int(values[0]) <= 0:
+                      sys.exit("Exact finite free quota unavailable: " + label)
+                  # Snapshot only. Existing operational maximums cannot increase.
+                  limits[label] = {"reported": int(values[0]), "bounded": min(int(values[0]), existing_max)}
+              if billing.get("billingEnabled") is not False:
+                  sys.exit("Billing-disabled evidence unavailable")
+              print(json.dumps({
+                  "status": "shadow_only",
+                  "project": project, "model": model,
+                  "observed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "billing_enabled": False, "limits": limits,
+                  "usage_verified": False, "exclusive_usage_verified": False,
+                  "evidence_renewed": False, "inference_requests": 0
+              }, sort_keys=True))
+              print("Snapshot only: no database writes, no quota renewal or production authorization.")
+              sys.exit(0)
           for metric in metrics:
               name = metric.get("metric", "")
               if not ("free_tier" in name and ("generate_content" in name or "search_grounding" in name)):
