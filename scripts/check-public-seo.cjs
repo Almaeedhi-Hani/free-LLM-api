@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -75,7 +75,7 @@ const canonicalBase = (
   const baselinePaths=PUBLIC_PATHS;
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
-  let guideChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
+  let guideChecks=0,hubChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
   for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});const contextual=contextualLinkFailures(evidence,path);if(!predeployLinkAudit)assert.equal(contextual.length,0,path+' '+contextual.join(', '));failures.push(...contextual);if(failures.length)guideFindings.push({path,missing:failures});}
   console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
   for(const extra of audited.extra){
@@ -96,8 +96,14 @@ const canonicalBase = (
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
+    }else{
+      // Published index pages must obey the same inventory as detail pages.
+      const links=missingContentLinks(html,extra.path,canonicalBase,publishedPaths);
+      if(!predeployLinkAudit)assert.equal(links.length,0,extra.path+' links outside published inventory: '+links.join(', '));
+      if(links.length)guideFindings.push({path:extra.path,missing:links});hubChecks++;
     }
   }
+  console.log('PASS '+hubChecks+' published insight hubs: content link inventory checked');
   if(guideFindings.length)console.warn('PRE-DEPLOY LIVE LINK FINDINGS (old revision; strict candidate and post-deploy checks remain required): '+JSON.stringify(guideFindings));
   console.log(`PASS ${guideChecks} published guide details: breadcrumb sequence, article identity and canonical${guideFindings.length?' | link audit found old-revision defects':', published insight links'}`);
   const robots = await (await fetch(base + "/robots.txt")).text();
