@@ -179,5 +179,36 @@ assert(cycleHtml(candidateReport).length<3800);
  const observed=buildAuditExperiment({slot:s,current:six,history:prior,historyAvailable:true});
  assert.equal(observed.status,'baseline_ready_review_required');assert.equal(observed.baseline.cycles,3);assert.equal(observed.baseline.selected,18);
  assert.equal(observed.baseline_frozen,true);assert.equal(observed.approval_granted,false);assert.equal(observed.causal_proof,false);assert.equal(observed.added_inference_requests,0);
+
+ // A three-cycle candidate that loses all useful resolutions must never
+ // authorize adoption. Request a reviewed rollback to the exact base hash.
+ const poor=fixture(6,'claim-topic-source-v2');
+ poor.review.skill_learning.catalog=poor.review.skill_learning.catalog.map(item=>item.name==='evidence-verification'?{...item,sha256:candidate}:item);
+ const q=poor.audit.audit_quality;
+ for(const l of ['ar','en','zh']){
+  q.by_locale[l].model_uncertain+=q.by_locale[l].model_no_issue;
+  q.by_locale[l].model_no_issue=0;
+ }
+ q.counts.model_uncertain+=q.counts.model_no_issue;q.counts.model_no_issue=0;poor.audit.uncertain=6;
+ const frozen=structuredClone(six);
+ frozen.review.skill_learning.audit_experiment=observed;
+ const trialRows=[row(s,frozen),row('2026-12-09T03:00:00Z',poor),row('2026-12-09T06:00:00Z',poor)];
+ const failed=buildAuditExperiment({slot:'2026-12-09T09:00:00Z',current:poor,history:trialRows,historyAvailable:true});
+ assert.equal(failed.status,'no_improvement_review_required');
+ assert.equal(failed.comparable,true);assert.equal(failed.improved,false);
+ assert.equal(failed.recommendation,'request_revert_to_base_hash');assert.equal(failed.rollback_sha256,base);
+ assert.equal(failed.approval_granted,false);assert.equal(failed.causal_proof,false);assert.equal(failed.added_inference_requests,0);
+ assert.equal(failed.baseline.resolved,9);assert.equal(failed.after.resolved,0);
+ const receipt=structuredClone(poor);receipt.review.skill_learning.audit_experiment=failed;
+ const restored=buildAuditExperiment({slot:'2026-12-09T12:00:00Z',current:six,history:[row('2026-12-09T09:00:00Z',receipt)],historyAvailable:true});
+ assert.equal(restored.status,'base_restored_review_required');assert.equal(restored.approval_granted,false);
+ assert.equal(restored.recommendation,'review_restored_baseline');
+ assert.deepEqual(restored.ledger.frozen,observed.ledger.frozen);
+ const changed=fixture(4,'claim-topic-source-v2');
+ changed.review.skill_learning.catalog=changed.review.skill_learning.catalog.map(item=>item.name==='evidence-verification'?{...item,sha256:candidate}:item);
+ const mismatch=buildAuditExperiment({slot:'2026-12-09T12:00:00Z',current:changed,history:[row('2026-12-09T09:00:00Z',receipt)],historyAvailable:true});
+ assert.equal(mismatch.status,'context_changed_review_required');assert.equal(mismatch.approval_granted,false);assert.equal(mismatch.comparable,false);
+ console.log('PASS degraded audit candidate requests exact reviewed rollback; restored base and changed context cannot authorize adoption');
+
  console.log('PASS production retrieval v2 audit cohorts, distinct allocation fingerprints, multilingual baseline and fail-closed unknown revisions');
 }
