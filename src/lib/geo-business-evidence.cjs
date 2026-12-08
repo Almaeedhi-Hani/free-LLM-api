@@ -12,7 +12,10 @@ function window(rows,coverage,end){
  let clicks=0,impressions=0,observed=0,finalized=0;
  for(const d of dates){
   const row=by.get(d),status=final.get(d);
-  if(status==='success_with_data'||status==='success_no_data')finalized++;
+  // A finalized receipt must agree with the corresponding total row.
+  // An old total plus a no-data receipt, or a with-data receipt without a
+  // total row, must not qualify a comparison as complete.
+  if(status==='success_with_data'&&row||status==='success_no_data'&&!row)finalized++;
   if(row){clicks+=row.clicks;impressions+=row.impressions;observed++;}
   else if(status==='success_no_data')observed++;
  }
@@ -29,7 +32,16 @@ function eventCount(rows,field,now,accept){
  }
  return n;
 }
-function summarize({slot,totals,coverage,publications,leads,ai}){
+function leadCoverage(rows,epochRows,now,recorded){
+ if(recorded===null||!Array.isArray(epochRows)||epochRows.length!==1||epochRows[0]?.id!==1)
+  return {status:'unavailable',started_at:null,covered_days:null};
+ const raw=epochRows[0].lead_tracking_started_at,at=Date.parse(raw);
+ if(typeof raw!=='string'||!Number.isFinite(at)||at>now||rows.some(r=>Date.parse(r.occurred_at)<at))
+  return {status:'unavailable',started_at:null,covered_days:null};
+ const covered=Math.min(28,Math.floor((now-at)/DAY));
+ return {status:covered===28?'complete_window':'partial_window',started_at:new Date(at).toISOString(),covered_days:covered};
+}
+function summarize({slot,totals,coverage,publications,leads,ai,epochs}){
  const now=Date.parse(slot);if(!Number.isFinite(now))return {version:1,status:'unavailable'};
  const end=Math.floor(now/DAY)*DAY-3*DAY;
  const current=window(totals,coverage,end),previous=window(totals,coverage,end-28*DAY);
@@ -38,21 +50,23 @@ function summarize({slot,totals,coverage,publications,leads,ai}){
  const requests=eventCount(leads,'occurred_at',now,()=>true);
  const documented=eventCount(ai,'observed_at',now,r=>r.verification_status==='manual_documented'&&['cited','mentioned','not_observed'].includes(r.result));
  const cited=eventCount(ai,'observed_at',now,r=>r.verification_status==='manual_documented'&&r.result==='cited');
- const status=comparable&&published!==null&&requests!==null&&documented!==null?'complete_data':'partial';
- return {version:1,status,source:'stored_property_totals_and_confirmed_events',current,previous,comparable,delta:comparable?{clicks:current.clicks-previous.clicks,impressions:current.impressions-previous.impressions}:null,published_events_28d:published,recorded_leads_28d:requests,documented_ai_samples_28d:documented,documented_ai_cited_28d:cited,causal_proof:false,added_inference_requests:0};
+ const tracking=leadCoverage(leads,epochs,now,requests);
+ const status=comparable&&published!==null&&tracking.status==='complete_window'&&documented!==null?'complete_data':'partial';
+ return {version:1,status,source:'stored_property_totals_and_confirmed_events',current,previous,comparable,delta:comparable?{clicks:current.clicks-previous.clicks,impressions:current.impressions-previous.impressions}:null,published_events_28d:published,recorded_leads_28d:requests,lead_tracking:tracking,documented_ai_samples_28d:documented,documented_ai_cited_28d:cited,causal_proof:false,added_inference_requests:0};
 }
 async function readImpact({slot,read,property}){
  const now=Date.parse(slot),end=Math.floor(now/DAY)*DAY-3*DAY,from=iso(end-55*DAY),to=iso(end),since=new Date(now-28*DAY).toISOString();
  const q=(table,params)=>read(table+'?'+new URLSearchParams(params).toString()).catch(()=>null);
  const p={property:'eq.'+property,and:'(metric_date.gte.'+from+',metric_date.lte.'+to+')',limit:'1000'};
  const range=field=>({and:'('+field+'.gte.'+since+','+field+'.lte.'+slot+')',limit:'1000'});
- const [totals,coverage,publications,leads,ai]=await Promise.all([
+ const [totals,coverage,publications,leads,ai,epochs]=await Promise.all([
   q('gsc_daily_metrics',{...p,select:'metric_date,clicks,impressions',dimension:'eq.total'}),
   q('gsc_sync_day_outcomes',{...p,select:'metric_date,status'}),
   q('geo_publication_events',{...range('published_at'),select:'id,published_at,status'}),
   q('impact_lead_events',{...range('occurred_at'),select:'event_id,occurred_at'}),
-  q('impact_ai_observations',{...range('observed_at'),select:'id,observed_at,verification_status,result'})
+  q('impact_ai_observations',{...range('observed_at'),select:'id,observed_at,verification_status,result'}),
+  q('impact_measurement_epochs',{id:'eq.1',select:'id,lead_tracking_started_at',limit:'2'})
  ]);
- return summarize({slot,totals,coverage,publications,leads,ai});
+ return summarize({slot,totals,coverage,publications,leads,ai,epochs});
 }
 module.exports={window,summarize,readImpact};

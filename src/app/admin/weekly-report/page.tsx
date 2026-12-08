@@ -26,6 +26,7 @@ export default function WeeklyReportPage(){
  <p role="status">{verified?'تم التحقق من التقرير المحفوظ: '+verified:'معاينة غير محفوظة في هذه الجلسة'}</p>
  <h2 className="text-xl">الأسبوع: {report.week} — آخر توليد: {report.generatedAt}</h2>
  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">{[['المسودات المعتمدة',report.faqDrafts?.approved],['المسودات المرفوضة',report.faqDrafts?.rejected],['التحرير قيد المراجعة',report.editorial?.pending],['أيام GSC المرصودة (28 يومًا)',report.metrics?.gsc?.observed_days],['أحداث النشر المسجلة (28 يومًا)',report.metrics?.publishedLinks?.published],['عينات AI الموثقة (28 يومًا)',report.metrics?.aiVisibility?.sampleSize],['طلبات العملاء المسجلة (28 يومًا)',report.metrics?.leads?.recorded]].map(([label,value])=><div key={String(label)} className="border border-slate-700 rounded-lg p-4"><p>{label}</p><strong className="text-2xl">{value??'غير متاح'}</strong></div>)}</div>
+ {report.metrics?.leads&&<p className="text-sm text-slate-300">تغطية تتبع طلبات العملاء: {report.metrics.leads.tracking?.covered_days??'غير متاح'} من 28 يومًا. يعرض التقرير الطلبات المحفوظة فقط، ولا يثبت عدد جميع العملاء أو سبب التحويل.</p>}
  <h2 className="text-lg">حالة الأنظمة</h2><div className="grid grid-cols-1 md:grid-cols-2 gap-2">{report.health?.map((s:any)=><div className="border border-slate-700 rounded p-3" key={s.name}>{s.name}: {s.status==='unavailable'?'غير متاح':s.status}</div>)}</div>
  <h2 className="text-lg">التنبيهات</h2>{report.warnings?.map((w:string,i:number)=><p key={i} className="text-amber-300">{w}</p>)}
  </section>}

@@ -62,7 +62,7 @@ async function generateReport({read,getContent,now=new Date(),property='https://
  report.metrics.gsc=impact?.current?{...impact.current,previous:impact.previous??null,comparable:impact.comparable===true,delta:impact.comparable?impact.delta:null,note:'28-day property totals; partial coverage is not a complete total.'}:null;
  report.metrics.publishedLinks=Number.isSafeInteger(impact?.published_events_28d)?{published:impact.published_events_28d,windowDays:28}:null;
  report.metrics.aiVisibility=Number.isSafeInteger(impact?.documented_ai_samples_28d)?{sampleSize:impact.documented_ai_samples_28d,cited:impact.documented_ai_cited_28d??null,windowDays:28,source:'manual_documented'}:null;
- report.metrics.leads=Number.isSafeInteger(impact?.recorded_leads_28d)?{recorded:impact.recorded_leads_28d,windowDays:28,causalProof:false}:null;
+ report.metrics.leads=Number.isSafeInteger(impact?.recorded_leads_28d)?{recorded:impact.recorded_leads_28d,windowDays:28,tracking:impact.lead_tracking??{status:'unavailable',started_at:null,covered_days:null},causalProof:false}:null;
  report.metrics.opportunities=opportunities;
  report.warnings=[];
  if(!runs)report.warnings.push('Analysis run records unavailable');
@@ -71,6 +71,7 @@ async function generateReport({read,getContent,now=new Date(),property='https://
  if(!report.metrics.aiVisibility)report.warnings.push('Documented AI observation source unavailable');
  else if(!report.metrics.aiVisibility.sampleSize)report.warnings.push('No documented AI samples recorded in this window');
  if(!report.metrics.leads)report.warnings.push('Lead event source unavailable');
+ else if(report.metrics.leads.tracking.status!=='complete_window')report.warnings.push('Lead tracking does not cover a verified full 28-day window; recorded events are not all customer requests.');
  if(opportunities===null)report.warnings.push('Opportunity sample unavailable');
  report.warnings.push('Provider balances and unobserved system statuses are unavailable unless independently verified. No model requests or inferred causality.');
  return report;

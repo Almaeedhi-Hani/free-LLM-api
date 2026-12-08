@@ -34,6 +34,7 @@ global.fetch=async(url,opts)=>{
   stored.set(row.id,row);calls.push(row.action);
   return response([{id:row.id}]);
  }
+ if(url.includes('/impact_measurement_epochs?'))return response([{id:1,lead_tracking_started_at:new Date(Date.parse(slot)-10*86400000).toISOString()}]);
  if(['/gsc_daily_metrics?','/gsc_sync_day_outcomes?','/geo_publication_events?','/impact_lead_events?','/impact_ai_observations?'].some(p=>url.includes(p)))return response([]);
  if(url.includes('analysis_runs?')&&url.includes('started_at'))return response([]);
  if(url.includes('analysis_runs?'))return response([{id:'fixture',status:'success',finished_at:new Date().toISOString()}]);
@@ -51,7 +52,7 @@ global.fetch=async(url,opts)=>{
  const result=stored.get(receiptId(slot,'summary')).metadata;
  assert.equal(result.run_id,'123');assert.equal(result.review.translation.status,'translations_saved');
  assert.equal(result.review.weekly_report.status,'saved_verified');assert(weeklyRow?.verified_at);assert.equal(result.review.weekly_report.inference_requests,0);
- assert.equal(result.audit.status,'saved_skill_audit');assert.equal(result.audit.request_budget,4);assert.equal(result.review.business_evidence.status,'partial');assert.equal(result.review.business_evidence.recorded_leads_28d,0);assert.equal(result.review.business_evidence.comparable,false);
+ assert.equal(result.audit.status,'saved_skill_audit');assert.equal(result.audit.request_budget,4);assert.equal(result.review.business_evidence.status,'partial');assert.equal(result.review.business_evidence.recorded_leads_28d,0);assert.equal(result.review.business_evidence.comparable,false);assert.equal(result.review.business_evidence.lead_tracking.status,'partial_window');assert.equal(result.review.business_evidence.lead_tracking.covered_days,10);assert.equal(weeklyRow.report.metrics.leads.tracking.covered_days,10);
  assert.equal(result.review.skill_learning.current.cycles,1);assert.equal(result.review.skill_learning.inference_requests_added,0);
  await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
  assert.equal(calls.length,9);
