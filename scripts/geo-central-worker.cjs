@@ -127,7 +127,8 @@ async function run(env,workers,slot){
   semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env,persistedRow});
  }catch{}
  const auditBudget=semanticPlan?.pending?3:4;
- const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
+ const auditSelection=drain.active&&auditBudget===4?6:4;
+ const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget,auditSelection),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
  const business=await stage('business_evidence',()=>require('../src/lib/geo-business-evidence.cjs').readImpact({slot,read:suffix=>rest(origins,env,suffix),property:env.GSC_PROPERTY_URL||'https://free-llm-api-1-didl.onrender.com/'}),{version:1,status:'unavailable'});
@@ -141,6 +142,8 @@ async function run(env,workers,slot){
   if(m?.slot===previous){const brief=researchBrief(m);if(brief)report.review.research_previous={slot:previous,...brief};}
  }catch{}
 
+ // Make the authorized allocation available to this cycle's accounting.
+ report.review.skill_learning={drain_allocation:drain};
  report.review.skill_learning=buildSkillLearning({slot,current:report,history:learningRows,historyAvailable,catalog});
  report.review.skill_learning.business_evidence=business;
  report.review.skill_learning.drain_allocation=drain;

@@ -27,7 +27,12 @@ function outcome(m,task){
 }
 function calls(m,task){
  const t=task==='translation'?m?.review?.translation:m?.audit;
- return t&&t.status!==task+'_unavailable'&&nat(t.requests)&&t.requests<=4?t.requests:null;
+ if(!t||t.status===task+'_unavailable'||!nat(t.requests))return null;
+ if(t.requests<=4)return t.requests;
+ // Only the explicitly transferred, confirmed idle-review allocation
+ // authorizes more than four translation calls. Never infer extra quota.
+ const d=m?.review?.skill_learning?.drain_allocation;
+ return task==='translation'&&t.storageConfirmed===true&&t.request_budget===7&&t.drain_selection_cap===12&&d?.version===1&&d.active===true&&d.review_reallocated===3&&d.translation_cap===7&&d.audit_cap===4&&d.central_cap===11&&t.requests<=7?t.requests:null;
 }
 function windowStats(rows,now,span,task){
  const start=rows.get(now-span),end=rows.get(now);

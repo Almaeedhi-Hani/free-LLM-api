@@ -17,7 +17,7 @@ function classify({status,verdict}){
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const empty=()=>Object.fromEntries(kinds.map(k=>[k,0]));
 function summarizeAudit({records,selected,reviewed,requests,searchRequests,confirmed}){
- if(confirmed!==true||!nat(selected)||selected>4||!nat(reviewed)||reviewed>selected||!nat(requests)||requests>4||!nat(searchRequests)||!Array.isArray(records)||records.length!==selected)return null;
+ if(confirmed!==true||!nat(selected)||selected>6||!nat(reviewed)||reviewed>selected||!nat(requests)||requests>4||!nat(searchRequests)||!Array.isArray(records)||records.length!==selected)return null;
  const counts=empty(),by_locale=Object.fromEntries(locales.map(l=>[l,empty()]));
  for(const r of records){
   if(!locales.includes(r?.locale))return null;

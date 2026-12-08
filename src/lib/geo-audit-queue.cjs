@@ -1,11 +1,11 @@
 'use strict';
 // Separate unresolved work from work eligible to run now. No model/network
 // calls here. A new copy version resets backoff. Stable unresolved copies
-// get exponential cooldown, while fresh inventory retains three of four slots.
+// get exponential cooldown; bounded drain selection permits up to six slots.
 const HOUR=3600000;
 const unresolved=r=>r?.status==='uncertain'||r?.status==='source_unavailable';
 function planAuditQueue(rows,records,nowMs,limit=4){
- const cap=Math.max(0,Math.min(4,Math.floor(limit)||0));
+ const cap=Math.max(0,Math.min(6,Math.floor(limit)||0));
  const result={selected:[],outstanding:0,ready:0,cooling:0,freshSelected:0,retrySelected:0};
  if(!Number.isFinite(nowMs)||!Array.isArray(rows)||!Array.isArray(records))return result;
  const history=new Map();
