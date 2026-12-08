@@ -2,8 +2,8 @@ import {contextualServiceParts} from '@/lib/service-context-links';
 import {localizedPath} from '@/lib/site-language';
 import {decisionPrompts} from "@/lib/service-guides";
 import type {ServiceModel} from "@/lib/services/model";
-export default function ServicePreparation({lang,labels,guide,slug}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug">) {
-  const linked=(field:Parameters<typeof contextualServiceParts>[2],copy:string)=>contextualServiceParts(slug,lang,field,copy).map((part,i)=>part.route?<a key={i} data-service-context={field} href={localizedPath(lang,part.route)}>{part.text}</a>:part.text);
+export default function ServicePreparation({lang,labels,guide,slug,contextualGuideSlugs}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug"|"contextualGuideSlugs">) {
+  const linked=(field:Parameters<typeof contextualServiceParts>[2],copy:string)=>contextualServiceParts(slug,lang,field,copy,contextualGuideSlugs).map((part,i)=>part.route?<a key={i} data-service-context={field} href={localizedPath(lang,part.route)}>{part.text}</a>:part.text);
   return <>
         <section className="investor-guide-body">
           <h2 id="service-preparation">{labels.prepare}</h2>

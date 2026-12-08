@@ -1,7 +1,8 @@
 import { getLocale, localizedPath } from "@/lib/site-language";
 import { copy, services } from "@/lib/service-catalog";
 import {getPublicContent as getContent} from "@/lib/public-content";
-import { approvedEditorial } from "@/lib/editorial-workflow";
+import { approvedEditorial,publicGuide } from "@/lib/editorial-workflow";
+import {contextualGuideTargets} from "@/lib/service-context-links";
 import { guides, guideLabels } from "@/lib/service-guides";
 import { siteUrl } from "@/lib/site-seo";
 
@@ -23,6 +24,17 @@ export async function loadServiceModel(slug:string) {
   const rank=preferred[slug]||[];
   const guideCandidates=approvedEditorial(content.editorialItems,lang).filter(e=>(e.kind==='guide'||e.kind==='comparison')&&e.slug&&(e.related_service===slug||rank.includes(e.slug)));
   const relatedGuides=guideCandidates.sort((a,b)=>(rank.includes(a.slug!)?rank.indexOf(a.slug!):rank.length)-(rank.includes(b.slug!)?rank.indexOf(b.slug!):rank.length)).filter((e,i,all)=>all.findIndex(x=>x.slug===e.slug)===i).slice(0,3);
+  // A locale must have a single published matching guide, with at least
+  // one recorded reviewed source. This is a link eligibility gate, not a
+  // new assertion that the guide's legal claims were independently checked.
+  const visibleGuides=approvedEditorial(content.editorialItems,lang).filter(e=>e.kind==='guide'||e.kind==='comparison');
+  const contextualGuideSlugs=contextualGuideTargets(slug).filter(target=>{
+    const page=publicGuide(content.editorialItems,lang,target);
+    return !!page&&visibleGuides.filter(e=>e.slug===target).length===1&&
+      Array.isArray(page.verified_sources)&&page.verified_sources.some(source=>{
+        try{const url=new URL(source);return url.protocol==='https:'&&!url.username&&!url.password;}catch{return false;}
+      });
+  });
   const schema = {
     "@context": "https://schema.org",
     "@graph": [
@@ -72,6 +84,6 @@ export async function loadServiceModel(slug:string) {
       },
     ],
   };
-  return {slug,lang,content,t,s,contact,guide,labels,relatedGuides,schema};
+  return {slug,lang,content,t,s,contact,guide,labels,relatedGuides,contextualGuideSlugs,schema};
 }
 export type ServiceModel=Awaited<ReturnType<typeof loadServiceModel>>;
