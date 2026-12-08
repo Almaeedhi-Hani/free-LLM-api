@@ -1,6 +1,10 @@
 'use client';
 import React,{useEffect,useMemo,useState} from 'react';
 import AIKnowledgeReport from './AIKnowledgeReport';
+import PublishedBulkControls,{usePublishedBulk,BulkRowCheckbox} from './admin/dashboard/PublishedBulkControls';
+import {publishedBulkRows} from '@/lib/admin-published-rows';
+import {targetKey} from '@/lib/admin-published-batch';
+import type {BulkHandler} from '@/lib/admin-published-batch';
 import type {EditorialItem} from '@/lib/editorial-types';
 import type {ContentFAQ,ContentDraft} from '@/lib/content-store';
 import {buildPublishedLinks,buildUnpublishedPreviews} from '@/lib/published-links';
@@ -10,7 +14,7 @@ import {editorialReviewIdentity,faqReviewIdentity,wasReviewed} from '@/lib/admin
 import type {ReviewMarks,ReviewTarget} from '@/lib/admin-content-review';
 import {editorialAnchor,faqAnchor} from '@/lib/publication-anchors';
 import type {PublishedLink} from '@/lib/published-links';
-type Props={editorialItems:EditorialItem[];faqs:ContentFAQ[];drafts:ContentDraft[];adminSecret:string;saving:boolean;reviewMarks?:ReviewMarks;onReview:(target:ReviewTarget)=>Promise<boolean>;onDelete:(target:ReviewTarget)=>Promise<boolean>};
+type Props={editorialItems:EditorialItem[];faqs:ContentFAQ[];drafts:ContentDraft[];adminSecret:string;saving:boolean;reviewMarks?:ReviewMarks;onReview:(target:ReviewTarget)=>Promise<boolean>;onDelete:(target:ReviewTarget)=>Promise<boolean>;contentVersion:string;onBulk:BulkHandler};
 const LANG:Record<string,string>={ar:'العربية',en:'English',zh:'中文'};
 const KIND:Record<string,string>={
  home:'الرئيسية',trust:'الثقة',service:'خدمة',packages:'الباقات',guide:'دليل',
@@ -18,7 +22,7 @@ const KIND:Record<string,string>={
 };
 const date=(value:string|null)=>value?new Date(value).toLocaleString('ar-SA'):'غير معروف';
 
-export default function PublishedLinksList({editorialItems,faqs,drafts,adminSecret,saving,reviewMarks,onReview,onDelete}:Props){
+export default function PublishedLinksList({editorialItems,faqs,drafts,adminSecret,saving,reviewMarks,onReview,onDelete,contentVersion,onBulk}:Props){
  const [showReviewed,setShowReviewed]=useState(false);
  const [events,setEvents]=useState<PublicationEventSummary[]>([]);
  const [eventState,setEventState]=useState('جارٍ فحص أحداث النشر المحفوظة…');
@@ -59,6 +63,8 @@ export default function PublishedLinksList({editorialItems,faqs,drafts,adminSecr
   (source==='all'||item.publicationSource===source)&&
   (!search.trim()||[item.title,item.kind,item.path,LANG[item.language]].join(' ')
    .toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
+ const visibleKeys=new Set(visible.map(item=>targetKey(targetFor(item))));
+ const bulk=usePublishedBulk(publishedBulkRows(editorialItems,faqs).filter(r=>visibleKeys.has(r.key)),JSON.stringify([search,language,kind,source,showReviewed]),contentVersion,saving,onBulk);
  return <section dir="rtl" className="min-w-0 space-y-5" aria-label="المحتوى المنشور: الروابط">
   <header className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
    <h2 className="text-xl font-bold text-navy-900">المحتوى المنشور: الروابط</h2>
@@ -94,9 +100,10 @@ export default function PublishedLinksList({editorialItems,faqs,drafts,adminSecr
    </label>
   </div>
   <label className="flex gap-2 text-xs text-slate-600"><input type="checkbox" checked={showReviewed} onChange={e=>setShowReviewed(e.target.checked)}/> إظهار ما تمت مراجعته</label>
+  <PublishedBulkControls bulk={bulk}/>
   <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
    {visible.map(item=><article key={item.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-    <h3 className="break-words font-semibold text-navy-900">{item.title}</h3>
+    <div className="flex min-w-0 items-start gap-2"><BulkRowCheckbox bulk={bulk} rowKey={targetKey(targetFor(item))} title={item.title}/><h3 className="min-w-0 break-words font-semibold text-navy-900">{item.title}</h3></div>
     <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:text-sm">
      <div><dt className="text-slate-500">اللغة</dt><dd className="font-medium">{LANG[item.language]}</dd></div>
      <div><dt className="text-slate-500">النوع</dt><dd className="font-medium">{KIND[item.kind]||item.kind}</dd></div>

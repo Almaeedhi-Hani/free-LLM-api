@@ -1,9 +1,12 @@
 'use client';
-import {useEffect} from 'react';
+import {useEffect,useRef} from 'react';
+import {runPublishedBatch} from '@/lib/admin-published-batch';
+import type {BulkHandler} from '@/lib/admin-published-batch';
 import {contactToForm} from '@/lib/admin/dashboard/contact-form';
 import type {DashboardState} from './useDashboardState';
 
 export function useDashboardSession({secret,setSecret,authed,setAuthed,content,setContent,setError,setContactForm,setGoldenDraft,setLastUpdated,setRestoringSession,setSaving,setNotice}:Pick<DashboardState,"secret"|"setSecret"|"authed"|"setAuthed"|"content"|"setContent"|"setError"|"setContactForm"|"setGoldenDraft"|"setLastUpdated"|"setRestoringSession"|"setSaving"|"setNotice">) {
+  const contentWriteLock=useRef(false);
   useEffect(() => {
     let active = true;
     const restore = async () => {
@@ -70,14 +73,12 @@ export function useDashboardSession({secret,setSecret,authed,setAuthed,content,s
     }catch(e:any){setError(e.message||'فشل تسجيل الدخول');}finally{setSaving(false);}
   };
 
-  const save = async (patch: any) => {
-    setSaving(true);
-    setNotice('');
+  const writePatch = async (patch: any,revision:unknown):Promise<string|null> => {
     try {
       const r = await fetch('/api/admin/content', {
         method: 'POST',
         headers: { 'x-admin-secret': secret, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...patch, expectedUpdatedAt: content?.updatedAt }),
+        body: JSON.stringify({ ...patch, expectedUpdatedAt: revision }),
       });
       let d: any = {};
       try { d = await r.json(); } catch { d = {}; }
@@ -91,20 +92,38 @@ export function useDashboardSession({secret,setSecret,authed,setAuthed,content,s
         throw new Error('تعارض: تغيّرت البيانات في جلسة أخرى. تم إعادة التحميل.');
       }
       if (!r.ok) throw new Error(d.message || `فشل الحفظ (${r.status})`);
+      if(typeof d.content?.updatedAt!=='string'||!d.content.updatedAt)throw new Error('تعذر تأكيد إصدار الحفظ');
       setContent(d.content);
       if (d.content?.contact) setContactForm(contactToForm(d.content.contact));
       if (d.content?.goldenParagraph !== undefined) setGoldenDraft(d.content.goldenParagraph);
       setLastUpdated(new Date().toLocaleString('ar-SA'));
       setNotice('تم حفظ التغييرات بنجاح');
       setError('');
-      return true;
+      return d.content.updatedAt;
     } catch (e: any) {
       setError(e.message || 'فشل الحفظ');
-      return false;
-    } finally {
-      setSaving(false);
+      return null;
     }
   };
-  return {fetchContent,login,save};
+  const save = async (patch: any) => {
+    if(contentWriteLock.current)return false;
+    contentWriteLock.current=true;setSaving(true);setNotice('');
+    try{return !!await writePatch(patch,content?.updatedAt);}
+    finally{contentWriteLock.current=false;setSaving(false);}
+  };
+  const bulkPublished:BulkHandler=async(action,targets,version,progress,shouldContinue)=>{
+    if(contentWriteLock.current||!authed||!secret||content?.updatedAt!==version)
+      return runPublishedBatch(action,targets,'',async()=>null,progress);
+    contentWriteLock.current=true;setSaving(true);setNotice('');setError('');
+    try{
+      const result=await runPublishedBatch(action,targets,version,(patch,revision)=>writePatch(patch,revision),
+        progress,()=>shouldContinue()&&sessionStorage.getItem('admin_secret')===secret);
+      const saved=result.filter(r=>r.status==='saved').length;
+      if(saved===targets.length)setNotice('تم تأكيد '+saved+' من '+targets.length+' عنصرًا.');
+      else setNotice('');
+      return result;
+    }finally{contentWriteLock.current=false;setSaving(false);}
+  };
+  return {fetchContent,login,save,bulkPublished};
 }
 export type DashboardSession=ReturnType<typeof useDashboardSession>;
