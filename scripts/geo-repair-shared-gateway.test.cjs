@@ -265,6 +265,27 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.deepEqual(checkedTranslations.proposals.map(p=>p.slot).sort(),[0,1]);
  assert(checkedTranslations.rejected.some(x=>x.slot===1&&x.reason==='translation_numeric_mismatch'));
  assert.deepEqual(checkedSlots,[[0,0],[1,1],[1,1]]);
+ // A partial three-slot response must recover the two remaining compact
+ // slots together, without resubmitting the accepted slot or adding calls.
+ const retryInput=Array.from({length:3},(_,slot)=>({...translations[slot%2],slot,fields:['Slot '+slot,'Complete visitor text']}));
+ const retryBatches=[];
+ const compactRetry=await g.runBatches({entries:retryInput,mode:'translation',batchSize:3,maxRequests:2,deadlineMs:40000,env:{...keyEnv,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},allowAgent:false,loadSkill:()=> 'Fixture skill guidance',
+  validateTranslation:(entry,p)=>p.fields[0]==='bad'?'translation_numeric_mismatch':null,
+  generate:async(prompt,model,opts)=>{
+   assert(opts.strictQuota);opts.onRequest();const rows=JSON.parse(prompt).entries;retryBatches.push(rows);
+   if(retryBatches.length===1)return {data:{...fixture,goals:[{slot:0,fields:rows[0].fields},{slot:1,fields:['bad',rows[1].fields[1]]}]}};
+   return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}};
+  },proposalReview:assert.fail});
+ assert.equal(compactRetry.requests,2);assert.deepEqual(compactRetry.proposals.map(p=>p.slot).sort(),[0,1,2]);
+ assert.deepEqual(retryBatches.map(rows=>rows.length),[3,2]);
+ assert.deepEqual(retryBatches[1].map(e=>e.fields[0]),['Slot 1','Slot 2']);
+ assert.equal(retryBatches[1][0].retry_feedback,'Preserve numeric values in each field exactly.');
+ assert.equal(retryBatches[1][1].retry_feedback,'Return this slot with every translated field.');
+ const failureBatches=[];
+ const afterFailure=await g.runBatches({entries:retryInput,mode:'translation',batchSize:3,maxRequests:4,deadlineMs:40000,env:{...keyEnv,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},allowAgent:false,loadSkill:()=> 'Fixture skill guidance',
+  generate:async(prompt,model,opts)=>{opts.onRequest();const rows=JSON.parse(prompt).entries;failureBatches.push(rows.length);if(failureBatches.length===1)return {error:'fixture_output_truncated'};return {data:{...fixture,goals:rows.map(e=>({slot:e.slot,fields:e.fields}))}}},proposalReview:assert.fail});
+ assert.deepEqual(failureBatches,[3,1,1,1]);assert.equal(afterFailure.requests,4);assert.equal(afterFailure.proposals.length,3);
+ console.log('PASS partial compact translation retry recovers two slots in one call; transport failure still uses singletons');
  // Two individually valid long translations are too large as a pair.
  const longRows=translations.map((e,slot)=>({...e,slot,fields:['a'.repeat(7800)]}));
  const packed=[];
