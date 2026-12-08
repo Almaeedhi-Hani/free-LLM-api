@@ -34,3 +34,14 @@ const model=fs.readFileSync('src/lib/services/model.ts','utf8');
 assert(model.includes('publicGuide(content.editorialItems,lang,target)')&&model.includes('page.verified_sources.some')&&model.includes('visibleGuides.filter(e=>e.slug===target).length===1'));
 assert(fs.readFileSync('src/components/services/ServicePreparation.tsx','utf8').includes('contextualServiceParts(slug,lang,field,copy,contextualGuideSlugs)'));
 console.log('PASS trilingual contextual guide links, exact-copy preservation, unavailable guide suppression, unique identities and existing service links');
+
+{
+ const budget=guides['misa-license'].budget;
+ for(const lang of ['ar','en','zh']){assert(budget[lang].includes('10')&&budget[lang].includes('5'));}
+ assert(budget.ar.includes('من تاريخ استيفاء جميع متطلبات التسجيل')&&budget.ar.includes('من تاريخ تقديمه'));
+ assert(budget.en.includes('after all registration requirements are met')&&budget.en.includes('from submission'));
+ assert(budget.zh.includes('满足全部登记要求后')&&budget.zh.includes('提交更新后'));
+ assert(guides['misa-license'].references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2025/06/THE-INVESTMENT-LAW-IMPLEMENTING-REGULATIONS.pdf'));
+ for(const lang of ['ar','en','zh'])assert(contextualServiceParts('misa-license',lang,'budget',budget[lang],[]).some(p=>p.route==='/services/company-formation'));
+ console.log('PASS MISA registration and annual-update clock conditions in all three locales; official regulation reference and existing contextual link retained');
+}
