@@ -161,3 +161,11 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(smoke.match(/await verifyRevision\(read,expected\)/g)?.length===2);
  console.log('PASS live SEO waits for the intended deployed revision and verifies it before and after every strict scan');
 }
+
+{
+ const live=fs.readFileSync('.github/workflows/seo-live-smoke.yml','utf8'),accept=fs.readFileSync('.github/workflows/production-readonly-acceptance.yml','utf8');
+ assert(!/^  push:/m.test(live)&&/^  workflow_dispatch:/m.test(live));
+ assert(/^  push:/m.test(accept)&&accept.includes('run: node scripts/check-public-seo.cjs')&&accept.includes('run: node scripts/check-public-copy.cjs'));
+ assert(live.includes('group: production-readonly-${{ github.ref }}'));
+ console.log('PASS one automatic complete live scan per release; separate smoke remains manual and shares deployment concurrency group');
+}
