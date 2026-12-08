@@ -10,7 +10,11 @@ export const dynamic="force-dynamic";
 const labels={ar:{title:"مركز المعرفة للمستثمرين",desc:"أدلة عملية ومقارنات تتعلق بتأسيس الشركات وخدمات المستثمرين في السعودية.",action:"اقرأ الدليل"},en:{title:"Investor knowledge hub",desc:"Practical guides and comparisons for investors planning Saudi business activities.",action:"Read guide"},zh:{title:"投资者知识中心",desc:"关于沙特企业设立和投资者服务的实用指南与比较。",action:"阅读指南"}};
 export async function generateMetadata():Promise<Metadata>{
  const lang=await getLocale();const l=labels[lang];const url=siteUrl+localizedPath(lang,"/insights");
- return {title:l.title+" | Saudi Investor Services",description:l.desc,alternates:{canonical:url},robots:{index:true,follow:true}};
+ const content=await getContent();
+ const live=(["ar","en","zh"] as const).filter(locale=>approvedEditorial(content.editorialItems,locale).some(e=>e.kind==="guide"||e.kind==="comparison"));
+ if(!live.includes(lang))return {robots:{index:false,follow:false}};
+ const languages=Object.fromEntries(live.map(locale=>[locale==="zh"?"zh-Hans":locale,siteUrl+localizedPath(locale,"/insights")]));
+ return {title:l.title+" | Saudi Investor Services",description:l.desc,alternates:{canonical:url,languages},robots:{index:true,follow:true}};
 }
 export default async function InsightsHub(){
  const lang=await getLocale(),content=await getContent(),texts=labels[lang];

@@ -35,6 +35,8 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
     assert(dims.scroll<=width+1,route+' horizontal overflow '+JSON.stringify(dims));
     assert.equal(await page.locator('.site-footer .investor-footer-intro').count(),1,route+' existing service footer card preserved');
     if(slug==='premium-residency'){
+     await page.locator('#assessment[data-ready="true"]').waitFor({state:'visible',timeout:30000});
+     assert(await page.locator('#assessment button[type="submit"]').isEnabled(),route+' assessment hydrated');
      const products=page.locator('#products [data-residency-product]');
      assert.equal(await products.count(),7,route+' all seven residency cards');
      const firstGap=await products.first().evaluate(card=>card.getBoundingClientRect().top-card.parentElement.previousElementSibling.getBoundingClientRect().bottom);

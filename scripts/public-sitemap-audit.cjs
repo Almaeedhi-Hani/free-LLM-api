@@ -26,6 +26,46 @@ function auditPublicSitemap(xml,canonicalBase,expectedPaths=PUBLIC_PATHS){
  return {total:entries.length,baseline:expected.size,extra};
 }
 
+// A localized alternate must refer to the same public path in a language
+// actually present in the route inventory. Checking every member against the
+// identical set also checks reciprocity. No guessed translation URLs.
+function expectedAlternates(path,origin,publishedPaths){
+ const local=path.replace(/^\/(?:en|zh)(?=\/|$)/,'')||'/';
+ const available=new Set(publishedPaths.map(p=>new URL(p,origin).href));
+ const core=PUBLIC_PATHS.includes(path);
+ const result={};
+ for(const [lang,prefix] of [['ar',''],['en','/en'],['zh-hans','/zh']]){
+  const target=prefix+(local==='/'?'':local)||'/';
+  const url=new URL(target,origin).href;
+  if(available.has(url))result[lang]=url;
+ }
+ if(core)result['x-default']=new URL(local,origin).href;
+ return result;
+}
+function alternateFailures(html,path,origin,publishedPaths){
+ const expected=expectedAlternates(path,origin,publishedPaths),actual=new Map(),failures=[];
+ // RSC scripts and JSON-LD may carry serialized markup, not document
+ // link elements. Do not interpret comments or raw-text elements as links.
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ for(const [tag] of markup.matchAll(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)){
+  const attrs=Object.fromEntries([...tag.matchAll(/\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/g)].map(m=>[m[1].toLowerCase(),(m[2]??m[3]??m[4]).replace(/&amp;/g,'&')]));
+  if(!attrs.rel?.split(/\s+/).includes('alternate')||!attrs.hreflang)continue;
+  const lang=attrs.hreflang.toLowerCase();
+  // RootLayout advertises the locale-specific plain-text knowledge feed.
+  // This is a different media representation, not an HTML language alternate.
+  // Exclude only the explicit known feed; an arbitrary relative page still fails.
+  const feedLocale={'ar':'ar','en':'en','zh-hans':'zh'}[lang];
+  if(attrs.type==='text/plain'&&feedLocale&&attrs.href==='/llms/'+feedLocale+'.txt')continue;
+  let href;
+  try{href=new URL(attrs.href).href;}catch{failures.push('invalid:'+lang+':'+(attrs.href===undefined?'missing_href':attrs.href.startsWith('/')?'relative_href':'malformed_href'));continue;}
+  if(actual.has(lang))failures.push('duplicate:'+lang);
+  actual.set(lang,href);
+ }
+ for(const [lang,url] of Object.entries(expected))if(actual.get(lang)!==url)failures.push('missing_or_wrong:'+lang);
+ for(const lang of actual.keys())if(!Object.hasOwn(expected,lang))failures.push('unexpected:'+lang);
+ return failures;
+}
+
 // Check all localized public content namespaces, including unexpected nested
 // routes. Exclude non-content endpoints, external origins and in-page anchors.
 function inventoryContentLinks(html,path,origin){
@@ -127,4 +167,4 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
+module.exports={expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
