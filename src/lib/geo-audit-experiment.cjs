@@ -13,18 +13,19 @@ function catalogProfile(c){
 }
 function auditProfile(m){
  const p=catalogProfile(m?.review?.skill_learning?.catalog),r=m?.audit?.evidence_revision;
- if(!p||(r!==undefined&&r!=='claim-facet-retrieval-v1'))return null;
- // Retrieval changes are a confounder, not skill learning. Keep legacy
- // fingerprints stable, and require the same revision in both cohorts.
- return {...p,other:r?skillVersion(JSON.stringify([p.other,r])):p.other};
+ const cap=m?.audit?.selection_cap??4;
+ if(!p||(r!==undefined&&!['claim-facet-retrieval-v1','claim-topic-source-v2'].includes(r))||![4,6].includes(cap)||cap===6&&r!=='claim-topic-source-v2')return null;
+ // Retrieval revision AND allocation are confounders. Preserve historic
+ // legacy/v1 fingerprints; v2 uses separate 4-slot and 6-slot cohorts.
+ const other=r==='claim-topic-source-v2'?skillVersion(JSON.stringify([p.other,r,cap])):r?skillVersion(JSON.stringify([p.other,r])):p.other;
+ return {...p,other,cap,revision:r??null};
 }
 function sample(m,slot){
  const a=m?.audit,q=a?.audit_quality,p=auditProfile(m);
  if(a?.request_budget!==undefined&&a.request_budget!==4)return null;
- if(a?.selection_cap!==undefined&&a.selection_cap!==4)return null;
- if(!p||!['saved_skill_audit','saved_partial_audit'].includes(a?.status)||q?.version!==1||q.confirmed!==true||q.independent_verification!==false||!nat(q.selected,4)||!q.selected||!nat(q.requests,4)||!q.requests||!nat(q.reviewed,4)||!nat(q.search_requests,64)||a.selected!==q.selected||a.reviewed!==q.reviewed||a.requests!==q.requests||a.searchRequests!==q.search_requests)return null;
+ if(!p||!['saved_skill_audit','saved_partial_audit'].includes(a?.status)||q?.version!==1||q.confirmed!==true||q.independent_verification!==false||!nat(q.selected,p.cap)||!q.selected||!nat(q.requests,4)||!q.requests||!nat(q.reviewed,p.cap)||!nat(q.search_requests,64)||a.selected!==q.selected||a.reviewed!==q.reviewed||a.requests!==q.requests||a.searchRequests!==q.search_requests)return null;
  const c=q.counts,b=q.by_locale;
- if(!kinds.every(k=>nat(c?.[k],4)&&locales.every(l=>nat(b?.[l]?.[k],4))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k]))return null;
+ if(!kinds.every(k=>nat(c?.[k],p.cap)&&locales.every(l=>nat(b?.[l]?.[k],p.cap))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k]))return null;
  if(kinds.reduce((n,k)=>n+c[k],0)!==q.selected||c.model_no_issue+c.saved_repair+c.model_uncertain+c.rewrite_not_saved!==q.reviewed||c.saved_repair!==a.repaired||c.model_uncertain+c.source_unavailable+c.no_verdict+c.rewrite_not_saved!==a.uncertain)return null;
  const attempts=(a.providerAttempts||[]).filter(x=>nat(x?.inference_requests,4)&&x.inference_requests>0);
  if(attempts.reduce((n,x)=>n+x.inference_requests,0)!==q.requests||attempts.some(x=>!['groq','gemini','openrouter'].includes(x.provider)||!['opencode_agent','direct_api'].includes(x.engine)||typeof x.model!=='string'||!/^[A-Za-z0-9_.:/-]{1,120}$/.test(x.model)))return null;
@@ -32,7 +33,7 @@ function sample(m,slot){
  // version on each charged attempt; direct API uses the local catalog.
  if(attempts.some(x=>x.engine==='opencode_agent'&&!x.skill_refs?.some(r=>r.name===name&&r.sha256===p.skill)))return null;
  const profile=JSON.stringify([...new Set(attempts.map(x=>[x.provider,x.model,x.engine].join('|')))].sort());
- return {slot,skill:p.skill,other:p.other,profile,selected:q.selected,requests:q.requests,search:q.search_requests,counts:c,by_locale:b};
+ return {slot,skill:p.skill,other:p.other,profile,selection_cap:p.cap,retrieval_revision:p.revision,selected:q.selected,requests:q.requests,search:q.search_requests,counts:c,by_locale:b};
 }
 function identity(t){
  const c=t?.candidate;
@@ -58,9 +59,11 @@ function compare(a,b){
 // receipt. The first multilingual qualifying cohort is frozen permanently
 // across rolling windows; no historical text is executable.
 function validStoredSample(r,p,now){
- if(!r||!Number.isFinite(slotMs(r.slot))||slotMs(r.slot)>=now||![p.base,p.candidate].includes(r.skill)||!hash(r.other)||typeof r.profile!=='string'||r.profile.length>1024||!nat(r.selected,4)||!r.selected||!nat(r.requests,4)||!r.requests||!nat(r.search,64))return false;
+ const cap=r?.selection_cap??4,revision=r?.retrieval_revision??null;
+ if(![4,6].includes(cap)||![null,'claim-facet-retrieval-v1','claim-topic-source-v2'].includes(revision)||cap===6&&revision!=='claim-topic-source-v2')return false;
+ if(!r||!Number.isFinite(slotMs(r.slot))||slotMs(r.slot)>=now||![p.base,p.candidate].includes(r.skill)||!hash(r.other)||typeof r.profile!=='string'||r.profile.length>1024||!nat(r.selected,cap)||!r.selected||!nat(r.requests,4)||!r.requests||!nat(r.search,64))return false;
  const c=r.counts,b=r.by_locale;
- return kinds.every(k=>nat(c?.[k],4)&&locales.every(l=>nat(b?.[l]?.[k],4))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k])&&kinds.reduce((n,k)=>n+c[k],0)===r.selected;
+ return kinds.every(k=>nat(c?.[k],cap)&&locales.every(l=>nat(b?.[l]?.[k],cap))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k])&&kinds.reduce((n,k)=>n+c[k],0)===r.selected;
 }
 const readyCohort=a=>a.cycles>=3&&locales.every(l=>a.locales[l].ready>0);
 function priorLedger(all,now){
