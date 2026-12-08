@@ -133,6 +133,10 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  const expected={'en':origin+'/en/insights/guide-a','zh-hans':origin+path};
  assert.deepEqual(expectedAlternates(path,origin,inventory),expected);
  assert.deepEqual(alternateFailures(render(expected),path,origin,inventory),[]);
+ assert.deepEqual(alternateFailures(render(expected)+'<script>const markup=\'<link rel="alternate" hrefLang="ar" href="/not-a-document-link">\';</script><!-- <link rel="alternate" hrefLang="ar" href="/comment"> -->',path,origin,inventory),[]);
+ assert.deepEqual(alternateFailures(render(expected).replace(/"/g,"'"),path,origin,inventory),[]);
+ assert(alternateFailures(render(expected)+'<link rel="alternate" hrefLang="ar" href="/relative">',path,origin,inventory).includes('invalid:ar:relative_href'));
+
  assert.deepEqual(alternateFailures(render({...expected,ar:origin+'/insights/guide-a'}),path,origin,inventory),['unexpected:ar']);
  assert(alternateFailures(render({...expected,en:origin+'/en/insights/guide-b'}),path,origin,inventory).includes('missing_or_wrong:en'));
  assert(alternateFailures(render(expected)+render(expected),path,origin,inventory).includes('duplicate:en'));
