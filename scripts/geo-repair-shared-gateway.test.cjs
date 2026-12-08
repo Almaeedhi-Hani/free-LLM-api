@@ -563,6 +563,19 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.deepEqual(ar,['https://misa.gov.sa/ar/frequently-asked-questions/','https://misa.gov.sa/ar/activities/laws-regulations-copy/','https://misa.gov.sa/ar/sla/']);
  const zh=auditCandidates({targets:['company-formation'],copy:'投资登记所需文件和费用',lang:'zh',prior:generic[1],discovered:['https://mc.gov.sa/en/Pages/Start-your-project.aspx','https://competitor.example/'],base:generic,safeUrl});
  assert.equal(zh.length,3);assert(zh.includes('https://misa.gov.sa/frequently-asked-questions/'));assert(zh.includes('https://mc.gov.sa/en/Pages/Start-your-project.aspx'));assert(zh.every(u=>safeUrl(u)===u));
+ const mixedCases=[
+  {lang:'ar',copy:'المستندات والرسوم والمدة',prefix:'ar/'},
+  {lang:'en',copy:'Required documents, official fees and processing time',prefix:''},
+  {lang:'zh',copy:'投资登记所需文件、官方费用和办理时间',prefix:''}
+ ];
+ for(const {lang,copy,prefix} of mixedCases){
+  const fee='https://mc.gov.sa/en/eservices/Pages/ServiceDetails.aspx?sid=99';
+  const mixed=auditCandidates({targets:['company-formation'],copy,lang,prior:generic[0],discovered:[fee,'https://competitor.example/'],base:generic,safeUrl});
+  assert.deepEqual(mixed,['https://misa.gov.sa/'+prefix+'frequently-asked-questions/','https://misa.gov.sa/'+prefix+'sla/',fee]);
+  const general=auditCandidates({targets:['misa-license'],copy,lang,prior:generic[0],discovered:[],base:generic,safeUrl});
+  assert(general.includes('https://misa.gov.sa/'+prefix+'sla/'));assert(general.length<=3);
+ }
+ console.log('PASS mixed fee, timing and document claims retain dedicated official retrieval candidates in all three languages with the same fetch cap');
  const unrelated=auditCandidates({targets:['corporate-banking'],copy:'bank account',lang:'en',prior:generic[1],discovered:[],base:[generic[1]],safeUrl});
  assert.deepEqual(unrelated,[generic[1]]);
  console.log('PASS topic-specific official sources retain fixed three-URL cap, reject unrelated hosts and preserve other topics');

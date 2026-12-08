@@ -4,6 +4,7 @@
 const {skillVersion,SKILLS}=require('./geo-skill-learning.cjs');
 const {kinds}=require('./geo-audit-outcomes.cjs');
 const SLOT=10800000, locales=['ar','en','zh'], name='evidence-verification';
+const topicRevisions=['claim-topic-source-v2','claim-topic-source-v3'];
 const hash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const nat=(n,max=64)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
 function slotMs(s){const t=Date.parse(s);return typeof s==='string'&&Number.isFinite(t)&&t%SLOT===0&&new Date(t).toISOString().replace('.000Z','Z')===s?t:NaN;}
@@ -14,10 +15,10 @@ function catalogProfile(c){
 function auditProfile(m){
  const p=catalogProfile(m?.review?.skill_learning?.catalog),r=m?.audit?.evidence_revision;
  const cap=m?.audit?.selection_cap??4;
- if(!p||(r!==undefined&&!['claim-facet-retrieval-v1','claim-topic-source-v2'].includes(r))||![4,6].includes(cap)||cap===6&&r!=='claim-topic-source-v2')return null;
+ if(!p||(r!==undefined&&!['claim-facet-retrieval-v1',...topicRevisions].includes(r))||![4,6].includes(cap)||cap===6&&!topicRevisions.includes(r))return null;
  // Retrieval revision AND allocation are confounders. Preserve historic
- // legacy/v1 fingerprints; v2 uses separate 4-slot and 6-slot cohorts.
- const other=r==='claim-topic-source-v2'?skillVersion(JSON.stringify([p.other,r,cap])):r?skillVersion(JSON.stringify([p.other,r])):p.other;
+ // legacy/v1 fingerprints; each topic revision has separate 4/6-slot cohorts.
+ const other=topicRevisions.includes(r)?skillVersion(JSON.stringify([p.other,r,cap])):r?skillVersion(JSON.stringify([p.other,r])):p.other;
  return {...p,other,cap,revision:r??null};
 }
 function sample(m,slot){
@@ -60,7 +61,7 @@ function compare(a,b){
 // across rolling windows; no historical text is executable.
 function validStoredSample(r,p,now){
  const cap=r?.selection_cap??4,revision=r?.retrieval_revision??null;
- if(![4,6].includes(cap)||![null,'claim-facet-retrieval-v1','claim-topic-source-v2'].includes(revision)||cap===6&&revision!=='claim-topic-source-v2')return false;
+ if(![4,6].includes(cap)||![null,'claim-facet-retrieval-v1',...topicRevisions].includes(revision)||cap===6&&!topicRevisions.includes(revision))return false;
  if(!r||!Number.isFinite(slotMs(r.slot))||slotMs(r.slot)>=now||![p.base,p.candidate].includes(r.skill)||!hash(r.other)||typeof r.profile!=='string'||r.profile.length>1024||!nat(r.selected,cap)||!r.selected||!nat(r.requests,4)||!r.requests||!nat(r.search,64))return false;
  const c=r.counts,b=r.by_locale;
  return kinds.every(k=>nat(c?.[k],cap)&&locales.every(l=>nat(b?.[l]?.[k],cap))&&locales.reduce((n,l)=>n+b[l][k],0)===c[k])&&kinds.reduce((n,k)=>n+c[k],0)===r.selected;
