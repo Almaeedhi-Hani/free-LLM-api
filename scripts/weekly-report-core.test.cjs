@@ -39,3 +39,24 @@ const {validWeek,generateReport,readWeek,persistWeek}=require('./weekly-report-c
  await assert.rejects(()=>persistWeek(options),/weekly_record_invalid/);
  console.log('PASS weekly persistence, verified readback, partial sources, recovery, duplicate protection and Riyadh week validation');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const {window,summarize}=require('../src/lib/geo-business-evidence.cjs');
+ const now=Date.parse('2026-12-09T00:00:00Z'),day=86400000,end=now-3*day;
+ const dates=Array.from({length:28},(_,i)=>new Date(end-(27-i)*day).toISOString().slice(0,10));
+ const totals=dates.map(metric_date=>({metric_date,clicks:1,impressions:5}));
+ const coverage=dates.map(metric_date=>({metric_date,status:'success_with_data'}));
+ assert.equal(window(totals,coverage,end).complete,true);
+ assert.equal(window(totals,coverage.map((r,i)=>i===0?{...r,status:'success_no_data'}:r),end).complete,false);
+ assert.equal(window(totals.slice(1),coverage,end).complete,false);
+ assert.equal(window(totals.slice(1),coverage.map((r,i)=>i===0?{...r,status:'success_no_data'}:r),end).complete,true);
+ const input={slot:new Date(now).toISOString(),totals,coverage,publications:[],leads:[],ai:[]};
+ const epoch=days=>[{id:1,lead_tracking_started_at:new Date(now-days*day).toISOString()}];
+ const partial=summarize({...input,epochs:epoch(20)});
+ assert.equal(partial.recorded_leads_28d,0);assert.equal(partial.lead_tracking.status,'partial_window');assert.equal(partial.lead_tracking.covered_days,20);
+ assert.equal(summarize({...input,epochs:epoch(30)}).lead_tracking.status,'complete_window');
+ assert.equal(summarize({...input,epochs:[]}).lead_tracking.status,'unavailable');
+ assert.equal(summarize({...input,epochs:epoch(-1)}).lead_tracking.status,'unavailable');
+ assert.equal(summarize({...input,epochs:epoch(20),leads:[{event_id:'x',occurred_at:new Date(now-21*day).toISOString()}]}).lead_tracking.status,'unavailable');
+ console.log('PASS verified lead tracking coverage, missing epoch, inconsistent dates and contradictory finalized GSC receipts');
+}
