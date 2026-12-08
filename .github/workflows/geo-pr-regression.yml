@@ -2,6 +2,7 @@ name: GEO PR regression checks
 on:
   pull_request:
     paths:
+      - '.opencode/skills/**/SKILL.md'
       - 'scripts/geo-official-evidence.cjs'
       - 'scripts/geo-official-evidence.test.cjs'
       - 'src/lib/geo-claim-evidence.ts'
