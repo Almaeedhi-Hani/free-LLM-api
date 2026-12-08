@@ -133,6 +133,16 @@ async function run(env,workers,slot){
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
  const business=await stage('business_evidence',()=>require('../src/lib/geo-business-evidence.cjs').readImpact({slot,read:suffix=>rest(origins,env,suffix),property:env.GSC_PROPERTY_URL||'https://free-llm-api-1-didl.onrender.com/'}),{version:1,status:'unavailable'});
  report.review.business_evidence=business;
+ // Same trusted 3-hour cycle, only one verified snapshot per Riyadh week.
+ // Reuse already-read impact evidence; no additional provider requests.
+ const weekly=await stage('weekly_report',async()=>{
+  const core=require('./weekly-report-core.cjs'),now=new Date();
+  if(core.weekKey(now)!==core.weekKey(new Date(slot)))return {status:'deferred_week_boundary'};
+  const read=(suffix,options)=>rest(origins,env,suffix,options);
+  const saved=await core.persistWeek({read,now,generate:at=>core.generateReport({read,getContent:workers.getContent,now:at,business,property:env.GSC_PROPERTY_URL||'https://free-llm-api-1-didl.onrender.com/'})});
+  return {status:saved.idempotent?'existing_verified':'saved_verified',week:saved.saved.week_key,verified_at:saved.saved.verified_at,inference_requests:0};
+ },{status:'unavailable'});
+ report.review.weekly_report=weekly;
  // Research follows the central worker in this existing workflow; report only
  // the preceding slot's receipt, never claim it is a current-cycle result.
  try{
@@ -172,7 +182,7 @@ async function run(env,workers,slot){
   if(!r.ok)throw Error('notification_http_'+r.status);
   const j=await r.json();return {status:['checked','no_alerts','disabled'].includes(j.status)?j.status:'failed'};
  },{status:'failed'});
- log('GEO_EXTERNAL_WORKER_RESULT',{slot,radar:radar.status,review:review.status,translation:translation.status,audit:audit.status,learning:goal_progress.status,notification:notify.status,summary_saved:true});
+ log('GEO_EXTERNAL_WORKER_RESULT',{slot,radar:radar.status,review:review.status,translation:translation.status,audit:audit.status,learning:goal_progress.status,notification:notify.status,weekly_report:weekly.status,summary_saved:true});
  if(radar.status==='failed'||review.status==='unverified'||translation.status==='translation_unavailable'||audit.status==='audit_unavailable'||goal_progress.status==='unavailable'||notify.status==='failed'||goal_progress.portfolio_saved===false||['save_conflict','save_unconfirmed','save_conflict_or_unavailable','source_policy_unavailable'].includes(translation.status))process.exitCode=1;
 }
 async function main(){

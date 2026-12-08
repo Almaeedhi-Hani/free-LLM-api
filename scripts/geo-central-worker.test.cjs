@@ -5,6 +5,7 @@ const {receiptId}=require('../src/lib/geo-external-worker-contract.cjs');
 const slot=new Date(Math.floor(Date.now()/10800000)*10800000).toISOString().replace('.000Z','Z');
 const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Almaeedhi-Hani/free-LLM-api',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_RUN_ID:'123',SUPABASE_URL:'https://nqryjtohneqjehqmddki.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',GEO_API_KEY:'fixture',GEO_API_URL:'https://free-llm-api-1-didl.onrender.com'};
 const calls=[],stored=new Map();
+let weeklyRow=null;
 const workers={
  getContent:async()=>({editorialItems:[],drafts:[]}),getGeoFeedbackIndex:async()=>new Map(),
  runRadar:async()=>{calls.push('radar');return {run_id:'fixture'};},
@@ -17,6 +18,12 @@ const workers={
 const response=(value)=>({ok:true,status:200,json:async()=>value});
 const orig=global.fetch;
 global.fetch=async(url,opts)=>{
+ if(url.includes('/weekly_reports?')){
+  if(opts.method==='POST'){weeklyRow={...JSON.parse(opts.body),verified_at:null};return response([weeklyRow]);}
+  if(opts.method==='PATCH'){weeklyRow={...weeklyRow,...JSON.parse(opts.body)};return response([weeklyRow]);}
+  return response(weeklyRow?[weeklyRow]:[]);
+ }
+ if(url.includes('/opportunities?'))return response([]);
  if(url.includes('provider-usage?'))return response({provider:'groq',blocked:false});
  if(url.includes('/audit_logs?select=id'))return response([{id:'existing'}]);
  if(url.includes('/audit_logs?select=created_at,entity_id,metadata'))return response([]);
@@ -43,6 +50,7 @@ global.fetch=async(url,opts)=>{
  assert.deepEqual(calls,['geo_external_worker_claim','radar','consolidation','review','translation','audit','learning','geo_external_worker_summary','notification']);
  const result=stored.get(receiptId(slot,'summary')).metadata;
  assert.equal(result.run_id,'123');assert.equal(result.review.translation.status,'translations_saved');
+ assert.equal(result.review.weekly_report.status,'saved_verified');assert(weeklyRow?.verified_at);assert.equal(result.review.weekly_report.inference_requests,0);
  assert.equal(result.audit.status,'saved_skill_audit');assert.equal(result.audit.request_budget,4);assert.equal(result.review.business_evidence.status,'partial');assert.equal(result.review.business_evidence.recorded_leads_28d,0);assert.equal(result.review.business_evidence.comparable,false);
  assert.equal(result.review.skill_learning.current.cycles,1);assert.equal(result.review.skill_learning.inference_requests_added,0);
  await assert.rejects(()=>run(env,workers,slot),/already_claimed/);
