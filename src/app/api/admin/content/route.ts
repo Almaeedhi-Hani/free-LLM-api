@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       if(targets.some(target=>!live.has(targetKey(target))))return NextResponse.json({status:'error',message:'Published content changed; reload'},{status:409});
       let marks=[...(current.adminReviewedContent||[])];
       const at=new Date().toISOString();
-      for(const target of targets)marks=recordReview(marks,live.get(targetKey(target))!,at);
+      for(const target of targets){const {key,version}=live.get(targetKey(target))!;marks=recordReview(marks,{key,version},at);}
       const content=await setContent({adminReviewedContent:marks},{replaceArrays:true,expectedUpdatedAt});
       return NextResponse.json({status:'updated',content});
     }
