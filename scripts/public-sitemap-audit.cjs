@@ -26,6 +26,23 @@ function auditPublicSitemap(xml,canonicalBase,expectedPaths=PUBLIC_PATHS){
  return {total:entries.length,baseline:expected.size,extra};
 }
 
+// Check all localized public content namespaces, including unexpected nested
+// routes. Exclude non-content endpoints, external origins and in-page anchors.
+function inventoryContentLinks(html,path,origin){
+ const own=new URL(path,origin),links=new Set();
+ for(const m of html.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/gi)){
+  let url;try{url=new URL(m[1].replace(/&amp;/g,'&'),own);}catch{continue;}
+  if(url.origin!==own.origin)continue;
+  const local=url.pathname.replace(/\/$/,'')||'/';
+  if(/^\/(?:en|zh)?$/.test(local)||/^\/(?:(?:en|zh)\/)?(?:services|packages|faq|insights)(?:\/|$)/.test(local))links.add(local);
+ }
+ return [...links];
+}
+function missingContentLinks(html,path,origin,publishedPaths){
+ const published=new Set(publishedPaths.map(p=>new URL(p,origin).pathname.replace(/\/$/,'')||'/'));
+ return inventoryContentLinks(html,path,origin).filter(p=>!published.has(p));
+}
+
 // Validate the actual rendered guide, not a model's schema suggestion.
 // Only published insight destinations are admitted as local guide links.
 function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingLinks=false}={}){
@@ -54,26 +71,17 @@ function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingL
  assert.equal(canonical,expected[2],path+' guide canonical');
  const published=new Set(publishedPaths.map(p=>new URL(p,canonicalBase).pathname));
  assert(published.has(prefix+'/insights'),path+' guide hub missing from sitemap');
- const missingLinks=[];
- for(const m of html.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/gi)){
-  let url;try{url=new URL(m[1].replace(/&amp;/g,'&'),expected[2]);}catch{continue;}
-  if(url.origin!==new URL(canonicalBase).origin)continue;
-  if(/^\/(?:(?:en|zh)\/)?insights(?:\/|$)/.test(url.pathname)&&!published.has(url.pathname)){
-   if(!reportMissingLinks)assert.fail(path+' link to unpublished insight '+url.pathname);
-   missingLinks.push(url.pathname);
-  }
+ const missingLinks=missingContentLinks(html,path,canonicalBase,publishedPaths);
+ if(!reportMissingLinks&&missingLinks.length){
+  const first=missingLinks[0],kind=/^\/(?:(?:en|zh)\/)?insights(?:\/|$)/.test(first)?'insight':'content';
+  assert.fail(path+' link to unpublished '+kind+' '+first);
  }
  return reportMissingLinks?Array.from(new Set(missingLinks)):true;
 }
 
 
 function coreLinkEvidence(html,path,origin){
- const own=new URL(path,origin),links=new Set(),contextual=[];
- for(const m of html.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/gi)){
-  let url;try{url=new URL(m[1].replace(/&amp;/g,'&'),own);}catch{continue;}
-  if(url.origin===own.origin&&/^\/(?:(?:en|zh)(?:\/|$))?(?:services\/[a-z0-9-]+|packages|faq|insights(?:\/[a-z0-9-]+)?)?\/?$/.test(url.pathname))
-   links.add(url.pathname.replace(/\/$/,'')||'/');
- }
+ const own=new URL(path,origin),links=inventoryContentLinks(html,path,origin),contextual=[];
  const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
   const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
  });
@@ -83,7 +91,7 @@ function coreLinkEvidence(html,path,origin){
   const anchor=m[2].replace(/<[^>]*>/g,'').trim();
   try{const target=new URL(href.replace(/&amp;/g,'&'),own);if(target.origin===own.origin)contextual.push({field,path:target.pathname,anchor});}catch{}
  }
- return {links:[...links],schemas,contextual};
+ return {links,schemas,contextual};
 }
 function contextualLinkFailures(evidence,path){
  const prefix=path.startsWith('/en/')?'/en':path.startsWith('/zh/')?'/zh':'';
@@ -119,4 +127,4 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS};
+module.exports={auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};

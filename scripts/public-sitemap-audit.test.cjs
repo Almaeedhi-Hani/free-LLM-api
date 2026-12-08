@@ -110,3 +110,18 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(guide.budget.ar.includes('ليست ضمانًا')&&guide.budget.en.includes('not a guarantee')&&guide.budget.zh.includes('并不保证'));
  console.log('PASS multilingual MISA registration scope and service-specific SLA, with existing official reference');
 }
+
+// Extend coverage to malformed/nested content routes and published hubs.
+// Preserve locale, URL query and fragment semantics and external exclusions.
+{
+ const {inventoryContentLinks,missingContentLinks}=require('./public-sitemap-audit.cjs');
+ const path='/zh/insights',published=[...PUBLIC_PATHS,path,path+'/live'];
+ const markup=['/zh/insights/live?from=home#section','/zh/insights/planned/child','/zh/services/unknown/deeper','/zh/packages/planned','/zh/faq/missing','https://external.test/zh/insights/unknown','/llms/zh','/zh/services/misa-license/'].map(h=>'<a href="'+h+'">Link</a>').join('');
+ assert.deepEqual(missingContentLinks(markup,path,origin,published),['/zh/insights/planned/child','/zh/services/unknown/deeper','/zh/packages/planned','/zh/faq/missing']);
+ assert(inventoryContentLinks(markup,path,origin).includes('/zh/services/misa-license'));
+ const core=coreLinkEvidence(markup,path,origin);
+ assert(core.links.includes('/zh/insights/planned/child'));
+ assert(!core.links.includes('/llms/zh'));
+ assert(smoke.includes('missingContentLinks(html,extra.path,canonicalBase,publishedPaths)'));
+ console.log('PASS full localized route namespaces, unpublished nested links, insight hub coverage and exclusion of external/non-content endpoints');
+}

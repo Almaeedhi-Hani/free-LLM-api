@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {createReader,verifyRevision}=require("./check-public-copy.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -9,16 +10,18 @@ const canonicalBase = (
 ).replace(/\/$/, "");
 
 (async () => {
+  const {read,retries}=createReader({origin:base});
+  const expected=process.env.EXPECTED_DEPLOY_SHA||"";
+  await verifyRevision(read,expected);
   const titles = new Set();
   const core=new Map();
   let pages = 0;
   for (const lang of ["ar", "en", "zh"]) {
-    await Promise.all(
-      ["", "/packages", "/faq", ...slugs.map((s) => "/services/" + s)].map(async (route) => {
+    const routes=["", "/packages", "/faq", ...slugs.map((s) => "/services/" + s)];
+    for(let i=0;i<routes.length;i+=2)await Promise.all(
+      routes.slice(i,i+2).map(async (route) => {
         const path = (lang === "ar" ? "" : "/" + lang) + route || "/";
-        const r = await fetch(base + path);
-        assert.equal(r.status, 200, path);
-        const html = await r.text();
+        const html = await read(path);
         core.set(path,coreLinkEvidence(html,path,canonicalBase));
         assert(
           html.includes(`lang="${lang === "zh" ? "zh-Hans" : lang}"`),
@@ -71,17 +74,15 @@ const canonicalBase = (
       }),
     );
   }
-  const sitemap = await (await fetch(base + "/sitemap.xml")).text();
+  const sitemap = await read("/sitemap.xml");
   const baselinePaths=PUBLIC_PATHS;
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
-  let guideChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
+  let guideChecks=0,hubChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
   for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});const contextual=contextualLinkFailures(evidence,path);if(!predeployLinkAudit)assert.equal(contextual.length,0,path+' '+contextual.join(', '));failures.push(...contextual);if(failures.length)guideFindings.push({path,missing:failures});}
   console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
   for(const extra of audited.extra){
-    const response=await fetch(base+extra.path);
-    assert.equal(response.status,200,extra.path+" published page");
-    const html=await response.text();
+    const html=await read(extra.path);
     const lang=extra.path.startsWith("/en/")||extra.path==="/en/insights"?"en":
       extra.path.startsWith("/zh/")||extra.path==="/zh/insights"?"zh":"ar";
     assert(html.includes('lang="'+(lang==="zh"?"zh-Hans":lang)+'"'),extra.path+" language");
@@ -96,18 +97,26 @@ const canonicalBase = (
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
+    }else{
+      // Published index pages must obey the same inventory as detail pages.
+      const links=missingContentLinks(html,extra.path,canonicalBase,publishedPaths);
+      if(!predeployLinkAudit)assert.equal(links.length,0,extra.path+' links outside published inventory: '+links.join(', '));
+      if(links.length)guideFindings.push({path:extra.path,missing:links});hubChecks++;
     }
   }
+  console.log('PASS '+hubChecks+' published insight hubs: content link inventory checked');
   if(guideFindings.length)console.warn('PRE-DEPLOY LIVE LINK FINDINGS (old revision; strict candidate and post-deploy checks remain required): '+JSON.stringify(guideFindings));
   console.log(`PASS ${guideChecks} published guide details: breadcrumb sequence, article identity and canonical${guideFindings.length?' | link audit found old-revision defects':', published insight links'}`);
-  const robots = await (await fetch(base + "/robots.txt")).text();
+  const robots = await read("/robots.txt");
   assert(robots.includes("Disallow: /admin/"));
   assert(/User-agent:\s*OAI-SearchBot/i.test(robots),"OAI Search crawler discoverability");
-  const admin = await (await fetch(base + "/admin/dashboard")).text();
+  const admin = await read("/admin/dashboard");
   assert(/name="robots" content="noindex, nofollow"/.test(admin));
   console.log(
     `PASS ${pages} localized pages: titles, descriptions, single H1, heading structure, canonicals, reciprocal hreflang, JSON-LD and hidden QA text`,
   );
+  await verifyRevision(read,expected);
+  console.log("SEO_HTTP_RETRIES "+JSON.stringify(retries));
   console.log(`PASS ${audited.total}-entry dynamic sitemap (${audited.baseline} baseline + ${audited.extra.length} editorial), robots exclusions and admin noindex`);
 })().catch((e) => {
   console.error(e.message);
