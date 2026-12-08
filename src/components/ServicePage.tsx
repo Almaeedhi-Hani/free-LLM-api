@@ -7,7 +7,7 @@ import ServiceNextStep from "./services/ServiceNextStep";
 import {loadServiceModel} from "@/lib/services/model";
 
 export async function ServicePage({ slug }: { slug: string }) {
-  const {lang,content,t,s,contact,guide,labels,relatedGuides,schema}=await loadServiceModel(slug);
+  const {lang,content,t,s,contact,guide,labels,relatedGuides,contextualGuideSlugs,schema}=await loadServiceModel(slug);
   return (
     <article className="service-detail service-editorial section-wrap investor-service-page">
       <script
@@ -18,7 +18,7 @@ export async function ServicePage({ slug }: { slug: string }) {
       />
       <ServiceHeader lang={lang} t={t} s={s} labels={labels} contact={contact} />
       <div className="detail-columns">
-      <ServicePreparation lang={lang} labels={labels} guide={guide} slug={slug} />
+      <ServicePreparation lang={lang} labels={labels} guide={guide} slug={slug} contextualGuideSlugs={contextualGuideSlugs} />
       <ServiceReferences lang={lang} t={t} s={s} guide={guide} contact={contact} />
       </div>
       <ServiceRelated lang={lang} content={content} slug={slug} relatedGuides={relatedGuides} />
