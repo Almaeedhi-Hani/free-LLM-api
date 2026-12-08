@@ -27,6 +27,54 @@ function aggregate(rows){
  const s=rows.reduce((a,x)=>({saved:a.saved+x.saved,requests:a.requests+x.requests,selected:a.selected+x.selected}),{saved:0,requests:0,selected:0});
  return {...s,cycles:rows.length,per_request:Math.round(s.saved/s.requests*100)/100,completion:rate(s.saved,s.selected)};
 }
+// The compact retry change is a distinct intervention. Do not mix historical
+// prompt, routing, allocation, provider-model or skill-catalog changes with it.
+const RETRY_REVISION='compact-partial-retry-v1';
+const retryHash=v=>require('node:crypto').createHash('sha256').update(JSON.stringify(v)).digest('hex');
+function retrySample(m,ms){
+ const t=m?.review?.translation,k=m?.review?.skill_learning;
+ if(!sample(m)||![undefined,RETRY_REVISION].includes(t.retry_revision)||t.strategy_revision!==REVISION||
+ t.prompt_revision!=='localization-bounds-v3'||!['validated-yield-v1','fixed-provider-order'].includes(t.routing_revision)||
+ !['drain-direct-with-skills-v1','normal-agent-fallback-v1'].includes(t.transport_revision)||
+ ![4,7].includes(t.request_budget)||![6,9,12].includes(t.drain_selection_cap)||
+ t.requests>t.request_budget||t.selected>t.drain_selection_cap||t.selectedWithInference!==t.selected||
+ t.selectedWithoutInference!==0)return null;
+ const catalog=k?.catalog,known=require('./geo-skill-learning.cjs').SKILLS;
+ if(!Array.isArray(catalog)||catalog.length!==known.length||
+ !known.every(name=>catalog.filter(x=>x?.name===name&&/^[a-f0-9]{64}$/.test(x.sha256||'')).length===1))return null;
+ const attempts=t.providerAttempts;
+ if(!Array.isArray(attempts)||!attempts.length||attempts.length>40||
+ !attempts.every(a=>nat(a?.inference_requests)&&a.inference_requests<=t.request_budget)||
+ attempts.reduce((n,a)=>n+a.inference_requests,0)!==t.requests)return null;
+ const charged=attempts.filter(a=>a.inference_requests>0);
+ if(!charged.every(a=>['groq','gemini','openrouter'].includes(a.provider)&&
+ ['direct_api','opencode_agent'].includes(a.engine)&&typeof a.model==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(a.model)))return null;
+ const models=[...new Set(charged.map(a=>[a.provider,a.model,a.engine].join('|')))].sort();
+ const profile=retryHash([t.strategy_revision,t.prompt_revision,t.routing_revision,t.transport_revision,t.request_budget,t.drain_selection_cap,models,
+ known.map(name=>catalog.find(x=>x.name===name).sha256)]);
+ return {slot:new Date(ms).toISOString().replace('.000Z','Z'),profile,revision:t.retry_revision??null,saved:t.created+t.updated,requests:t.requests,selected:t.selected};
+}
+function retryCohort({slot,rows,historyAvailable}){
+ const now=slotMs(slot),samples=rows.map(([ms,m])=>retrySample(m,ms)).filter(Boolean);
+ const current=samples.find(s=>slotMs(s.slot)===now);
+ const empty={version:1,revision:RETRY_REVISION,profile:null,first_slot:null,baseline:null,after:null,comparable:false,observed_improvement:false,causal_proof:false,status:'awaiting_comparable_receipts',added_inference_requests:0};
+ if(!historyAvailable||!current||current.revision!==RETRY_REVISION)return empty;
+ const matching=samples.filter(s=>s.profile===current.profile),afterRows=matching.filter(s=>s.revision===RETRY_REVISION);
+ const first=afterRows[0]?.slot;
+ const prior=rows.slice(0,-1).reverse().map(([,m])=>m?.review?.strategy_learning?.translation_retry_experiment).find(e=>
+  e?.version===1&&e.revision===RETRY_REVISION&&e.profile===current.profile&&Number.isFinite(slotMs(e.first_slot))&&slotMs(e.first_slot)<now&&
+  e.baseline&&nat(e.baseline.cycles)&&e.baseline.cycles>=3&&e.baseline.cycles<=4&&nat(e.baseline.saved)&&nat(e.baseline.requests)&&e.baseline.requests>0&&nat(e.baseline.selected)&&e.baseline.selected>=e.baseline.saved);
+ const firstSlot=prior?.first_slot||first;
+ const beforeRows=matching.filter(s=>s.revision===null&&slotMs(s.slot)<slotMs(firstSlot)).slice(-4);
+ const baseline=prior?aggregate([prior.baseline]):aggregate(beforeRows);
+ if(prior&&baseline)baseline.cycles=prior.baseline.cycles;
+ const after=aggregate(afterRows.filter(s=>slotMs(s.slot)>=slotMs(firstSlot)).slice(-4));
+ const comparable=!!baseline&&baseline.cycles>=3&&!!after&&after.cycles>=3;
+ const improved=comparable&&after.saved*baseline.requests>baseline.saved*after.requests&&
+ after.saved*baseline.selected>=baseline.saved*after.selected&&after.requests*baseline.cycles<=baseline.requests*after.cycles;
+ return {...empty,profile:current.profile,first_slot:firstSlot,baseline,after,comparable,observed_improvement:!!improved,
+ status:comparable?(improved?'observed_improvement':'no_observed_improvement'):'awaiting_comparable_receipts'};
+}
 // Track only fixed local recommendation IDs, never execute text from a receipt.
 // Preserve the first observation and latest measured value. Absence of an
 // observation is not resolution or a zero result.
@@ -79,6 +127,7 @@ function buildStrategy({slot,current,history,historyAvailable}){
  // Same max budget, no claim of causal proof; observed improvement must
  // satisfy both yield and completion, with no greater requests per cycle.
  const improved=comparable&&after.saved*baseline.requests>baseline.saved*after.requests&&after.saved*baseline.selected>=baseline.saved*after.selected&&after.requests*baseline.cycles<=baseline.requests*after.cycles;
+ const retryExperiment=retryCohort({slot,rows,historyAvailable});
  const exp={revision:REVISION,first_slot:previous?.first_slot||(first?new Date(first.ms).toISOString().replace('.000Z','Z'):null),baseline,after,comparable,observed_improvement:!!improved,routing_changed:routingChanged,prompt_changed:promptChanged};
  const metrics={coverage:rate(l?.current?.cycles,l?.expected_cycles),named_loads:nat(l?.skill_usage?.loads)&&nat(l?.skill_usage?.unnamed_loads)&&l.skill_usage.unnamed_loads<=l.skill_usage.loads?rate(l.skill_usage.loads-l.skill_usage.unnamed_loads,l.skill_usage.loads):null,translation_completion:rate(complete(l,'translations'),complete(l,'translation_selected')),audit_repair:rate(complete(l,'audit_repaired'),complete(l,'audit_reviewed')),goal_actionable:rate(g?.portfolio?.actionable,g?.portfolio?.reviewed),translation_per_request:null};
  const tr=complete(l,'translations'),req=complete(l,'translation_requests');
@@ -98,7 +147,7 @@ function buildStrategy({slot,current,history,historyAvailable}){
  // Level 4 needs an independently verified self-developed change; level 5
  // needs measured external impact. Neither is implied by a human-approved PR.
  const level=!recording?null:!analysis?1:improved?3:2;
- return {version:1,slot,level,levels:names.map((name,i)=>({level:i+1,name,status:level===null?'unknown':i+1<=level?'met':i===2&&comparable?'not_met':'pending'})),metrics,decisions,translation_experiment:exp,policy:'bounded_approved_translation_and_review_only',added_inference_requests:0};
+ return {version:1,slot,level,levels:names.map((name,i)=>({level:i+1,name,status:level===null?'unknown':i+1<=level?'met':i===2&&comparable?'not_met':'pending'})),metrics,decisions,translation_experiment:exp,translation_retry_experiment:retryExperiment,policy:'bounded_approved_translation_and_review_only',added_inference_requests:0};
 }
 const show=x=>typeof x==='number'&&Number.isFinite(x)?String(x):'غير متاح';
 const states={review_required:'يحتاج اعتمادًا',monitoring:'مطبق — قيد القياس',observed_improvement:'تحسن مرصود (ليس إثباتًا سببيًا)',awaiting_observation:'بانتظار قياس جديد',combined_into_experiment:'مدمج في تجربة الترجمة'};
@@ -112,6 +161,8 @@ function strategyText(s,kind='advice'){
   if(kind==='memory')rows.push('مرات الرصد: '+show(d.observations)+(d.observed_this_cycle===false?' | آخر قيمة مرصودة: '+show(d.last_value):''));
   rows.push('المطلوب: '+d.target);
  }
+ const retry=s.translation_retry_experiment;
+ if(retry?.revision===RETRY_REVISION&&retry.profile){rows.push('','تجربة إعادة محاولة الترجمة: '+(retry.comparable?(retry.observed_improvement?'تحسن مرصود — لا يثبت السببية':'لم يثبت تحسن مرصود'):'بانتظار عينات متكافئة'),'دورات الأساس: '+show(retry.baseline?.cycles)+' | بعد التعديل: '+show(retry.after?.cycles),'ترجمات لكل طلب: '+show(retry.baseline?.per_request)+' ← '+show(retry.after?.per_request));}
  if(!s.decisions?.length)rows.push('لا توجد توصية مستوفية للأدلة في هذه الدورة.');
  rows.push('','لا تُنفّذ النصوص الحرة تلقائيًا.');
  return rows.join('\n');

@@ -58,3 +58,21 @@ assert.equal(promptMixed.translation_experiment.comparable,false);
 assert.equal(promptMixed.translation_experiment.after.cycles,2);
 assert.equal(promptMixed.translation_experiment.prompt_changed,true);
 console.log('PASS prompt changes cannot establish improvement of the earlier translation intervention');
+
+{
+ const {SKILLS,skillVersion}=require('../src/lib/geo-skill-learning.cjs');
+ const catalog=SKILLS.map(name=>({name,sha256:skillVersion(name)}));
+ const modern=(saved,retry)=>{const x=m(saved,REVISION),t=x.review.translation;
+ Object.assign(t,{prompt_revision:'localization-bounds-v3',routing_revision:'validated-yield-v1',transport_revision:'drain-direct-with-skills-v1',request_budget:7,drain_selection_cap:12,selectedWithInference:6,selectedWithoutInference:0,providerAttempts:[{provider:'groq',model:'openai/gpt-oss-20b',engine:'direct_api',inference_requests:4}],...(retry?{retry_revision:'compact-partial-retry-v1'}:{})});
+ x.review.skill_learning.catalog=catalog;return x;};
+ const h=[row('2026-12-05T15:00:00Z',modern(2,false)),row('2026-12-05T18:00:00Z',modern(2,false)),row('2026-12-05T21:00:00Z',modern(2,false)),row('2026-12-06T00:00:00Z',modern(4,true)),row('2026-12-06T03:00:00Z',modern(4,true))];
+ const r=buildStrategy({slot,current:modern(4,true),history:h,historyAvailable:true});
+ assert.equal(r.translation_retry_experiment.comparable,true);assert.equal(r.translation_retry_experiment.observed_improvement,true);assert.equal(r.translation_retry_experiment.baseline.cycles,3);assert.equal(r.translation_retry_experiment.after.cycles,3);assert.equal(r.level,2);assert.equal(r.translation_retry_experiment.causal_proof,false);
+ const different=modern(4,true);different.review.translation.providerAttempts[0].model='other-model';
+ assert.equal(buildStrategy({slot,current:different,history:h,historyAvailable:true}).translation_retry_experiment.comparable,false);
+ const changed=modern(4,true);changed.review.translation.request_budget=4;assert.equal(buildStrategy({slot,current:changed,history:h,historyAvailable:true}).translation_retry_experiment.comparable,false);
+ const incomplete=modern(4,true);incomplete.review.translation.selectedWithoutInference=1;assert.equal(buildStrategy({slot,current:incomplete,history:h,historyAvailable:true}).translation_retry_experiment.profile,null);
+ assert.equal(buildStrategy({slot,current:modern(4,true),history:h,historyAvailable:false}).translation_retry_experiment.comparable,false);
+ assert(strategyText(r).includes('تجربة إعادة محاولة الترجمة'));
+ console.log('PASS separate compact retry cohorts, strict provider/model/catalog and allocation comparability, no automatic maturity promotion');
+}
