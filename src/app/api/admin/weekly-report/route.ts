@@ -5,7 +5,7 @@ import {getSupabaseCredentials} from '@/lib/storage-mode';
 const core=require('../../../../../scripts/weekly-report-core.cjs') as {
  validWeek:(v:unknown)=>boolean;
  generateReport:(v:any)=>Promise<any>;
- readWeek:(read:typeof read,key:string)=>Promise<any>;
+ readWeek:(reader:(suffix:string,options?:RequestInit)=>Promise<any>,key:string)=>Promise<any>;
  persistWeek:(v:any)=>Promise<any>;
 };
 export const dynamic='force-dynamic';
