@@ -183,7 +183,9 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
           const bannerAxe=await page.evaluate(async()=>await window.axe.run('#formation-packages-banner',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
           assert(!bannerAxe.violations.some(v=>['critical','serious'].includes(v.impact)),name+' banner accessibility: '+JSON.stringify(bannerAxe.violations.map(v=>v.id)));
           await Promise.all([page.waitForURL(base+lang.packages),bannerLink.click()]);
-          await page.waitForLoadState('networkidle');
+          // Dev-server connections may remain active after the page is ready.
+          // Require the rendered category and the existing interaction assertions.
+          await page.locator('.license-category-grid').waitFor({state:'visible'});
           if(viewport.width===1440){
             const active=page.locator('.desktop-nav a[aria-current="page"]');
             await active.waitFor();
@@ -203,7 +205,7 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
           await page.locator('.license-category-grid').screenshot({path:path.join(output,name+'-discovery-categories.png'),animations:'disabled'});
           const selected=page.locator('.license-offer[aria-pressed="true"]');
           // Development SSR can display the button before React attaches handlers.
-          // Wait for network idle above, then retry a lost pre-hydration click only
+          // Wait for the rendered category above, then retry a lost pre-hydration click only
           // while the original category button remains present.
           for(let attempt=0;attempt<3;attempt++){
             if(await selected.count())break;
@@ -244,14 +246,15 @@ const viewports=[{width:320,height:640},{width:390,height:844},{width:768,height
           assert.equal(await page.locator('.package-form .package-secondary svg.package-arrow[data-direction="back"]').count(),1);
           assert.equal(await page.locator('.package-form button[type="submit"] svg.package-arrow[data-direction="forward"]').count(),1);
           await page.screenshot({path:path.join(output,name+'-package.png'),fullPage:true,animations:'disabled'});
-          await page.goto(base+(lang.id==='ar'?'':'/'+lang.id)+'/services/company-formation',{waitUntil:'networkidle'});
+          await page.goto(base+(lang.id==='ar'?'':'/'+lang.id)+'/services/company-formation',{waitUntil:'domcontentloaded'});
+          await page.locator('.service-related-grid .discovery-card').first().waitFor({state:'visible'});
           const related=page.locator('.service-related-grid .discovery-card');
           assert.equal(await related.count(),3);
           assert((await related.first().evaluate(e=>getComputedStyle(e).backgroundImage)).includes('radial-gradient'));
           await page.locator('.service-related-grid').screenshot({path:path.join(output,name+'-discovery-related.png'),animations:'disabled'});
           const target=await related.first().getAttribute('href');
           await Promise.all([page.waitForURL(base+target),related.first().click()]);
-          await page.goto(base+(lang.id==='ar'?'':'/'+lang.id)+'/services/premium-residency',{waitUntil:'networkidle'});
+          await page.goto(base+(lang.id==='ar'?'':'/'+lang.id)+'/services/premium-residency',{waitUntil:'domcontentloaded'});
           const assessment=page.locator('#assessment');
           await assessment.waitFor();
           assert.equal(await assessment.locator('select').count(),3);
