@@ -233,10 +233,20 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
   for(const a of result.attempts){addAttempt(performance,a);if(a.result==='proposed')unhealthy.delete(a.provider);else unhealthy.add(a.provider);if(batchHold(a.result))held.add(a.provider);}
   for(const p of result.proposals){const original=rows[p.slot];if(original&&!done.has(original.slot)){done.add(original.slot);out.proposals.push({...p,slot:original.slot,provider:result.attempts.find(a=>a.result==='proposed')?.provider,engine:result.attempts.find(a=>a.result==='proposed')?.engine});}}
   const missing=rows.filter(e=>!done.has(e.slot));
-  if(!task.retry&&!['translation_prompt_budget','audit_prompt_budget'].includes(result.reason))for(const row of missing){
-   const code=out.rejected.filter(x=>x.slot===row.slot&&Object.prototype.hasOwnProperty.call(RETRY_FEEDBACK,x.reason)).at(-1)?.reason;
-   const feedback=RETRY_FEEDBACK[code||(mode==='translation'?'translation_slot_missing':mode==='audit'?'audit_verdict_missing':'')];
-   queue.push({rows:[feedback?{...row,retry_feedback:feedback}:row],retry:true});
+  if(!task.retry&&!['translation_prompt_budget','audit_prompt_budget'].includes(result.reason)){
+   const retryRows=missing.map(row=>{
+    const code=out.rejected.filter(x=>x.slot===row.slot&&Object.prototype.hasOwnProperty.call(RETRY_FEEDBACK,x.reason)).at(-1)?.reason;
+    const feedback=RETRY_FEEDBACK[code||(mode==='translation'?'translation_slot_missing':mode==='audit'?'audit_verdict_missing':'')];
+    return feedback?{...row,retry_feedback:feedback}:row;
+   });
+   // A partial successful response shows this batch can produce valid fields.
+   // Repack only its missing compact slots, with their individual validator
+   // hints. Transport failures, truncation and wholly invalid results retain
+   // smaller singleton retries. Never retry a saved slot or increase budget.
+   const groups=mode==='translation'&&result.proposals.length>0
+    ?packTranslationRows(retryRows,size,rows=>{try{buildTranslationPrompt(rows.map((e,slot)=>({...e,slot})),options.loadSkill);return true}catch{return false}})
+    :retryRows.map(row=>[row]);
+   for(const rows of groups)queue.push({rows,retry:true});
   }
  }
  // Report the slots which actually remain unresolved, not examples or
