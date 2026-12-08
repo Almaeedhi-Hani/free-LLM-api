@@ -12,7 +12,7 @@ export function validPublishedTargets(value:unknown):value is BulkTarget[]{
  return new Set(value.map(targetKey)).size===value.length;
 }
 export function visibleSelection(visible:readonly string[],selected:readonly string[]){
- const set=new Set(selected);return [...new Set(visible)].filter(key=>set.has(key));
+ const set=new Set(selected);return Array.from(new Set(visible)).filter(key=>set.has(key));
 }
 export async function runPublishedBatch(action:BulkAction,targets:BulkTarget[],version:string,
  write:(patch:Record<string,unknown>,expected:string)=>Promise<string|null>,
