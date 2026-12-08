@@ -16,10 +16,14 @@ const base='http://127.0.0.1:3100';
     assert(response&&response.status()===200,'Arabic public package route should render');
     const trigger=page.getByRole('button',{name:'تواصل عبر واتساب'});
     await trigger.waitFor({timeout:25000});
-    // Wait for React hydration before interacting with the public floating control.
-    await page.waitForTimeout(600);
+    // Each new browser page uses a fresh context, so consent must appear
+    // after hydration. Wait for the real decision instead of racing an
+    // arbitrary delay or forcing a click through the consent overlay.
     const rejectOptional=page.getByRole('button',{name:'رفض الاختيارية',exact:true});
-    if(await rejectOptional.isVisible())await rejectOptional.click();
+    await rejectOptional.waitFor({state:'visible',timeout:25000});
+    await rejectOptional.click();
+    await page.getByRole('dialog',{name:'خصوصيتك تهمنا'}).waitFor({state:'hidden',timeout:10000});
+    await page.getByRole('status').filter({hasText:'تم حفظ تفضيلاتك'}).waitFor({state:'attached',timeout:10000});
     await trigger.click();
     const panel=page.locator('section[aria-label="تحدث مع مستشارينا"]');
     await panel.waitFor({timeout:10000});
