@@ -44,11 +44,14 @@ function expectedAlternates(path,origin,publishedPaths){
 }
 function alternateFailures(html,path,origin,publishedPaths){
  const expected=expectedAlternates(path,origin,publishedPaths),actual=new Map(),failures=[];
- for(const [tag] of html.matchAll(/<link\b[^>]*>/gi)){
-  const attrs=Object.fromEntries([...tag.matchAll(/\s([\w:-]+)="([^"]*)"/g)].map(m=>[m[1].toLowerCase(),m[2].replace(/&amp;/g,'&')]));
+ // RSC scripts and JSON-LD may carry serialized markup, not document
+ // link elements. Do not interpret comments or raw-text elements as links.
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ for(const [tag] of markup.matchAll(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)){
+  const attrs=Object.fromEntries([...tag.matchAll(/\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/g)].map(m=>[m[1].toLowerCase(),(m[2]??m[3]??m[4]).replace(/&amp;/g,'&')]));
   if(!attrs.rel?.split(/\s+/).includes('alternate')||!attrs.hreflang)continue;
   const lang=attrs.hreflang.toLowerCase();let href;
-  try{href=new URL(attrs.href).href;}catch{failures.push('invalid:'+lang);continue;}
+  try{href=new URL(attrs.href).href;}catch{failures.push('invalid:'+lang+':'+(attrs.href===undefined?'missing_href':attrs.href.startsWith('/')?'relative_href':'malformed_href'));continue;}
   if(actual.has(lang))failures.push('duplicate:'+lang);
   actual.set(lang,href);
  }
