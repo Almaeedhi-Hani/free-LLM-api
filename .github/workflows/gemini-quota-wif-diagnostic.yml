@@ -37,6 +37,11 @@ jobs:
                       error = json.load(exc).get("error", {})
                       if isinstance(error, dict):
                           reason = error.get("status", "")
+                          # Report only recognized diagnostic categories; never dump raw bodies.
+                          message = str(error.get("message", "")).lower()
+                          for marker in ("billing", "monitoring.timeseries.list", "serviceusage.services.use", "permission", "disabled"):
+                              if marker in message:
+                                  reason += " [" + marker + "]"
                           details = error.get("details", [])
                           if isinstance(details, list):
                               reason += " " + " ".join(str(x.get("reason", "")) for x in details if isinstance(x, dict))
@@ -80,21 +85,45 @@ jobs:
           }, json.dumps({"scope": ["https://www.googleapis.com/auth/cloud-platform"], "lifetime": "600s"}).encode(), required=True)
           token = mask(credentials.get("accessToken"))
           headers = {"Authorization": "Bearer " + token}
-          quota = request("Service Usage quota metadata", with_query(f"https://serviceusage.googleapis.com/v1beta1/projects/{number}/services/{service}/consumerQuotaMetrics", {"view":"FULL","pageSize":100}), headers)
-          if quota is not None:
-              metrics = quota.get("metrics", [])
-              print("Quota metric count in first page:", len(metrics))
-              print("Further pages:", bool(quota.get("nextPageToken")))
-              for metric in metrics:
-                  print(json.dumps({
-                      "metric": metric.get("metric"),
-                      "limits": [{
-                          "unit": limit.get("unit"),
-                          "buckets": [{"effectiveLimit": bucket.get("effectiveLimit"),
-                                       "dimensions": {k:v for k,v in bucket.get("dimensions", {}).items() if k in ("model", "model_id", "region", "location")}}
-                                      for bucket in limit.get("quotaBuckets", [])[:20]]
-                      } for limit in metric.get("consumerQuotaLimits", [])[:20]]
-                  }, ensure_ascii=True))
+          # Read all pages, preserve every exact model bucket, and never interpret
+          # missing, negative or default-only values as safe operating limits.
+          metrics = []
+          seen = set()
+          params = {"view": "FULL", "pageSize": 100}
+          url = f"https://serviceusage.googleapis.com/v1beta1/projects/{number}/services/{service}/consumerQuotaMetrics"
+          for page in range(20):
+              quota = request("Service Usage quota metadata", with_query(url, params), headers, required=True)
+              metrics.extend(quota.get("metrics", []))
+              next_page = quota.get("nextPageToken")
+              if not next_page:
+                  break
+              if next_page in seen:
+                  sys.exit("Repeated quota page token")
+              seen.add(next_page)
+              params["pageToken"] = next_page
+          else:
+              sys.exit("Quota pagination incomplete")
+          print("Quota metric count (all pages):", len(metrics))
+          print("Quota pagination complete: True")
+          for metric in metrics:
+              name = metric.get("metric", "")
+              if not ("free_tier" in name and ("generate_content" in name or "search_grounding" in name)):
+                  continue
+              print(json.dumps({
+                  "metric": name,
+                  "limits": [{
+                      "unit": limit.get("unit"),
+                      "buckets": [{"effectiveLimit": bucket.get("effectiveLimit"),
+                                   "dimensions": bucket.get("dimensions", {})}
+                                  for bucket in limit.get("quotaBuckets", [])]
+                  } for limit in metric.get("consumerQuotaLimits", [])]
+              }, ensure_ascii=True))
+          # Test the actual IAM permissions rather than assuming a 403 is billing-related.
+          perms = request("Monitoring IAM permission probe", f"https://cloudresourcemanager.googleapis.com/v1/projects/{project}:testIamPermissions", {
+              **headers, "Content-Type": "application/json"
+          }, json.dumps({"permissions": ["monitoring.timeSeries.list", "monitoring.metricDescriptors.list", "serviceusage.services.use"]}).encode())
+          if perms is not None:
+              print("Granted diagnostic permissions:", perms.get("permissions", []))
           end = datetime.datetime.now(datetime.timezone.utc)
           start = end - datetime.timedelta(hours=24)
           for metric in ("serviceruntime.googleapis.com/quota/rate/net_usage", "serviceruntime.googleapis.com/api/request_count"):
