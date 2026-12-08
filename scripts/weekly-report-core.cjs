@@ -40,15 +40,36 @@ function validWeek(key){
  if(typeof key!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(key))return false;
  const t=Date.parse(key+'T12:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===key&&weekKey(new Date(t))===key;
 }
+// Only a completed, persisted central receipt can establish backlog counts.
+// Unavailable worker stages sometimes carry placeholder zeros; do not show
+// those as successful completion. Preserve the snapshot's age explicitly.
+function remainingWork(rows,now){
+ if(!Array.isArray(rows)||rows.length!==1)return null;
+ const r=rows[0],m=r?.metadata,slot=Date.parse(r?.entity_id),saved=Date.parse(r?.created_at),at=now.getTime();
+ if(!Number.isFinite(slot)||slot%10800000!==0||!Number.isFinite(saved)||saved<slot||saved>at||saved-slot>=10800000||!m||typeof m.run_id!=='string'||!m.run_id)return null;
+ const nat=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+ const t=m.review?.translation,a=m.audit,g=m.review?.goal_progress;
+ const translation=t?.status==='translations_saved'||t?.status==='already_checked'?nat(t.remainingMissing):null;
+ const audit=['saved_skill_audit','saved_partial_audit'].includes(a?.status)?nat(a.remaining):null;
+ const portfolio=g?.status==='checked'&&g.portfolio_saved===true&&nat(g.active)!==null&&g.portfolio?.reviewed===g.active;
+ const active=portfolio?g.active:null;
+ const scoped=portfolio?nat(g.portfolio.needs_scope):null;
+ const prepared=portfolio&&g.scope_receipt_status==='available'?nat(g.scope_prepared):null;
+ const packageCount=portfolio?nat(g.work_packages?.packages):null;
+ return {source:'geo_external_worker_summary',slot:new Date(slot).toISOString(),saved_at:new Date(saved).toISOString(),
+  stale:at-slot>21600000,translation_remaining:translation,audit_remaining:audit,goals_open:active,
+  goals_need_scope:scoped!==null&&scoped<=active?scoped:null,prepared_scopes:prepared!==null&&prepared<=active?prepared:null,work_packages:packageCount};
+}
 async function generateReport({read,getContent,now=new Date(),property='https://free-llm-api-1-didl.onrender.com/',business}){
  const content=await getContent();
  const bounded=async(suffix,limit)=>{
   try{const rows=await read(suffix);return Array.isArray(rows)&&rows.length<=limit?rows:null;}catch{return null;}
  };
- const [runs,opportunities,impact]=await Promise.all([
+ const [runs,opportunities,impact,workerReceipts]=await Promise.all([
   bounded('analysis_runs?select=run_type,status,started_at,finished_at,error&order=started_at.desc&limit=150',150),
   bounded('opportunities?select=title,priority,status,score&order=score.desc&limit=10',10),
-  business&&business.version===1?Promise.resolve(business):readImpact({slot:now.toISOString(),read,property}).catch(()=>null)
+  business&&business.version===1?Promise.resolve(business):readImpact({slot:now.toISOString(),read,property}).catch(()=>null),
+  bounded('audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&created_at=lte.'+encodeURIComponent(now.toISOString())+'&order=created_at.desc&limit=1',1)
  ]);
  const systems={};
  for(const [name,aliases] of Object.entries({'GEO':['full','geo'],'Market Radar':['radar','market_radar','market-radar'],'GSC':['gsc']})){
@@ -64,7 +85,11 @@ async function generateReport({read,getContent,now=new Date(),property='https://
  report.metrics.aiVisibility=Number.isSafeInteger(impact?.documented_ai_samples_28d)?{sampleSize:impact.documented_ai_samples_28d,cited:impact.documented_ai_cited_28d??null,windowDays:28,source:'manual_documented'}:null;
  report.metrics.leads=Number.isSafeInteger(impact?.recorded_leads_28d)?{recorded:impact.recorded_leads_28d,windowDays:28,tracking:impact.lead_tracking??{status:'unavailable',started_at:null,covered_days:null},causalProof:false}:null;
  report.metrics.opportunities=opportunities;
+ report.metrics.remainingWork=remainingWork(workerReceipts,now);
+ report.sources.remainingWork='geo_external_worker_summary';
  report.warnings=[];
+ if(!report.metrics.remainingWork)report.warnings.push('No verified central worker receipt available for remaining-work metrics');
+ else if(report.metrics.remainingWork.stale)report.warnings.push('Remaining-work metrics are from a central slot more than six hours old');
  if(!runs)report.warnings.push('Analysis run records unavailable');
  if(!report.metrics.gsc?.complete||!report.metrics.gsc?.comparable)report.warnings.push('GSC 28-day comparison incomplete or unavailable');
  if(!report.metrics.publishedLinks)report.warnings.push('Publication events unavailable');
@@ -116,4 +141,4 @@ async function persistWeek({read,generate,now=new Date(),clock=()=>new Date()}){
  if(!saved?.verified_at||canonical(saved.report)!==snapshot||Date.parse(saved.generated_at)!==Date.parse(row.generated_at))throw Error('weekly_verification_readback_failed');
  return {saved,idempotent};
 }
-module.exports={weekKey,validWeek,buildReport,generateReport,readWeek,persistWeek};
+module.exports={weekKey,validWeek,buildReport,generateReport,readWeek,persistWeek,remainingWork};
