@@ -83,6 +83,34 @@ function missingContentLinks(html,path,origin,publishedPaths){
  return inventoryContentLinks(html,path,origin).filter(p=>!published.has(p));
 }
 
+// Article citations must be displayed in the guide's reference panel.
+ // Serialized RSC content and script text are not visible references.
+function guideCitationFailures(html){
+ const articles=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
+  const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
+ }).filter(s=>s?.['@type']==='Article');
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ const panels=[...markup.matchAll(/<aside\b[^>]*\bclass="[^"]*\bservice-reference-panel\b[^"]*"[^>]*>([\s\S]*?)<\/aside>/gi)].map(m=>m[1]);
+ const visible=new Set();
+ const normalized=value=>{try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null}catch{return null}};
+ for(const panel of panels)for(const m of panel.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)){
+  if(!m[2].replace(/<[^>]*>/g,'').trim())continue;
+  const href=normalized(m[1].replace(/&amp;/g,'&'));if(href)visible.add(href);
+ }
+ const failures=[];
+ for(const article of articles){
+  if(article.citation===undefined)continue;
+  if(!Array.isArray(article.citation)){failures.push('invalid_citation_list');continue;}
+  const seen=new Set();
+  for(const source of article.citation){
+   const href=typeof source==='string'?normalized(source):null;
+   if(!href||!visible.has(href))failures.push('citation_not_visible');
+   if(href&&seen.has(href))failures.push('duplicate_citation');
+   if(href)seen.add(href);
+  }
+ }
+ return failures;
+}
 // Validate the actual rendered guide, not a model's schema suggestion.
 // Only published insight destinations are admitted as local guide links.
 function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingLinks=false}={}){
@@ -167,4 +195,4 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
+module.exports={guideCitationFailures,expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};

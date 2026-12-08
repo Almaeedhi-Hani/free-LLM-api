@@ -161,3 +161,22 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(smoke.match(/await verifyRevision\(read,expected\)/g)?.length===2);
  console.log('PASS live SEO waits for the intended deployed revision and verifies it before and after every strict scan');
 }
+
+{
+ const {guideCitationFailures}=require('./public-sitemap-audit.cjs');
+ const source='https://misa.gov.sa/example?a=1&b=2';
+ const schema=citation=>'<script type="application/ld+json">'+JSON.stringify({'@graph':[{'@type':'Article',citation}]})+'</script>';
+ const link='<a href="https://misa.gov.sa/example?a=1&amp;b=2">Source</a>';
+ const panel=body=>'<aside class="source-panel service-reference-panel">'+body+'</aside>';
+ assert.deepEqual(guideCitationFailures(schema([source])+panel(link)),[]);
+ assert.deepEqual(guideCitationFailures(schema([source])+link),['citation_not_visible']);
+ assert.deepEqual(guideCitationFailures(schema([source])+'<script>const hidden='+JSON.stringify(panel(link))+';</script>'),['citation_not_visible']);
+ assert.deepEqual(guideCitationFailures(schema([source,source])+panel(link)),['duplicate_citation']);
+ assert.deepEqual(guideCitationFailures(schema([source])+panel('<a href="'+source+'"></a>')),['citation_not_visible']);
+ assert.deepEqual(guideCitationFailures(schema(undefined)+panel(link)),[]);
+ assert.deepEqual(guideCitationFailures(schema(source)+panel(link)),['invalid_citation_list']);
+ const guide=fs.readFileSync('src/app/insights/[slug]/page.tsx','utf8');
+ assert(guide.includes('(page.verified_sources||[]).filter(source=>visibleReferences.includes(source))'));
+ assert(smoke.includes('guideCitationFailures(html)'));
+ console.log('PASS article schema citations require corresponding visible guide reference links; reject duplicate, hidden and invalid citations');
+}

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createReader,verifyRevision}=require("./check-public-copy.cjs");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -97,6 +97,9 @@ const canonicalBase = (
     else assert.equal(alternates.length,0,extra.path+' alternate destinations: '+alternates.join(', '));
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
+      const citationFailures=guideCitationFailures(html);
+      if(predeployLinkAudit&&citationFailures.length)console.warn('PRE-DEPLOY GUIDE CITATION FINDINGS '+JSON.stringify({path:extra.path,failures:citationFailures}));
+      else assert.equal(citationFailures.length,0,extra.path+' article citation visibility: '+citationFailures.join(', '));
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
     }else{
       // Published index pages must obey the same inventory as detail pages.
