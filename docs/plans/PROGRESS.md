@@ -280,3 +280,10 @@
 | التاريخ | المرحلة | نوع العمل | PR | النتيجة |
 | --- | --- | --- | --- | --- |
 | 2026-11-19 | 0 | توثيق الخطة ولقطة الأساس، تثبيت Git tag، Evals وBrowser ناجحان، إزالة bootstrap المؤقت، دمج المرحلة | [#165](https://github.com/Almaeedhi-Hani/free-LLM-api/pull/165) | **مكتملة**؛ merge `4b2b64f`، 6/6 فحوص على `a4a38a4`؛ لا تغيير إنتاجي |
+
+## 2026-12-09 — reconciliation against owner completion ledger #479 (not a final closure)
+
+- Current navigation registry has **7 hubs and 19 destinations**: the original 18 and the separate published-links screen. Prior seven-hub browser test counted only the original 18; this change expands its exact traversal to the published-links screen, and verifies each of the six archive replacement buttons in the existing isolated browser acceptance. Actual test result remains pending until CI succeeds.
+- #478: live bulk published-content selection/review/delete/preview qualification, run 48161697030. #484: live translation retry implementation, production acceptance run 48171754106 (83 sitemap paths, 178 total public-copy checks; no findings). #485: live comparable retry cohorts, production acceptance 48173455016. #487: merged dd8e1e437ff380813f9cc1b4798d6334fbf04a89 after 6/6 checks; deployed revision and report persistence require separate readback.
+- Historical phase 8: log retrieval for /api/cron-agent and /api/cron-unified on Render returned HTTP 503 on 2026-12-08 UTC. No zero-traffic claim is supported. The original plan's 30-day interval after successful previous phases is not established; retain all legacy code, routes, tables and rollback flags. No change to existing deployment, schedules, publication policy or provider limits in this PR.
+- #479 remains the canonical completion checklist. Historical checkboxes above preserve original evidence and are not rewritten as successful phase gates. No claim of final phase closure or actual live account/permission actions from local fixtures.

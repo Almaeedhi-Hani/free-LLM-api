@@ -359,6 +359,38 @@ const groups={
    assert.equal(await page.locator('header h1').count(),1,target+' heading');
    checkpoint('Rendered view and protected navigation: '+target);
   }
+  // The archive is a navigation-only inventory. Follow every actual
+  // replacement rather than assuming that merely rendering it proves access.
+  const legacyCalls=[];
+  const watchLegacy=r=>{if(/^\/api\/(?:cron-agent|cron-unified|admin\/market\/(?:analyze|radar))\/?$/.test(new URL(r.url()).pathname)&&r.method()!=='GET')legacyCalls.push(r.method()+' '+new URL(r.url()).pathname);};
+  page.on('request',watchLegacy);
+  try{
+   const targets=[
+    ['كلمات المحتوى القديمة','كلمات البحث السوقية'],
+    ['توصيات الأدلة المؤقتة','الفرص'],
+    ['عينات ظهور AI القديمة','SEO وظهور الذكاء الاصطناعي'],
+    ['أزرار تحليل السوق والرادار اليدوية السابقة','وكيل GEO'],
+    ['واجهات cron-agent / cron-unified القديمة','سجل التشغيل'],
+    ['اختصارات الإعدادات المكررة','الإعدادات']
+   ];
+   for(const [tool,label] of targets){
+    await navigate('الإعدادات');
+    const archive=page.locator('#admin-legacy-archive');
+    await archive.waitFor();
+    assert.equal(await archive.count(),1);
+    assert.equal(await archive.locator('article').count(),6);
+    assert.equal(await archive.getAttribute('open'),null,'Archive must start folded on each visit');
+    await archive.locator('summary').click();
+    const card=archive.locator('article').filter({has:page.getByRole('heading',{name:tool,exact:true})});
+    assert.equal(await card.count(),1,'Exactly one archived tool '+tool);
+    await card.getByRole('button',{name:/البديل المعتمد/}).click();
+    await page.locator('header h1').filter({hasText:label}).first().waitFor({timeout:16000});
+    if(label!=='الإعدادات')assert.equal(await archive.count(),0,'Archive must not be duplicated in replacement '+label);
+    checkpoint('Legacy replacement navigable: '+tool+' -> '+label);
+   }
+   assert.deepEqual(legacyCalls,[],'Archive navigation must not invoke a legacy execution endpoint');
+   checkpoint('Single closed archive, six working replacements and zero legacy execution requests');
+  }finally{page.off('request',watchLegacy);}
   await navigate('مركز المحتوى والأثر');
   // Missing GSC/lead credentials must not fabricate successful performance.
   const impact=await page.request.get(base+'/api/admin/content-impact?days=28',{headers});

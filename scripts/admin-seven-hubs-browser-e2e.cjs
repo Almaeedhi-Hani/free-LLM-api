@@ -7,7 +7,7 @@ const hubs=[
  {group:'الرئيسية',pages:['الرئيسية']},
  {group:'السوق والمنافسون',pages:['المنافسون','كلمات البحث السوقية','الأدلة ومصادر النتائج']},
  {group:'الفرص وخطة العمل',pages:['الفرص','الأهداف']},
- {group:'المحتوى والنشر',pages:['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع']},
+ {group:'المحتوى والنشر',pages:['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع','المحتوى المنشور: الروابط']},
  {group:'القياس والظهور',pages:['SEO وظهور الذكاء الاصطناعي']},
  {group:'طلبات العملاء',pages:['طلبات الباقات']},
  {group:'التشغيل والإعدادات',pages:['وكيل GEO','سجل التشغيل','الإعدادات','التواصل','إدارة الكوكيز','SEO والتكاملات']}
@@ -40,7 +40,7 @@ const hubs=[
    }
    console.log('PASS_GROUP',group.group,group.pages.length);
   }
-  assert.equal(seen.size,18,'All eighteen original subpages navigable');
+  assert.equal(seen.size,19,'All eighteen original subpages plus published links navigable');
   await page.setViewportSize({width:375,height:800});
   await page.getByRole('button',{name:'فتح القائمة'}).click();
   await page.locator('aside nav > div > button').filter({hasText:'السوق والمنافسون'}).first().click();
@@ -124,7 +124,7 @@ const hubs=[
   await page.setViewportSize({width:1360,height:850});
   await page.getByRole('button',{name:'تسجيل الخروج'}).click();
   await page.getByPlaceholder('المفتاح السري').waitFor();
-  console.log('PASS seven hubs / all 18 editable pages / mobile submenu / admin logout');
+  console.log('PASS seven hubs / all 18 original pages plus published links / mobile submenu / admin logout');
  }catch(e){
   await page.screenshot({path:'/tmp/admin-seven-hubs-browser-failure.png',fullPage:true}).catch(()=>{});
   console.error('ADMIN_HUB_BROWSER_FAIL',e?.message||e);
