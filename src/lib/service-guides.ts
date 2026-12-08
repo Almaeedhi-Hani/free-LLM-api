@@ -53,9 +53,9 @@ export const guides: Record<
       zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。",
     },
     budget: {
-      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد لا تعني اكتمال تأسيس المشروع كله.",
-      en: "Separate registration, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These timeframes do not cover the entire business setup.",
-      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述时限并不涵盖企业设立的全部流程。",
+      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
+      en: "Separate registration, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
+      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
