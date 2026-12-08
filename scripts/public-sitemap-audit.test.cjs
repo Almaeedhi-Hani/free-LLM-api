@@ -151,3 +151,13 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert.deepEqual(alternateFailures(render(home),'/en',origin,inventory),[]);
  console.log('PASS exact reciprocal alternate destinations, unavailable language suppression, duplicate and wrong-target rejection');
 }
+
+{
+ const live=fs.readFileSync('.github/workflows/seo-live-smoke.yml','utf8'),accept=fs.readFileSync('.github/workflows/production-readonly-acceptance.yml','utf8');
+ assert(live.includes('EXPECTED_DEPLOY_SHA: ${{ github.sha }}'));
+ assert(live.indexOf('run: node scripts/prod-readonly-acceptance.cjs')<live.indexOf('run: node scripts/check-public-seo.cjs')&&live.includes('run: node scripts/prod-readonly-acceptance.cjs'));
+ const section=accept.split('- name: Verify live multilingual pages and every indexed guide')[1].split('- name: Scan all live sitemap')[0];
+ assert(section.includes('EXPECTED_DEPLOY_SHA:')&&section.includes('github.sha')&&section.includes('inputs.expected_sha'));
+ assert(smoke.match(/await verifyRevision\(read,expected\)/g)?.length===2);
+ console.log('PASS live SEO waits for the intended deployed revision and verifies it before and after every strict scan');
+}

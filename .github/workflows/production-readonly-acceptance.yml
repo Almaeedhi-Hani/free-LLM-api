@@ -39,6 +39,7 @@ jobs:
           # PR reads the already-deployed revision, not the proposed fix. Report
           # old guide-link defects explicitly; candidate fixtures and post-deploy
           # checks retain strict link rejection. All other live checks stay strict.
+          EXPECTED_DEPLOY_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha || '' }}
           GUIDE_PREDEPLOY_LINK_AUDIT_ONLY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           SEO_TEST_BASE_URL: https://free-llm-api-1-didl.onrender.com
           SITE_URL: https://free-llm-api-1-didl.onrender.com
