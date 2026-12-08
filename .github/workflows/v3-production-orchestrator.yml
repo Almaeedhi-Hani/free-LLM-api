@@ -82,6 +82,17 @@ jobs:
           GEO_API_KEY: ${{ secrets.GEO_API_KEY }}
         run: node scripts/geo-central-worker.cjs --preflight
 
+  # Metadata-only shadow observation, isolated from production secrets and
+  # from provider execution. No new scheduler; no quota authorization.
+  gemini-quota-shadow:
+    needs: production-preflight
+    if: needs.production-preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.source == 'supabase' && inputs.external_workers && inputs.central_slot != '' && github.run_attempt == 1 && vars.V3_MASTER_PAUSED != 'true'
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/gemini-quota-wif-diagnostic.yml
+    with:
+      shadow: true
+
   # W02→W01→W03 preserve ordering, but each is allowed to fail independently.
   # Shared 15-minute clock; live work only at its old approved four-hour slot.
   market-radar:
