@@ -50,7 +50,13 @@ function alternateFailures(html,path,origin,publishedPaths){
  for(const [tag] of markup.matchAll(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)){
   const attrs=Object.fromEntries([...tag.matchAll(/\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/g)].map(m=>[m[1].toLowerCase(),(m[2]??m[3]??m[4]).replace(/&amp;/g,'&')]));
   if(!attrs.rel?.split(/\s+/).includes('alternate')||!attrs.hreflang)continue;
-  const lang=attrs.hreflang.toLowerCase();let href;
+  const lang=attrs.hreflang.toLowerCase();
+  // RootLayout advertises the locale-specific plain-text knowledge feed.
+  // This is a different media representation, not an HTML language alternate.
+  // Exclude only the explicit known feed; an arbitrary relative page still fails.
+  const feedLocale={'ar':'ar','en':'en','zh-hans':'zh'}[lang];
+  if(attrs.type==='text/plain'&&feedLocale&&attrs.href==='/llms/'+feedLocale+'.txt')continue;
+  let href;
   try{href=new URL(attrs.href).href;}catch{failures.push('invalid:'+lang+':'+(attrs.href===undefined?'missing_href':attrs.href.startsWith('/')?'relative_href':'malformed_href'));continue;}
   if(actual.has(lang))failures.push('duplicate:'+lang);
   actual.set(lang,href);
