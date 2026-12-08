@@ -574,3 +574,26 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(window(sample(4,undefined)).requests,4);
  console.log('PASS six candidate drain audit with unchanged four-call budget, cooldown and authorized seven-call translation accounting');
 }
+
+{
+ const {slaAuditRows,page}=require('../src/lib/telegram-ops-advanced-evidence.cjs');
+ const en='https://misa.gov.sa/sla/',ar='https://misa.gov.sa/ar/sla/';
+ const decode=s=>s.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+ const table=(header,rows)=>'<table><tr>'+header.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(x=>'<tr>'+x.map(y=>'<td>'+y+'</td>').join('')+'</tr>').join('')+'</table>';
+ const h=['Service Name','Service Execution Time'],r=[['Investment Registration','10 working days'],['Annual Registration Update','5 working days'],['Unrelated service','99 working days']];
+ const html=table(h,r);
+ assert.deepEqual(slaAuditRows(en,html,decode),['Investment Registration | 10 working days','Annual Registration Update | 5 working days']);
+ assert.deepEqual(slaAuditRows(ar,table(['اسم الخدمة','وقت تنفيذ الخدمة'],[['تسجيل الاستثمارات','10 أيام عمل'],['تحديث التسجيل السنوي','5 أيام عمل']]),decode),['تسجيل الاستثمارات | 10 أيام عمل','تحديث التسجيل السنوي | 5 أيام عمل']);
+ assert.deepEqual(slaAuditRows('https://misa.gov.sa/',html,decode),[]);
+ assert.deepEqual(slaAuditRows(en,table(['Other','Other'],r),decode),[]);
+ assert.deepEqual(slaAuditRows(en,table(h,[['Investment Registration'],['10 working days'],['Annual Registration Update','5 working days']]),decode),['Annual Registration Update | 5 working days']);
+ assert.deepEqual(slaAuditRows(en,table(h,[r[0],['Investment Registration','30 working days']]),decode),[]);
+ assert.deepEqual(slaAuditRows(en,html.replace('<table>','<table hidden>'),decode),[]);
+ assert.deepEqual(slaAuditRows(en,html.replace('<td>10 working days</td>','<td colspan="2">10 working days</td>'),decode),['Annual Registration Update | 5 working days']);
+ const request=async()=>new Response(html,{headers:{'content-type':'text/html; charset=utf-8'}});
+ Promise.all([page(en,request),page(en,request,true)]).then(([publication,audit])=>{
+  assert.deepEqual(publication,[]);
+  assert.deepEqual(audit,['Investment Registration | 10 working days','Annual Registration Update | 5 working days']);
+  console.log('PASS SLA exact service/time row extraction restricted to audit; no publication proof relaxation');
+ }).catch(e=>{console.error(e);process.exitCode=1});
+}
