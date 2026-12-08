@@ -1,0 +1,117 @@
+name: Gemini quota WIF read-only diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1450238423' && github.repository_owner_id == '90822811'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe identity and quota metadata (no inference)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, sys, urllib.parse, urllib.request, urllib.error
+
+          project = "gen-lang-client-0708117494"
+          number = "892693785262"
+          provider = f"projects/{number}/locations/global/workloadIdentityPools/invest-saudi-github/providers/github-actions"
+          account = f"gemini-quota-reader@{project}.iam.gserviceaccount.com"
+          service = "generativelanguage.googleapis.com"
+
+          def request(label, url, headers=None, body=None, required=False):
+              req = urllib.request.Request(url, data=body, headers=headers or {})
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as res:
+                      data = json.load(res)
+                      print(f"{label}: HTTP {res.status}")
+                      return data
+              except urllib.error.HTTPError as exc:
+                  reason = ""
+                  try:
+                      error = json.load(exc).get("error", {})
+                      if isinstance(error, dict):
+                          reason = error.get("status", "")
+                          details = error.get("details", [])
+                          if isinstance(details, list):
+                              reason += " " + " ".join(str(x.get("reason", "")) for x in details if isinstance(x, dict))
+                      elif isinstance(error, str):
+                          reason = error
+                  except Exception:
+                      pass
+                  print(f"{label}: HTTP {exc.code} {reason[:180]}")
+              except Exception as exc:
+                  print(f"{label}: {type(exc).__name__}")
+              if required:
+                  sys.exit(1)
+              return None
+
+          def with_query(url, params):
+              return url + ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+
+          def mask(value):
+              if not isinstance(value, str) or not value or "\n" in value or "\r" in value:
+                  sys.exit("Invalid credential response")
+              print("::add-mask::" + value, flush=True)
+              return value
+
+          oidc = request("GitHub OIDC", with_query(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"], {
+              "audience": "https://iam.googleapis.com/" + provider
+          }), {"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}, required=True)
+          subject = mask(oidc.get("value"))
+          exchange = request("Google STS", "https://sts.googleapis.com/v1/token", {
+              "Content-Type": "application/x-www-form-urlencoded"
+          }, urllib.parse.urlencode({
+              "audience": "//iam.googleapis.com/" + provider,
+              "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+              "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+              "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+              "subject_token": subject,
+              "scope": "https://www.googleapis.com/auth/cloud-platform",
+          }).encode(), required=True)
+          federated = mask(exchange.get("access_token"))
+          credentials = request("Service account impersonation", f"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{account}:generateAccessToken", {
+              "Authorization": "Bearer " + federated, "Content-Type": "application/json"
+          }, json.dumps({"scope": ["https://www.googleapis.com/auth/cloud-platform"], "lifetime": "600s"}).encode(), required=True)
+          token = mask(credentials.get("accessToken"))
+          headers = {"Authorization": "Bearer " + token}
+          quota = request("Service Usage quota metadata", with_query(f"https://serviceusage.googleapis.com/v1beta1/projects/{number}/services/{service}/consumerQuotaMetrics", {"view":"FULL","pageSize":100}), headers)
+          if quota is not None:
+              metrics = quota.get("metrics", [])
+              print("Quota metric count in first page:", len(metrics))
+              print("Further pages:", bool(quota.get("nextPageToken")))
+              for metric in metrics:
+                  print(json.dumps({
+                      "metric": metric.get("metric"),
+                      "limits": [{
+                          "unit": limit.get("unit"),
+                          "buckets": [{"effectiveLimit": bucket.get("effectiveLimit"),
+                                       "dimensions": {k:v for k,v in bucket.get("dimensions", {}).items() if k in ("model", "model_id", "region", "location")}}
+                                      for bucket in limit.get("quotaBuckets", [])[:20]]
+                      } for limit in metric.get("consumerQuotaLimits", [])[:20]]
+                  }, ensure_ascii=True))
+          end = datetime.datetime.now(datetime.timezone.utc)
+          start = end - datetime.timedelta(hours=24)
+          for metric in ("serviceruntime.googleapis.com/quota/rate/net_usage", "serviceruntime.googleapis.com/api/request_count"):
+              result = request("Cloud Monitoring " + metric, with_query(f"https://monitoring.googleapis.com/v3/projects/{project}/timeSeries", {
+                  "filter": f'metric.type = "{metric}" AND resource.labels.service = "{service}"',
+                  "interval.startTime": start.isoformat().replace("+00:00","Z"),
+                  "interval.endTime": end.isoformat().replace("+00:00","Z"),
+                  "view": "HEADERS",
+                  "pageSize": 100
+              }), headers)
+              if result is not None:
+                  series = result.get("timeSeries", [])
+                  print("Series in first page:", len(series), "Further pages:", bool(result.get("nextPageToken")))
+                  print("Metric label keys:", sorted({key for s in series for key in s.get("metric", {}).get("labels", {})}))
+                  print("Resource label keys:", sorted({key for s in series for key in s.get("resource", {}).get("labels", {})}))
+          billing = request("Project billing status (optional read)", f"https://cloudbilling.googleapis.com/v1/projects/{project}/billingInfo", headers)
+          if billing is not None:
+              print("billingEnabled:", billing.get("billingEnabled", "unknown"))
+          print("Diagnostic only: no Gemini inference, no database writes, no quota renewal. Missing or incomplete evidence is not zero usage.")
+          PY
