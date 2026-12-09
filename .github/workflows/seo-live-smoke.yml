@@ -1,19 +1,16 @@
 name: Live SEO and expanding GEO sitemap smoke
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/check-public-seo.cjs'
-      - 'scripts/public-sitemap-audit.cjs'
-      - '.github/workflows/seo-live-smoke.yml'
+  # The push-triggered Production read-only acceptance already checks
+  # every SEO route plus public copy. Keep a manual diagnostic instead
+  # of launching a second identical live crawl on the same release.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: geo-seo-live-smoke
+  group: production-readonly-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
