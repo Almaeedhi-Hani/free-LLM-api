@@ -51,6 +51,7 @@ export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:
   <p className="mt-2 text-xs text-slate-500">{available?'سجل تسليم المهام متاح.':'تسليم المهام غير متاح حاليًا، ولن تُنشأ تذكرة بصورة صامتة.'}</p>
   <p className="mt-2 text-xs text-slate-600">{completions===null?'تعذر التحقق من سجل الإنجاز؛ لا يمكن تأكيد عدد المتبقي.':`متبقية: ${pending.length} · منفذة بتحقق إنتاجي: ${completed.length}`}</p>
   {completed.length>0&&<div className="mt-3 space-y-2">{completed.map(item=>{const proof=completions!.find(c=>c.item_id===item.id)!;return <div key={item.id} className="rounded-xl border border-slate-200 p-3 text-sm"><span className="font-semibold text-emerald-700">منفذة بتحقق إنتاجي</span> · {item.title} · <a className="text-blue-700 underline" href={'https://github.com/Almaeedhi-Hani/free-LLM-api/pull/'+proof.pr} target="_blank" rel="noopener noreferrer">PR #{proof.pr}</a></div>})}</div>}
+  {completions===null&&<p className="mt-3 text-xs text-amber-800" role="status">الحالة غير مؤكدة: القائمة التالية هي سجلات المقترحات المعلقة في المصدر، وليست حصرًا للمهام غير المنجزة.</p>}
   <div className="mt-4 space-y-3">
    {pending.map(item=>{
     const saved=history.find(x=>x.item_id===item.id);
@@ -63,10 +64,10 @@ export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:
      <div className="flex items-center gap-2">
       {saved?.status==='issue_open'&&saved.github_issue_url?.startsWith('https://github.com/')?
        <div className="flex flex-wrap items-center gap-2">
-        <a className="btn-secondary text-xs" href={saved.github_issue_url} rel="noopener noreferrer" target="_blank">تذكرة GitHub #{saved.github_issue_number} — {saved.render_deploy_status==='verified'?'نُفذت ونُشرت':saved.github_pr_state==='merged'?'مُدمجة بانتظار تحقق النشر':'بانتظار التنفيذ'}</a>
+        <a className="btn-secondary text-xs" href={saved.github_issue_url} rel="noopener noreferrer" target="_blank">تذكرة GitHub #{saved.github_issue_number} — {saved.render_deploy_status==='verified'?'PR منشور — إثبات إنجاز المهمة معلق':saved.github_pr_state==='merged'?'مُدمجة بانتظار تحقق النشر':'بانتظار التنفيذ'}</a>
         {saved.github_pr_url&&saved.github_pr_url.startsWith('https://github.com/Almaeedhi-Hani/free-LLM-api/pull/')&&
          <a className="text-xs text-blue-700 underline" href={saved.github_pr_url} target="_blank" rel="noopener noreferrer">PR #{saved.github_pr_number} · {saved.github_pr_state==='merged'?'مدمج':saved.github_pr_state==='open'?'قيد المراجعة':'مغلق'}</a>}
-        {saved.render_deploy_status==='verified'?<span className="text-xs font-semibold text-emerald-700">تم التحقق من وصول PR إلى إصدار Render</span>:
+        {saved.render_deploy_status==='verified'?<span className="text-xs font-semibold text-emerald-700">تم التحقق من وصول PR إلى إصدار Render؛ لا يوجد إثبات قبول مطابق للمهمة بعد.</span>:
          saved.github_pr_state==='merged'?<span className="text-xs text-amber-800">الدمج مثبت؛ النشر لم يتأكد</span>:
          saved.github_observation==='unavailable'?<span className="text-xs text-amber-800">تعذر التحقق المباشر من GitHub</span>:null}
        </div>:
@@ -76,7 +77,7 @@ export default function TechnicalTaskBoard({secret,items,onOpenDetails}:{secret:
      </div>
     </article>;
    })}
-   {!pending.length&&<p className="text-sm text-slate-500">لا توجد مهام تقنية جديدة تنتظر التسليم.</p>}
+   {completions!==null&&!pending.length&&<p className="text-sm text-slate-500">لا توجد مهام تقنية جديدة تنتظر التسليم.</p>}
   </div>
   <button type="button" className="mt-3 text-sm text-blue-700 underline" onClick={onOpenDetails}>معاينة تفاصيل المقترحات والمراجع</button>
  </section>;
