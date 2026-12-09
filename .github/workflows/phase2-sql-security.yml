@@ -37,3 +37,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/phase2-security.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/geo-atomic-publication-proof.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/geo-gemini-quota-reservation.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/weekly-report-service-role.sql
