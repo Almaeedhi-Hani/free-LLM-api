@@ -200,6 +200,28 @@ console.log('PASS legacy goal-specific evidence contracts preserve goals and do 
 }
 
 {
+ const at='2026-12-07T11:00:00Z',updated='2026-12-06T00:00:00Z',now=Date.parse('2026-12-07T11:30:00Z');
+ const goals=[
+  guideGoal('low-source','Verify official fee source',{priority:'medium',updated_at:updated,created_at:updated}),
+  guideGoal('high-technical','Audit internal links for registration',{priority:'high',updated_at:updated,created_at:updated}),
+  guideGoal('critical-source','Verify official capital rules',{priority:'critical',updated_at:updated,created_at:updated}),
+  guideGoal('high-source','Verify official document list',{priority:'high',updated_at:updated,created_at:updated}),
+  guideGoal('high-source-extra','Verify official renewal rules',{priority:'high',updated_at:updated,created_at:updated})
+ ];
+ const p=reviewGoalPortfolio(goals,new Map(goals.map(g=>[g.id,milestone])),[],x=>x,3,[],now,[{
+  entity_id:'2026-12-07:registration',actor:'owner_directed_planning',created_at:at,metadata:{id:'registration',version:1,state:'grouped_execution_plan',goal_closed:false,public_content_changed:false,checked_at:at,members:goals.slice(0,2).map(g=>({id:g.id,title:g.title,updated_at:g.updated_at}))}
+ }]);
+ assert.equal(p.reviewQueue[0].goal_id,'critical-source');
+ assert(p.reviewQueue.some(q=>q.goal_id==='high-technical'&&q.work_package==='registration'));
+ assert(!p.reviewQueue.some(q=>q.goal_id==='low-source'));
+ assert.equal(p.reviewQueue.filter(q=>q.lane==='research_verification').length,2);
+ assert(p.reviewQueue.every(q=>q.can_close===false&&q.requires_human===true));
+ assert.equal(p.totals.reviewed,5);
+ assert.equal(p.totals.needs_scope,5);
+ console.log('PASS cross-lane goal priority reserves packages for higher-priority work while retaining lane limits and no automatic closure');
+}
+
+{
  const expanded=receipt(1000,8,296);
  Object.assign(expanded.metadata.review.translation,{request_budget:7,drain_selection_cap:12,requests:7,selected:12});
  Object.assign(expanded.metadata.audit,{request_budget:4,selection_cap:6,selected:6,reviewed:6,repaired:0,uncertain:6,remaining:371,readyRemaining:357,cooldownRemaining:14});
