@@ -220,3 +220,20 @@ console.log('PASS legacy goal-specific evidence contracts preserve goals and do 
  assert.equal(p.totals.needs_scope,5);
  console.log('PASS cross-lane goal priority reserves packages for higher-priority work while retaining lane limits and no automatic closure');
 }
+
+{
+ const expanded=receipt(1000,8,296);
+ Object.assign(expanded.metadata.review.translation,{request_budget:7,drain_selection_cap:12,requests:7,selected:12});
+ Object.assign(expanded.metadata.audit,{request_budget:4,selection_cap:6,selected:6,reviewed:6,repaired:0,uncertain:6,remaining:371,readyRemaining:357,cooldownRemaining:14});
+ const h=processingHistory([expanded],now);
+ assert.deepEqual(h.translation,[1,8,0,7,296]);assert.deepEqual(h.audit,[1,6,0,6,4,371]);assert.deepEqual(h.attempts,[7,4]);assert.deepEqual(h.unknown,[0,0]);assert.deepEqual(h.queue,[357,14]);
+ const invalid=structuredClone(expanded);invalid.metadata.review.translation.request_budget=4;invalid.metadata.audit.request_budget=3;
+ const rejected=processingHistory([invalid],now);
+ assert.equal(rejected.translation,null);assert.equal(rejected.audit,null);assert.deepEqual(rejected.unknown,[1,1]);
+ const over=structuredClone(expanded);over.metadata.review.translation.requests=8;over.metadata.audit.reviewed=7;
+ const rejectedOver=processingHistory([over],now);
+ assert.equal(rejectedOver.translation,null);assert.equal(rejectedOver.audit,null);assert.deepEqual(rejectedOver.unknown,[1,0]);
+ const normalDrain=structuredClone(expanded);Object.assign(normalDrain.metadata.review.translation,{request_budget:4,drain_selection_cap:9,requests:4,selected:9});
+ assert.deepEqual(processingHistory([normalDrain],now).translation,[1,8,0,4,296]);
+ console.log('PASS historical processing counts recognize approved 4/7-request translation and 4/6-slot audit allocations; invalid or excessive receipts stay unknown');
+}

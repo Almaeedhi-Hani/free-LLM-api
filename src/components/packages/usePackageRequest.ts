@@ -1,10 +1,11 @@
 "use client";
 import {useState} from "react";
-import {packageOffers,packageGroups,type PackageLocale} from "@/lib/package-offers";
+import {packageOffers,packageGroups,packageOfferBySlug,type PackageLocale} from "@/lib/package-offers";
 import {catalog,words,editorialLabels,start,type License} from "@/lib/packages/request-catalog";
 
-export function usePackageRequest(lang:PackageLocale) {
-const t=words[lang];const [license,setLicense]=useState<License|null>(null);const [offerIndex,setOfferIndex]=useState(0);const [step,setStep]=useState(0);const [form,setForm]=useState(start);const [error,setError]=useState(false);const [submitting,setSubmitting]=useState(false);const [submitError,setSubmitError]=useState("");const [savedReference,setSavedReference]=useState("");const [website,setWebsite]=useState("");
+export function usePackageRequest(lang:PackageLocale,initialOffer?:string) {
+const initial=packageOfferBySlug(initialOffer), initialIndex=initial?catalog[initial.group].offers.findIndex(o=>o.id===initial.id):-1;
+const t=words[lang];const [license,setLicense]=useState<License|null>(initial&&initialIndex>=0?initial.group:null);const [offerIndex,setOfferIndex]=useState(Math.max(0,initialIndex));const [step,setStep]=useState(0);const [form,setForm]=useState(start);const [error,setError]=useState(false);const [submitting,setSubmitting]=useState(false);const [submitError,setSubmitError]=useState("");const [savedReference,setSavedReference]=useState("");const [website,setWebsite]=useState("");
 const group=catalog[license||"services"];const offer=group.offers[offerIndex]||group.offers[0];const selectedPackage=license ? packageOffers.find(o=>o.slug===license+"-"+offer.id) : null;const groupCopy=license ? packageGroups.find(g=>g.id===license)?.description[lang] : null;const labels=editorialLabels[lang];const update=(key:keyof typeof start,value:string)=>setForm(f=>({...f,[key]:value}));
 const valid=!!(form.name.trim()&&form.phone.trim()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email));
 async function submitRequest(){

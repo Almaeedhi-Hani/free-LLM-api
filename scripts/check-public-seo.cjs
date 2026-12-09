@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createReader,verifyRevision}=require("./check-public-copy.cjs");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,packageOfferLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -97,6 +97,9 @@ const canonicalBase = (
     else assert.equal(alternates.length,0,extra.path+' alternate destinations: '+alternates.join(', '));
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
+      const citationFailures=guideCitationFailures(html);
+      if(predeployLinkAudit&&citationFailures.length)console.warn('PRE-DEPLOY GUIDE CITATION FINDINGS '+JSON.stringify({path:extra.path,failures:citationFailures}));
+      else assert.equal(citationFailures.length,0,extra.path+' article citation visibility: '+citationFailures.join(', '));
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
     }else{
       // Published index pages must obey the same inventory as detail pages.
@@ -104,6 +107,13 @@ const canonicalBase = (
       if(!predeployLinkAudit)assert.equal(links.length,0,extra.path+' links outside published inventory: '+links.join(', '));
       if(links.length)guideFindings.push({path:extra.path,missing:links});hubChecks++;
     }
+  }
+  // Three representative direct selections cover each locale and each offer group.
+  // The all-ten selection mapping is separately verified in package fixtures.
+  for(const [path,slug] of [['/packages','services-branch'],['/en/packages','trading-add'],['/zh/packages','professional-scratch']]){
+    const html=await read(path+'?offer='+slug),failures=packageOfferLinkFailures(html,path,canonicalBase,slug);
+    if(predeployLinkAudit&&failures.length)console.warn('PRE-DEPLOY PACKAGE OFFER FINDINGS '+JSON.stringify({path,slug,failures}));
+    else assert.equal(failures.length,0,path+' offer deep link '+slug+': '+failures.join(', '));
   }
   console.log('PASS '+hubChecks+' published insight hubs: content link inventory checked');
   if(guideFindings.length)console.warn('PRE-DEPLOY LIVE LINK FINDINGS (old revision; strict candidate and post-deploy checks remain required): '+JSON.stringify(guideFindings));

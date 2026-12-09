@@ -83,6 +83,60 @@ function missingContentLinks(html,path,origin,publishedPaths){
  return inventoryContentLinks(html,path,origin).filter(p=>!published.has(p));
 }
 
+// Audit selected package HTML, not merely a URL string in a JSON-LD script.
+function packageOfferLinkFailures(html,path,origin,slug){
+ const schema=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
+  const j=JSON.parse(m[1]);return Array.isArray(j?.['@graph'])?j['@graph']:[j];
+ });
+ const items=schema.filter(s=>s?.['@type']==='CollectionPage').flatMap(s=>s.mainEntity?.itemListElement||[]);
+ const destination=new URL(path,origin).href+'?offer='+slug+'#'+slug;
+ const item=items.find(s=>s.url===destination&&s.item?.offers?.url===destination);
+ if(!item)return ['offer_destination_missing'];
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ // The selected detail is nested in the package-page section, so an outer
+ // section match can consume it. Locate the exact opening tag independently.
+ const opening=[...markup.matchAll(/<section\b[^>]*>/gi)].filter(m=>m[0].includes('id="'+slug+'"')&&m[0].includes('class="license-detail"'));
+ if(opening.length!==1)return ['offer_detail_missing'];
+ const body=markup.slice(opening[0].index+opening[0][0].length).split('</section>')[0];
+ const decode=s=>String(s).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#x27;|&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\s+/g,' ').trim();
+ const plain=decode(body.replace(/<[^>]*>/g,' '));
+ const failures=[];for(const field of [item.item.name,item.item.description,item.item.offers.description])if(typeof field!=='string'||!field||!plain.includes(decode(field)))failures.push('offer_copy_mismatch');
+ const price=(body.match(/<strong\b[^>]*class="license-big-price"[^>]*>([\s\S]*?)<\/strong>/)||[])[1]||'';
+ const numeric=price.replace(/<[^>]*>/g,'').replace(/[^0-9]/g,'');
+ if(!numeric||Number(numeric)!==item.item.offers.price||item.item.offers.priceCurrency!=='SAR')failures.push('offer_price_mismatch');
+ const canonical=(html.match(/<link rel="canonical" href="([^"]+)"/)||[])[1];
+ if(canonical!==new URL(path,origin).href)failures.push('offer_canonical_mismatch');
+ return failures;
+}
+
+// Article citations must be displayed in the guide's reference panel.
+ // Serialized RSC content and script text are not visible references.
+function guideCitationFailures(html){
+ const articles=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
+  const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
+ }).filter(s=>s?.['@type']==='Article');
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ const panels=[...markup.matchAll(/<aside\b[^>]*\bclass="[^"]*\bservice-reference-panel\b[^"]*"[^>]*>([\s\S]*?)<\/aside>/gi)].map(m=>m[1]);
+ const visible=new Set();
+ const normalized=value=>{try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null}catch{return null}};
+ for(const panel of panels)for(const m of panel.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)){
+  if(!m[2].replace(/<[^>]*>/g,'').trim())continue;
+  const href=normalized(m[1].replace(/&amp;/g,'&'));if(href)visible.add(href);
+ }
+ const failures=[];
+ for(const article of articles){
+  if(article.citation===undefined)continue;
+  if(!Array.isArray(article.citation)){failures.push('invalid_citation_list');continue;}
+  const seen=new Set();
+  for(const source of article.citation){
+   const href=typeof source==='string'?normalized(source):null;
+   if(!href||!visible.has(href))failures.push('citation_not_visible');
+   if(href&&seen.has(href))failures.push('duplicate_citation');
+   if(href)seen.add(href);
+  }
+ }
+ return failures;
+}
 // Validate the actual rendered guide, not a model's schema suggestion.
 // Only published insight destinations are admitted as local guide links.
 function auditGuideMarkup(html,path,canonicalBase,publishedPaths,{reportMissingLinks=false}={}){
@@ -137,7 +191,7 @@ function contextualLinkFailures(evidence,path){
  const prefix=path.startsWith('/en/')?'/en':path.startsWith('/zh/')?'/zh':'';
  const local=path.slice(prefix.length);
  const expected=local==='/services/company-formation'?[['prepare','/services/misa-license'],['budget','/packages'],['answer','/services/corporate-banking']]:
-  local==='/services/misa-license'?[['budget','/services/company-formation'],['insight','/services/premium-residency']]:[];
+  local==='/services/misa-license'?[['budget','/services/company-formation'],['insight','/services/premium-residency'],['insight','/services/corporate-banking']]:[];
  const links=evidence.contextual||[];
  return expected.filter(([field,route])=>links.filter(l=>l.field===field&&l.path===prefix+route&&typeof l.anchor==='string'&&l.anchor.trim()).length!==1).map(([field,route])=>'contextual:'+field+':'+prefix+route);
 }
@@ -167,4 +221,4 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
+module.exports={packageOfferLinkFailures,guideCitationFailures,expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};

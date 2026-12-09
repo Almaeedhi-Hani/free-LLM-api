@@ -46,16 +46,21 @@ export const guides: Record<
         en: "Foreign company records and financial statements, or documents for an eligible alternative route, as specified in the application.",
         zh: "外国公司登记及财务资料，或符合条件的替代途径材料，以申请系统要求为准。",
       },
+      {
+        ar: "راجع قائمة الوثائق الخاصة بالنشاط ومسار التسجيل في بوابة الوزارة، وطابق أسماء الملاك وبيانات الكيان مع المستندات قبل تقديم الطلب إلكترونيًا.",
+        en: "Check the activity- and registration-specific document list in the Ministry portal. Match shareholder and entity details against the records before submitting the application online.",
+        zh: "在投资部在线平台核对适用于所选活动和登记途径的材料清单，确认股东及实体信息与文件一致后在线提交申请。",
+      },
     ],
     insight: {
-      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه.",
-      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route.",
-      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。",
+      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، دون افتراض أن إشعار التسجيل يضمن فتح الحساب.",
+      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; registration does not guarantee account opening.",
+      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；投资登记不保证开户成功。",
     },
     budget: {
-      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
-      en: "Separate registration, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
-      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
+      ar: "تحدد الوزارة مبلغ رسوم التسجيل أو التحديث السنوي عند الموافقة على الطلب؛ راجع إشعار المبلغ والمهلة المحددة للسداد. افصل رسوم التسجيل الحكومية عن أتعاب الاستشارة وتأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
+      en: "The Ministry determines the registration or annual update fee when approving the application; check the payment notice and deadline. Keep government registration charges separate from advisory fees, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
+      zh: "投资部在批准申请时确定投资登记或年度更新费用；请核对缴费通知及期限。政府登记费用应与咨询服务费、公司设立、翻译、认证及行业许可费用分开核算。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
@@ -68,6 +73,14 @@ export const guides: Record<
       zh: "不存在适用于所有业务的统一规则。有些业务允许外资全资持有，另一些设有合作伙伴条件或特别审批要求。",
     },
     references: [
+      {
+        label: "MISA · Electronic application and user guides",
+        url: "https://misa.gov.sa/activities/e-services/",
+      },
+      {
+        label: "MISA · Registration terms (fee notification)",
+        url: "https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration",
+      },
       {
         label: "MISA · Investor FAQ",
         url: "https://misa.gov.sa/frequently-asked-questions/",
@@ -133,25 +146,25 @@ export const guides: Record<
   "corporate-banking": {
     prepare: [
       {
-        ar: "السجل ووثائق التأسيس والعنوان وبيانات المفوض بالتوقيع.",
-        en: "Commercial registration, incorporation records, address and authorised signatory details.",
-        zh: "商业注册、公司设立文件、地址及授权签字人资料。",
+        ar: "للشركة المقيمة في السعودية: السجل التجاري وعقد التأسيس أو النظام الأساس وملاحقه، وهوية المدير والتحقق من أعضاء المجلس والملاك بحسب الشكل القانوني، ومستند التفويض وهويات المخولين بإدارة الحساب. وتوجد متطلبات أو استثناءات خاصة لبعض الكيانات.",
+        en: "For a company resident in Saudi Arabia: commercial registration, constitutional documents and annexes, manager identification, board and owner verification as applicable to the legal form, authorisation and IDs of account operators. Some entity types have additional requirements or exceptions.",
+        zh: "对于沙特居民公司：商业登记、公司设立章程及附件、负责人身份证明、按实体形式核验董事和所有人，以及账户操作授权与人员身份证明。部分实体另有要求或例外。",
       },
       {
-        ar: "هيكل الملكية حتى المستفيد الحقيقي وطبيعة النشاط ومصدر الأموال والتعاملات المتوقعة.",
-        en: "Ownership chain to the beneficial owner, business purpose, source of funds and expected transactions.",
-        zh: "直至实际受益人的股权结构、业务目的、资金来源及预期交易。",
+        ar: "جهز بيانات هيكل الملكية والمستفيد الحقيقي من الأشخاص الطبيعيين، والغرض من الحساب ومصدر الأموال والتعاملات المتوقعة بحسب تقييم المخاطر. يتحقق البنك من الهوية والصلاحيات ولا يكتفي بمجرد إقرار العميل.",
+        en: "Prepare the ownership chain to the natural-person beneficial owner, purpose of the account, source of funds and expected transactions according to risk. The bank verifies identity and authority rather than relying solely on a customer declaration.",
+        zh: "按风险评估准备直至自然人实际受益人的股权结构、开户目的、资金来源及预期交易资料。银行须核验身份和权限，不能仅依赖客户声明。",
       },
     ],
     insight: {
-      ar: "ملف مصرفي واضح يبدأ بتطابق اسم الكيان ونشاطه والملاك والمفوضين بين المستندات. وقد تختلف قواعد الشركة المقيمة عن الشركة الأجنبية غير المقيمة؛ لذلك يُحدد مسار الحساب قبل إرسال الطلب.",
-      en: "A clear bank file aligns the entity name, activities, owners and signatories across all documents. Resident companies and non-resident foreign entities may follow different rules, so establish the account route first.",
-      zh: "清晰的开户资料须确保各文件中的实体名称、业务、所有人及签字人一致。本地居民公司与非居民外国实体的规则可能不同，应先确认适用开户路径。",
+      ar: "ملف مصرفي واضح يبدأ بتطابق اسم الكيان ونشاطه والملاك والمفوضين. تميز قواعد البنك المركزي بين الشركات المقيمة (300.1.3) والكيانات غير المقيمة (300.2). للشركات غير الخليجية وغير المصرفية التي لا تملك عقودًا أو مشاريع في المملكة قيود واستثناءات محددة؛ أما المسار المرتبط بعقد أو مشروع فيخضع لشروطه ومدته. لا تُعمم وثائق الشركة المقيمة على هذه المسارات.",
+      en: "A clear bank file aligns the entity name, activities, owners and signatories. SAMA distinguishes resident companies (Rule 300.1.3) from non-resident entities (Rule 300.2). Non-GCC, non-bank companies without Saudi contracts or projects face specific restrictions and exceptions; contract or project accounts have their own conditions and duration. Resident-company documentation is not a universal checklist.",
+      zh: "开户资料中的实体名称、业务、所有人及签字人须一致。沙特央行区分居民公司（规则300.1.3）与非居民实体（规则300.2）。在沙特无合同或项目的非海合会、非银行公司受专门限制及例外条款约束；合同或项目账户另有适用条件及期限。居民公司的材料清单不能通用于其他途径。",
     },
     budget: {
-      ar: "اسأل البنك عن الحد الأدنى للرصيد ورسوم الحساب والتحويلات والقنوات الرقمية، وافصلها عن أتعاب تجهيز الملف. اكتمال الأوراق لا يلغي فحص الامتثال أو يضمن قبول الطلب.",
-      en: "Ask the bank about minimum balances, account charges, transfers and digital services, separately from document-preparation fees. Complete paperwork does not replace compliance checks or guarantee approval.",
-      zh: "向银行核实最低余额、账户、转账及数字服务费用，并与材料准备服务费区分。材料齐全不能替代合规审查，也不保证获得批准。",
+      ar: "اسأل البنك عن الحد الأدنى للرصيد ورسوم الحساب والتحويلات والقنوات الرقمية. افصل الرسوم البنكية وأي رسوم حكومية مستحقة عن أتعاب الاستشارة وتجهيز الملف. اكتمال الأوراق لا يلغي فحص الامتثال؛ القرار النهائي للبنك ولا ضمان للقبول أو مدة فتح الحساب.",
+      en: "Ask the bank about minimum balances, account charges, transfers and digital services. Keep bank charges and any applicable government fees separate from advisory and document-preparation fees. Complete paperwork does not replace compliance checks; the bank makes the final decision, with no guarantee of approval or opening time.",
+      zh: "向银行核实最低余额、账户、转账及数字服务费用。银行费用及任何适用的政府收费与咨询和材料准备服务费分开。材料齐全不能替代合规审查；最终由银行决定，不保证批准或开户时间。",
     },
     q: {
       ar: "هل يمكن ضمان فتح الحساب عن بُعد؟",
@@ -165,11 +178,15 @@ export const guides: Record<
     },
     references: [
       {
-        label: "SAMA · Rules for bank accounts",
-        url: "https://rulebook.sama.gov.sa/en/account-opening-rules",
+        label: "SAMA · Resident companies (300.1.3)",
+        url: "https://rulebook.sama.gov.sa/en/30013-resident-companies",
       },
       {
-        label: "SAMA · Beneficial owner identification",
+        label: "SAMA · Non-resident entities (300.2)",
+        url: "https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons",
+      },
+      {
+        label: "SAMA · Risk-based due diligence and beneficial owner identification",
         url: "https://rulebook.sama.gov.sa/en/entiresection/3634",
       },
     ],
