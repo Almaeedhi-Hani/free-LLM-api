@@ -86,14 +86,14 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
   const fields=[...guide.prepare.map(x=>['prepare',x[lang]]),['budget',guide.budget[lang]],['answer',guide.a[lang]],['insight',guide.insight[lang]]];
   const html=fields.map(([field,copy])=>{const parts=contextualServiceParts(slug,lang,field,copy);assert.equal(parts.map(p=>p.text).join(''),copy);return parts.map(p=>p.route?'<a data-service-context="'+field+'" href="'+prefix+p.route+'">'+p.text+'</a>':p.text).join('');}).join('\n');
   const path=prefix+'/services/'+slug,ev=coreLinkEvidence(html,path,origin);
-  assert.equal(ev.contextual.length,slug==='company-formation'?3:2);
+  assert.equal(ev.contextual.length,3);
   assert.equal(contextualLinkFailures(ev,path).length,0);
   assert(contextualLinkFailures({...ev,contextual:ev.contextual.slice(1)},path).length>0);
   assert(contextualLinkFailures({...ev,contextual:ev.contextual.map(x=>({...x,anchor:''}))},path).length>0);
  }
  assert(!contextualServiceParts('company-formation','en','prepare','Changed copy').some(p=>p.route));
  assert(!contextualServiceParts('company-formation','en','prepare','investment registration and investment registration').some(p=>p.route));
- console.log('PASS 15 localized contextual links, exact text preservation, missing and empty anchor rejection');
+ console.log('PASS 18 localized contextual links, exact text preservation, missing and empty anchor rejection');
 }
 
 {
@@ -214,4 +214,16 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  }
  for(const url of ['https://rulebook.sama.gov.sa/en/30013-resident-companies','https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons','https://rulebook.sama.gov.sa/en/entiresection/3634'])assert(bank.references.some(r=>r.url===url));
  console.log('PASS banking guidance distinguishes resident/non-resident routes, risk-based ownership checks, fee separation and no approval/time guarantees in AR/EN/ZH');
+}
+
+{
+ const ts=require('typescript'),vm=require('node:vm'),exports={};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
+ const misa=exports.guides['misa-license'];
+ for(const [lang,portal,fee,bank] of [['ar','إلكترونيًا','أتعاب الاستشارة','دون افتراض'],['en','online','advisory fees','does not guarantee'],['zh','在线提交','咨询服务费','不保证']]){
+  assert.equal(misa.prepare.length,3);assert(misa.prepare[2][lang].includes(portal));assert(misa.budget[lang].includes(fee));assert(misa.insight[lang].includes(bank));
+  assert(misa.budget[lang].includes('10')&&misa.budget[lang].includes('5'));
+ }
+ for(const url of ['https://misa.gov.sa/activities/e-services/','https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'])assert(misa.references.some(r=>r.url===url));
+ console.log('PASS registration application checklist, notification-based fees and non-guaranteed bank preparation in AR/EN/ZH');
 }

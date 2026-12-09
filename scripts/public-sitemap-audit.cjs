@@ -191,7 +191,7 @@ function contextualLinkFailures(evidence,path){
  const prefix=path.startsWith('/en/')?'/en':path.startsWith('/zh/')?'/zh':'';
  const local=path.slice(prefix.length);
  const expected=local==='/services/company-formation'?[['prepare','/services/misa-license'],['budget','/packages'],['answer','/services/corporate-banking']]:
-  local==='/services/misa-license'?[['budget','/services/company-formation'],['insight','/services/premium-residency']]:[];
+  local==='/services/misa-license'?[['budget','/services/company-formation'],['insight','/services/premium-residency'],['insight','/services/corporate-banking']]:[];
  const links=evidence.contextual||[];
  return expected.filter(([field,route])=>links.filter(l=>l.field===field&&l.path===prefix+route&&typeof l.anchor==='string'&&l.anchor.trim()).length!==1).map(([field,route])=>'contextual:'+field+':'+prefix+route);
 }
