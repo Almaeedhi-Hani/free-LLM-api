@@ -29,7 +29,9 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  const competitorDomains=loadedDomains||[];
  const referenceCandidates=page.approval_method==='automated'?(page.cited_sources||[]):(page.verified_sources||[]);
  const visibleReferences=loadedDomains===null?[]:referenceCandidates.filter(source=>isDisplayable(source,competitorDomains));
- const visibleVerified=loadedDomains===null?[]:(page.verified_sources||[]).filter(source=>isDisplayable(source,competitorDomains));
+ // Only cite reviewed sources actually displayed to visitors. Automated
+ // guides can have different cited_sources and verified_sources lists.
+ const visibleVerified=Array.from(new Set((page.verified_sources||[]).filter(source=>visibleReferences.includes(source))));
  const hasLiveHub=approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison");
  const safeLiveTopicRoute=(route:string|null)=>Boolean(route&&(route!=="/insights"||hasLiveHub));
  const article={"@type":"Article",headline:page.title,description:page.summary,inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,dateModified:page.updatedAt||page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
