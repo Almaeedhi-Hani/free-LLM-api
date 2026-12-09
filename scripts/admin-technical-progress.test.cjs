@@ -14,3 +14,8 @@ console.log('PASS GEO technical progress: issue -> PR -> merged -> Render ancest
 for(const check of ["action=eq.geo_backlog_technical_completion","canonical(m.source_snapshot)!==canonical(item)","m.completed!==true","m.impact_verified!==false","already_verified_in_production","completion_inventory_unavailable"]){assert(route.includes(check),'Missing version-bound completion guard: '+check)}
 assert(ui.includes('منفذة بتحقق إنتاجي')&&ui.includes('pending.map(item=>')&&ui.includes('completions===null'));
 console.log('PASS explicit completion receipts separate from publication and prevent duplicate handoffs');
+
+assert(!ui.includes("?'نُفذت ونُشرت'"),'Render ancestry alone must never label a pending source task complete');
+assert(ui.includes('PR منشور — إثبات إنجاز المهمة معلق')&&ui.includes('لا يوجد إثبات قبول مطابق للمهمة بعد'));
+assert(ui.includes('الحالة غير مؤكدة')&&ui.includes('completions!==null&&!pending.length'));
+console.log('PASS separate deployed PR from accepted source-task completion, and unavailable inventory from confirmed pending counts');
