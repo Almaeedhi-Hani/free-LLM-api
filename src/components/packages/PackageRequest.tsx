@@ -4,8 +4,8 @@ import {usePackageRequest} from "./usePackageRequest";
 import PackageSelection from "./PackageSelection";
 import PackageWizard from "./PackageWizard";
 
-export default function PackageRequest({lang}:{lang:PackageLocale}) {
- const model=usePackageRequest(lang);
+export default function PackageRequest({lang,initialOffer}:{lang:PackageLocale;initialOffer?:string}) {
+ const model=usePackageRequest(lang,initialOffer);
  const {t,step}=model;
 return <section className="package-page" dir={lang==="ar"?"rtl":"ltr"}>
 <header className="package-heading"><p className="eyebrow">INVESTMENT PACKAGES / 10</p><h1>{t.title}</h1><p>{t.intro}</p></header>
