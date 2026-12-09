@@ -5,6 +5,8 @@ DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role BYPASSRLS; END IF;
 END $$;
+-- Match the verified production role attribute in this disposable transaction.
+ALTER ROLE service_role BYPASSRLS;
 CREATE TABLE public.weekly_reports(week_key date PRIMARY KEY,report jsonb NOT NULL CHECK(jsonb_typeof(report)='object'),generated_at timestamptz NOT NULL DEFAULT now(),verified_at timestamptz);
 ALTER TABLE public.weekly_reports ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.weekly_reports TO service_role;
