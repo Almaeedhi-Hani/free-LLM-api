@@ -46,16 +46,21 @@ export const guides: Record<
         en: "Foreign company records and financial statements, or documents for an eligible alternative route, as specified in the application.",
         zh: "外国公司登记及财务资料，或符合条件的替代途径材料，以申请系统要求为准。",
       },
+      {
+        ar: "راجع قائمة الوثائق الخاصة بالنشاط ومسار التسجيل في بوابة الوزارة، وطابق أسماء الملاك وبيانات الكيان مع المستندات قبل تقديم الطلب إلكترونيًا.",
+        en: "Check the activity- and registration-specific document list in the Ministry portal. Match shareholder and entity details against the records before submitting the application online.",
+        zh: "在投资部在线平台核对适用于所选活动和登记途径的材料清单，确认股东及实体信息与文件一致后在线提交申请。",
+      },
     ],
     insight: {
-      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه.",
-      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route.",
-      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。",
+      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، دون افتراض أن إشعار التسجيل يضمن فتح الحساب.",
+      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; registration does not guarantee account opening.",
+      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；投资登记不保证开户成功。",
     },
     budget: {
-      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
-      en: "Separate registration, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
-      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
+      ar: "تحدد الوزارة مبلغ رسوم التسجيل أو التحديث السنوي عند الموافقة على الطلب؛ راجع إشعار المبلغ والمهلة المحددة للسداد. افصل رسوم التسجيل الحكومية عن أتعاب الاستشارة وتأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
+      en: "The Ministry determines the registration or annual update fee when approving the application; check the payment notice and deadline. Keep government registration charges separate from advisory fees, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
+      zh: "投资部在批准申请时确定投资登记或年度更新费用；请核对缴费通知及期限。政府登记费用应与咨询服务费、公司设立、翻译、认证及行业许可费用分开核算。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
@@ -68,6 +73,14 @@ export const guides: Record<
       zh: "不存在适用于所有业务的统一规则。有些业务允许外资全资持有，另一些设有合作伙伴条件或特别审批要求。",
     },
     references: [
+      {
+        label: "MISA · Electronic application and user guides",
+        url: "https://misa.gov.sa/activities/e-services/",
+      },
+      {
+        label: "MISA · Registration terms (fee notification)",
+        url: "https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration",
+      },
       {
         label: "MISA · Investor FAQ",
         url: "https://misa.gov.sa/frequently-asked-questions/",
