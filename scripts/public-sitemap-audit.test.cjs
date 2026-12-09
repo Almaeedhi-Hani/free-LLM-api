@@ -188,3 +188,17 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(smoke.includes('guideCitationFailures(html)'));
  console.log('PASS article schema citations require corresponding visible guide reference links; reject duplicate, hidden and invalid citations');
 }
+
+{
+ const {packageOfferLinkFailures}=require('./public-sitemap-audit.cjs');
+ const path='/en/packages',slug='services-branch',url=origin+path+'?offer='+slug+'#'+slug;
+ const item={url,item:{name:'Branch',description:'A document-led route',offers:{url,price:27000,priceCurrency:'SAR',description:'Service fees only'}}};
+ const html='<link rel="canonical" href="'+origin+path+'"/><script type="application/ld+json">'+JSON.stringify({'@graph':[{'@type':'CollectionPage',mainEntity:{itemListElement:[item]}}]})+'</script><section class="package-page"><section id="'+slug+'" class="license-detail"><h2>Branch</h2><p>A document-led route</p><strong class="license-big-price">27,000 SAR</strong><p>Service fees only</p></section></section>';
+ assert.deepEqual(packageOfferLinkFailures(html,path,origin,slug),[]);
+ assert(packageOfferLinkFailures(html.replace('id="'+slug+'"','id="other"'),path,origin,slug).includes('offer_detail_missing'));
+ assert(packageOfferLinkFailures(html.replace('27,000 SAR','28,000 SAR'),path,origin,slug).includes('offer_price_mismatch'));
+ assert(packageOfferLinkFailures(html.replace('<p>A document-led route</p>','<p>Different text</p>'),path,origin,slug).includes('offer_copy_mismatch'));
+ assert(packageOfferLinkFailures(html.replaceAll('?offer='+slug,''),path,origin,slug).includes('offer_destination_missing'));
+ assert(smoke.includes('packageOfferLinkFailures(html,path,canonicalBase,slug)'));
+ console.log('PASS structured package offer destinations select a real rendered detail, visible fee/copy and canonical parity');
+}
