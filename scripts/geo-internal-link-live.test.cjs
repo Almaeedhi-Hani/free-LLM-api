@@ -58,3 +58,15 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  assert(formation.references.some(r=>r.url==='https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'));
  console.log('PASS trilingual itemized company formation budget, conditional MISA charge, separate capital and operating costs, unchanged package anchor and official sources');
 }
+
+{
+ const formation=guides['company-formation'];
+ const expected={ar:['156','236–239','ذمة مستقلة','حصته في رأس المال','صلاحيات الإدارة والتوقيع','المقر الإقليمي','أهليته','منشأة دائمة','الاستقطاع','دون افتراض'],en:['Article 156','Articles 236–239','separate financial liability','capital contribution','signing authority','regional headquarters','eligibility','permanent establishment','withholding tax','do not assume'],zh:['第156条','第236至239条','独立财产','出资额','签字权限','地区总部','资格','常设机构','预提税','不应假定']};
+ for(const lang of ['ar','en','zh']){
+  const copy=formation.insight[lang];for(const phrase of expected[lang])assert(copy.includes(phrase),lang+' '+phrase);
+  const parts=contextualServiceParts('company-formation',lang,'insight',copy,['saudi-company-legal-structure']);
+  assert.equal(parts.map(p=>p.text).join(''),copy);assert.equal(parts.filter(p=>p.route==='/insights/saudi-company-legal-structure').length,1);
+ }
+ for(const url of ['https://laws.boe.gov.sa/BoeLaws/Laws/LawDetails/a8376aea-1bc3-49d4-9027-aed900b555af/1','https://eservices.misa.gov.sa/en/investorServicesOverview','https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/IncomeTaxlaw.aspx','https://zatca.gov.sa/en/eServices/Pages/eServices-043.aspx'])assert(formation.references.some(r=>r.url===url));
+ console.log('PASS trilingual legal form distinctions, conditional regional headquarters route and tax scope, reviewed official references and unchanged contextual guide anchor');
+}

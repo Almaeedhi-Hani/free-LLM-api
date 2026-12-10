@@ -113,9 +113,9 @@ export const guides: Record<
       },
     ],
     insight: {
-      ar: "اختيار الكيان يسبق تعبئة الطلب. الشركة ذات المسؤولية المحدودة والفرع الأجنبي والشركة المساهمة المبسطة ليست بدائل متطابقة في الإدارة والتمويل والالتزامات. وبعد السجل، تبقى متطلبات العنوان والضرائب والعمل والتأمينات والتراخيص التشغيلية بحسب النشاط.",
-      en: "Choose the entity before completing the application. An LLC, foreign branch and simplified joint-stock company differ in governance, financing and obligations. After registration, address, tax, employment, social insurance and operating requirements depend on the activity.",
-      zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。",
+      ar: "اختيار الكيان يسبق تعبئة الطلب. الشركة ذات المسؤولية المحدودة والفرع الأجنبي والشركة المساهمة المبسطة ليست بدائل متطابقة في الإدارة والتمويل والالتزامات. وفق المادة 156 من نظام الشركات، للشركة ذات المسؤولية المحدودة ذمة مستقلة وتقتصر مسؤولية الشريك عن ديونها على حصته في رأس المال. أما الفرع فيمارس نشاط الشركة الأجنبية في المملكة وفق المواد 236–239، وله التزامات محلية تخص مستنداته وقوائمه المالية بحسب النظام. قارن هيكل الملكية وصلاحيات الإدارة والتوقيع، التمويل وتحمّل المخاطر، نطاق النشاط وخطة التوسع. برنامج المقر الإقليمي له مسار خاص لدى وزارة الاستثمار؛ تحقق من أهليته ونطاق أنشطته ولا تفترض أنه بديل عن كيان التشغيل. وبعد السجل، تبقى متطلبات العنوان والضرائب والعمل والتأمينات والتراخيص التشغيلية بحسب النشاط. تميّز هيئة الزكاة والضريبة والجمارك بين حصص غير السعوديين في شركات الأموال المقيمة ونشاط غير المقيم عبر منشأة دائمة؛ راجع ضريبة الدخل والاستقطاع عند تحويل الأرباح والمدفوعات للخارج مع مختص، دون افتراض معاملة ضريبية أو تكلفة موحدة.",
+      en: "Choose the entity before completing the application. An LLC, foreign branch and simplified joint-stock company differ in governance, financing and obligations. Under Companies Law Article 156, an LLC has separate financial liability; shareholder liability for its debts is limited to their capital contribution. A branch operates the foreign company's business in the Kingdom under Articles 236–239, with local obligations concerning its documents and financial statements under the law. Compare ownership, management and signing authority, financing, risk exposure, permitted activities and expansion plans. The regional headquarters program is a distinct MISA route; check its eligibility and activity scope rather than assuming it replaces an operating entity. After registration, address, tax, employment, social insurance and operating requirements depend on the activity. ZATCA distinguishes non-Saudi interests in resident capital companies from non-residents conducting business through a permanent establishment. Review income and withholding tax on profit transfers and other cross-border payments with a qualified adviser; do not assume identical tax treatment or universal costs.",
+      zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。根据《公司法》第156条，有限责任公司具有独立财产，股东对公司债务的责任以其出资额为限。外国公司分支机构依据第236至239条在沙特开展境外公司的业务，并依法承担当地文件及财务报表相关义务。比较所有权、管理及签字权限、融资、风险承担、获准业务及扩张计划。地区总部计划属于投资部的专门路径，应核查资格及活动范围，不应将其视为经营实体的当然替代。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。沙特税务局区分居民资本公司中的非沙特股东权益与非居民通过常设机构开展的业务；利润汇出及其他跨境付款涉及的所得税和预提税应由合格顾问核查，不应假定统一税务处理或成本。",
     },
     budget: {
       ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة وليست إجمالي تأسيس شركة أجنبية. افصل في ميزانيتك رأس المال المطلوب بحسب الشكل والنشاط (وليس رسمًا حكوميًا)، ورسوم التسجيل الاستثماري أو التحديث السنوي التي تحددها الوزارة عند الموافقة على الطلب، ورسوم التأسيس والتراخيص القطاعية ذات الصلة، والترجمة والتصديق، وأتعاب الخدمات. اطلب عرضًا مفصلًا يوضح ما يشمله وما يستثنيه، واحتسب تكاليف التشغيل اللاحقة بصورة مستقلة. لا يوجد إجمالي موحد لجميع الحالات.",
@@ -144,6 +144,22 @@ export const guides: Record<
       {
         label: "MISA · Registration and annual-update fee determination",
         url: "https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration",
+      },
+      {
+        label: "Companies Law · Articles 156 and 236–239",
+        url: "https://laws.boe.gov.sa/BoeLaws/Laws/LawDetails/a8376aea-1bc3-49d4-9027-aed900b555af/1",
+      },
+      {
+        label: "MISA · Regional headquarters and investor services",
+        url: "https://eservices.misa.gov.sa/en/investorServicesOverview",
+      },
+      {
+        label: "ZATCA · Income tax scope",
+        url: "https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/IncomeTaxlaw.aspx",
+      },
+      {
+        label: "ZATCA · Withholding tax",
+        url: "https://zatca.gov.sa/en/eServices/Pages/eServices-043.aspx",
       },
     ],
   },
