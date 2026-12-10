@@ -42,9 +42,9 @@ export const guides: Record<
         zh: "拟开展的业务、股权结构、股东国籍及申请人类别。",
       },
       {
-        ar: "وثائق الشركة الأجنبية وقوائمها المالية، أو مستندات المسار البديل المؤهل، وفق المتطلبات المعروضة في الطلب.",
-        en: "Foreign company records and financial statements, or documents for an eligible alternative route, as specified in the application.",
-        zh: "外国公司登记及财务资料，或符合条件的替代途径材料，以申请系统要求为准。",
+        ar: "في مسار المنشأة الأجنبية، يوضح دليل المستثمر (الإصدار 13-02 لعام 2026، قسم 3.1.1) تقديم السجل التجاري للمنشأة الأجنبية وقوائم آخر سنة مالية مصدقة من السفارة السعودية، وهوية الشريك الخليجي الفرد إذا لم تكن بياناته مسجلة في أبشر. ويعفى حامل الإقامة المميزة من هذه المتطلبات الثلاثة، مع بقاء متطلبات النشاط المعني. لا تفترض أن إثبات رأس المال أو خطة الأعمال أو عقد الشركاء مستند إلزامي في كل مسار؛ راجع قائمة المسار والنشاط في البوابة.",
+        en: "For the foreign-establishment route, the 2026 Investor Guide (edition 13-02, section 3.1.1) lists the foreign commercial registration and latest fiscal-year financial statements authenticated by the Saudi embassy, plus identification of an individual GCC partner if their details are not registered in Absher. Premium Residency holders are exempt from these three items; activity-specific requirements still apply. Do not treat proof of capital, a business plan or shareholders’ agreement as universal documents; check the route and activity checklist in the portal.",
+        zh: "对于外国企业申请途径，2026年《投资者指南》（第13-02版，第3.1.1节）列出经沙特使馆认证的境外企业商业登记及最近一个财务年度的财务报表；若海合会籍自然人股东的资料未在Absher登记，还需提交其身份证明。高级居留持有人免交上述三项材料，但仍须符合具体业务要求。资本证明、商业计划书或股东协议并非所有途径的统一必交材料；请以平台对应途径及业务清单为准。",
       },
       {
         ar: "راجع قائمة الوثائق الخاصة بالنشاط ومسار التسجيل في بوابة الوزارة، وطابق أسماء الملاك وبيانات الكيان مع المستندات قبل تقديم الطلب إلكترونيًا.",
@@ -84,6 +84,10 @@ export const guides: Record<
       {
         label: "MISA · Investor FAQ",
         url: "https://misa.gov.sa/frequently-asked-questions/",
+      },
+      {
+        label: "MISA · Investor Guide 2026, edition 13-02, section 3.1.1",
+        url: "https://misa.gov.sa/app/uploads/2026/06/Investor-Guide_13-02_ar.pdf#page=6",
       },
       {
         label: "MISA · Investment Law",

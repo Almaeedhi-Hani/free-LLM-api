@@ -70,3 +70,11 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  for(const url of ['https://laws.boe.gov.sa/BoeLaws/Laws/LawDetails/a8376aea-1bc3-49d4-9027-aed900b555af/1','https://eservices.misa.gov.sa/en/investorServicesOverview','https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/IncomeTaxlaw.aspx','https://zatca.gov.sa/en/eServices/Pages/eServices-043.aspx'])assert(formation.references.some(r=>r.url===url));
  console.log('PASS trilingual legal form distinctions, conditional regional headquarters route and tax scope, reviewed official references and unchanged contextual guide anchor');
 }
+
+{
+ const registration=guides['misa-license'];
+ const expected={ar:['13-02','3.1.1','السجل التجاري','آخر سنة مالية','السفارة السعودية','الشريك الخليجي','أبشر','يعفى حامل الإقامة المميزة','متطلبات النشاط','لا تفترض'],en:['13-02','3.1.1','foreign commercial registration','latest fiscal-year financial statements','Saudi embassy','individual GCC partner','Absher','Premium Residency holders are exempt','activity-specific requirements','Do not treat'],zh:['13-02','3.1.1','商业登记','最近一个财务年度','沙特使馆认证','海合会籍自然人股东','Absher','高级居留持有人免交','具体业务要求','并非所有途径']};
+ for(const lang of ['ar','en','zh'])for(const phrase of expected[lang])assert(registration.prepare[1][lang].includes(phrase),lang+' '+phrase);
+ assert(registration.references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2026/06/Investor-Guide_13-02_ar.pdf#page=6'));
+ console.log('PASS 2026 MISA route-specific documents and Premium Residency exemption across three locales; no universal document list');
+}
