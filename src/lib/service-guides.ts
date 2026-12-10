@@ -112,18 +112,18 @@ export const guides: Record<
       },
       {
         ar: "وثائق التأسيس والتسجيل الاستثماري والموافقات اللازمة بحسب صفة المستثمر والنشاط. لخدمة تأسيس شركة بموجب شهادة تسجيل الاستثمار، تشترط وزارة التجارة صلاحية الشهادة لمدة لا تقل عن 30 يومًا، وترخيص الجهة المنظمة عند انطباقه (مثل البنك المركزي للأنشطة الخاضعة له).",
-        en: "Incorporation documents, investment registration and applicable investor or activity approvals. For incorporation under an investment registration certificate, the Ministry of Commerce requires at least 30 days of certificate validity and the applicable regulatory licence (for example, SAMA for activities it regulates).",
-        zh: "公司设立文件、投资登记及适用的投资者或业务批准。对于凭投资登记证设立公司的服务，商务部要求该证至少还有30天有效期，并在适用时取得监管许可（例如受沙特央行监管的业务）。",
+        en: "Incorporation documents, investment registration and applicable investor or activity approvals. For this incorporation service under the certificate, the Ministry of Commerce requires at least 30 days of certificate validity and the applicable regulatory licence (for example, SAMA for activities it regulates).",
+        zh: "公司设立文件、投资登记及适用的投资者或业务批准。对于该设立服务，商务部要求该证至少还有30天有效期，并在适用时取得监管许可（例如受沙特央行监管的业务）。",
       },
       {
         ar: "عبر منصة المركز السعودي للأعمال، اختر خدمة تأسيس الشركة بموجب شهادة الاستثمار، وأدخل بيانات النشاط والشركاء والإدارة وعقد التأسيس. راجع الطلب، واستكمل اعتماد الأطراف والتصديق عند الحاجة، ثم سدد فاتورة الخدمة وتابع إصدار العقد والسجل والنشر الإلكتروني.",
-        en: "Use the Saudi Business Center incorporation service under the investment registration certificate. Enter activity, partner, management and constitutional-document details; review the application, obtain party approvals and any necessary authentication, then pay the issued invoice and follow issuance of the constitution, commercial registration and electronic publication.",
-        zh: "通过沙特商务中心选择凭投资登记证设立公司的服务，填写业务、股东、管理及章程资料。核对申请，完成各方确认及必要认证，再支付开具的账单，跟进章程、商业登记及电子公告。",
+        en: "Use the Saudi Business Center incorporation service for foreign-invested companies. Enter activity, partner, management and constitutional-document details; review the application, obtain party approvals and any necessary authentication, then pay the issued invoice and follow issuance of the constitution, commercial registration and electronic publication.",
+        zh: "通过沙特商务中心选择凭该证设立公司的服务，填写业务、股东、管理及章程资料。核对申请，完成各方确认及必要认证，再支付开具的账单，跟进章程、商业登记及电子公告。",
       },
       {
         ar: "للفرع الأجنبي مسار مختلف: تحقق من وثيقة التسجيل لدى وزارة الاستثمار، وقرار الشركاء المصدق بفتح الفرع وتحديد المدير والنشاط والموقع، وموافقة المدير الكتابية على تعيينه، وترخيص الجهة المختصة عند انطباقه. راجع متطلبات المسار لدى المركز قبل التقديم.",
-        en: "For a foreign branch, use the applicable branch route: check the investment registration document, authenticated partners’ resolution specifying the manager, activity and location, written approval of the manager’s appointment and any applicable regulatory licence. Confirm the route’s requirements with the Center before applying.",
-        zh: "外国公司分支机构应走适用的分支机构途径：核查投资登记文件、经认证且列明经理、业务及地点的股东开设分支机构决议、经理任命书面同意及适用监管许可。提交前向中心核对该途径要求。",
+        en: "For a foreign branch, use the applicable branch route: check proof of MISA registration, authenticated partners’ resolution specifying the manager, activity and location, written approval of the manager’s appointment and any applicable regulatory licence. Confirm the route’s requirements with the Center before applying.",
+        zh: "外国公司分支机构应走适用的分支机构途径：核查投资部登记文件、经认证且列明经理、业务及地点的股东开设分支机构决议、经理任命书面同意及适用监管许可。提交前向中心核对该途径要求。",
       },
     ],
     insight: {
