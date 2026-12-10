@@ -18,7 +18,7 @@ import {createHash} from 'node:crypto';
 import {logAudit} from './geo-store';
 
 export type GrowthEvidence={id:string;type:string;source:string;name:string;language:'ar'|'en'|'zh'|'multi';snippet:string;observed_at?:string};
-export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];sources:Record<string,string>;backlog_pending?:number;backlog_pressure?:{version:number;slot:string;active:boolean;translation_change:number;audit_change:number;translation_remaining:number;audit_remaining:number}|null};
+export type GrowthContext={status:'available'|'partial';items:GrowthEvidence[];sources:Record<string,string>;backlog_pending?:number;backlog_pressure?:{version:number;slot:string;active:boolean;basis?:'complete_window'|'confirmed_inventory';translation_change:number|null;audit_change:number|null;translation_remaining:number;audit_remaining:number}|null};
 type QueryRow=GscPageRecord;
 type DayOutcome={metric_date:string;status:string};
 type AIObservation={provider:string;page_path:string;result:string;verification_status:string;observed_at:string};

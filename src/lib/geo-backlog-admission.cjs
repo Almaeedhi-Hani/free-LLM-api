@@ -1,6 +1,7 @@
 'use strict';
 // Admission controls new work only; never remove existing content, goals or evidence.
 const {actionableTarget}=require('./geo-task-contract.cjs');
+const {inventory}=require('./geo-net-backlog.cjs');
 const SLOT=10800000,nat=v=>Number.isSafeInteger(v)&&v>=0;
 function pressure(rows,now){
  if(!Array.isArray(rows)||rows.length>=32||!Number.isFinite(now))return null;
@@ -11,16 +12,29 @@ function pressure(rows,now){
  const row=valid[0];if(!row)return null;
  const m=row.metadata,b=m?.review?.skill_learning?.backlog,t=m?.review?.translation,a=m?.audit;
  if(b?.version!==1||b.status!=='observed'||t?.storageConfirmed!==true||!['saved_skill_audit','saved_partial_audit'].includes(a?.status))return null;
- const validWindow=(w,n)=>w&&w.to===row.entity_id&&Date.parse(w.to)-Date.parse(w.from)===86400000&&nat(w.opening)&&nat(w.closing)&&w.closing===n&&w.net_change===w.closing-w.opening&&w.expected_cycles===8&&w.observed_cycles===8;
+ // Separate the latest durable inventory from the completeness of the
+ // 24h observation window. A missing summary must not reopen admissions
+ // when a fresh, independently storage-confirmed inventory is above target.
+ const translation=inventory(m,'translation'),audit=inventory(m,'audit');
+ if(translation===null||audit===null)return null;
+ const validWindow=(w,n)=>w&&w.to===row.entity_id&&Date.parse(w.to)-Date.parse(w.from)===86400000&&nat(w.closing)&&w.closing===n&&w.expected_cycles===8&&nat(w.observed_cycles)&&w.observed_cycles>=1&&w.observed_cycles<=8&&
+   (w.opening===null?w.net_change===null:nat(w.opening)&&w.net_change===w.closing-w.opening);
  const tw=b.translation?.last_24h,aw=b.audit?.last_24h;
- if(!validWindow(tw,t.remainingMissing)||!validWindow(aw,a.remaining))return null;
- // Exit only after both measured inventories are below the approved target
- // and neither is growing. Never infer that unavailable evidence means zero.
- const active=tw.net_change>0||aw.net_change>0||tw.closing>=50||aw.closing>=50;
- return {version:1,slot:row.entity_id,active,translation_change:tw.net_change,audit_change:aw.net_change,translation_remaining:tw.closing,audit_remaining:aw.closing};
+ if(!validWindow(tw,translation)||!validWindow(aw,audit))return null;
+ const complete=tw.observed_cycles===8&&aw.observed_cycles===8&&nat(tw.opening)&&nat(aw.opening);
+ if(!complete){
+  if(translation<50&&audit<50)return null; // Unknown trend, not proof of exit.
+  return {version:1,slot:row.entity_id,active:true,basis:'confirmed_inventory',translation_change:null,audit_change:null,translation_remaining:translation,audit_remaining:audit};
+ }
+ // Exit only on measured below-target inventories and non-growing trends.
+ const active=tw.net_change>0||aw.net_change>0||translation>=50||audit>=50;
+ return {version:1,slot:row.entity_id,active,basis:'complete_window',translation_change:tw.net_change,audit_change:aw.net_change,translation_remaining:translation,audit_remaining:audit};
 }
 function activePressure(p){
- return p?.version===1&&p.active===true&&Number.isSafeInteger(p.translation_change)&&Number.isSafeInteger(p.audit_change)&&nat(p.translation_remaining)&&nat(p.audit_remaining)&&(p.translation_change>0||p.audit_change>0||p.translation_remaining>=50||p.audit_remaining>=50);
+ if(p?.version!==1||p.active!==true||!nat(p.translation_remaining)||!nat(p.audit_remaining))return false;
+ const aboveTarget=p.translation_remaining>=50||p.audit_remaining>=50;
+ if(p.basis==='confirmed_inventory')return p.translation_change===null&&p.audit_change===null&&aboveTarget;
+ return (p.basis===undefined||p.basis==='complete_window')&&Number.isSafeInteger(p.translation_change)&&Number.isSafeInteger(p.audit_change)&&(p.translation_change>0||p.audit_change>0||aboveTarget);
 }
 // The existing central worker has a 3-request review, 4-request translation,
  // and 4-request audit envelope. Only an explicitly idle review may release
