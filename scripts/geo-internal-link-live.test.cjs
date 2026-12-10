@@ -45,3 +45,16 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  for(const lang of ['ar','en','zh'])assert(contextualServiceParts('misa-license',lang,'budget',budget[lang],[]).some(p=>p.route==='/services/company-formation'));
  console.log('PASS MISA registration and annual-update clock conditions in all three locales; official regulation reference and existing contextual link retained');
 }
+
+{
+ const formation=guides['company-formation'];
+ const expected={ar:['1,200','500','15%','رأس المال','وليس رسمًا حكوميًا','التحديث السنوي','عند الموافقة على الطلب','التراخيص القطاعية','الترجمة والتصديق','أتعاب الخدمات','عرضًا مفصلًا','تكاليف التشغيل','لا يوجد إجمالي موحد'],en:['SAR 1,200','SAR 500','15% VAT','capital','not a government fee','annual-update fees','upon application approval','sector-licence','translation and authentication','professional fees','itemized quote','ongoing operating expenses','no universal total'],zh:['1,200','500','15%','资本金','并非政府收费','年度更新费用','批准申请时','行业许可','翻译与认证','专业服务费','报价逐项','后续经营支出','统一总价']};
+ for(const lang of ['ar','en','zh']){
+  const copy=formation.budget[lang];for(const phrase of expected[lang])assert(copy.includes(phrase),lang+' '+phrase);
+  const parts=contextualServiceParts('company-formation',lang,'budget',copy,[]);
+  assert.equal(parts.map(p=>p.text).join(''),copy);assert.equal(parts.filter(p=>p.route==='/packages').length,1);
+ }
+ assert(formation.references.some(r=>r.url==='https://mc.gov.sa/en/eservices/Pages/ServiceDetails.aspx?sid=99'));
+ assert(formation.references.some(r=>r.url==='https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'));
+ console.log('PASS trilingual itemized company formation budget, conditional MISA charge, separate capital and operating costs, unchanged package anchor and official sources');
+}

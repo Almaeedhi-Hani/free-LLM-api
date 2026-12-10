@@ -118,9 +118,9 @@ export const guides: Record<
       zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。",
     },
     budget: {
-      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة، وليست إجمالي تأسيس شركة أجنبية، ولا تشمل رأس المال أو أتعاب الخدمات أو بقية التراخيص.",
-      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Capital, professional fees and other licences are separate.",
-      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本，不包括资本金、专业服务费及其他许可。",
+      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة وليست إجمالي تأسيس شركة أجنبية. افصل في ميزانيتك رأس المال المطلوب بحسب الشكل والنشاط (وليس رسمًا حكوميًا)، ورسوم التسجيل الاستثماري أو التحديث السنوي التي تحددها الوزارة عند الموافقة على الطلب، ورسوم التأسيس والتراخيص القطاعية ذات الصلة، والترجمة والتصديق، وأتعاب الخدمات. اطلب عرضًا مفصلًا يوضح ما يشمله وما يستثنيه، واحتسب تكاليف التشغيل اللاحقة بصورة مستقلة. لا يوجد إجمالي موحد لجميع الحالات.",
+      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Budget separately for capital applicable to your legal form and activity (not a government fee), investment registration or annual-update fees determined by MISA upon application approval, applicable incorporation and sector-licence charges, translation and authentication, and professional fees. Request an itemized quote showing inclusions and exclusions, and budget ongoing operating expenses separately. There is no universal total for every case.",
+      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本。预算应分别列出适用于法律形式及业务活动的资本金（并非政府收费）、投资部在批准申请时确定的投资登记或年度更新费用、适用的设立及行业许可收费、翻译与认证费用，以及专业服务费。要求报价逐项说明所含及不含费用，并另行核算后续经营支出。不存在适用于所有情况的统一总价。",
     },
     q: {
       ar: "هل إصدار السجل يعني أن الشركة جاهزة للتشغيل؟",
@@ -140,6 +140,10 @@ export const guides: Record<
       {
         label: "Ministry of Commerce · Investment company incorporation",
         url: "https://mc.gov.sa/ar/eservices/pages/ServiceDetails.aspx?sID=20",
+      },
+      {
+        label: "MISA · Registration and annual-update fee determination",
+        url: "https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration",
       },
     ],
   },
