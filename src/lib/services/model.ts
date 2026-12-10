@@ -5,6 +5,8 @@ import { approvedEditorial,publicGuide } from "@/lib/editorial-workflow";
 import {contextualGuideTargets} from "@/lib/service-context-links";
 import { guides, guideLabels } from "@/lib/service-guides";
 import { siteUrl } from "@/lib/site-seo";
+import {getCompetitorDomains} from "@/lib/source-policy-store";
+import {isDisplayable} from "@/lib/source-policy";
 
 export async function loadServiceModel(slug:string) {
   const lang = await getLocale();
@@ -28,12 +30,15 @@ export async function loadServiceModel(slug:string) {
   // one recorded reviewed source. This is a link eligibility gate, not a
   // new assertion that the guide's legal claims were independently checked.
   const visibleGuides=approvedEditorial(content.editorialItems,lang).filter(e=>e.kind==='guide'||e.kind==='comparison');
-  const contextualGuideSlugs=contextualGuideTargets(slug).filter(target=>{
+  const targets=contextualGuideTargets(slug);
+  // Match the public guide's visible reviewed citation policy. Never promote
+  // a guide on the strength of a stored source that visitors cannot see.
+  const domains=targets.length?await getCompetitorDomains().catch(()=>null):null;
+  const contextualGuideSlugs=targets.filter(target=>{
     const page=publicGuide(content.editorialItems,lang,target);
-    return !!page&&visibleGuides.filter(e=>e.slug===target).length===1&&
-      Array.isArray(page.verified_sources)&&page.verified_sources.some(source=>{
-        try{const url=new URL(source);return url.protocol==='https:'&&!url.username&&!url.password;}catch{return false;}
-      });
+    if(!page||domains===null||visibleGuides.filter(e=>e.slug===target).length!==1)return false;
+    const references=page.approval_method==='automated'?(page.cited_sources||[]):(page.verified_sources||[]);
+    return (page.verified_sources||[]).some(source=>references.includes(source)&&isDisplayable(source,domains));
   });
   const schema = {
     "@context": "https://schema.org",

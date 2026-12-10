@@ -179,7 +179,8 @@ function coreLinkEvidence(html,path,origin){
  const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
   const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
  });
- for(const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)){
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ for(const m of markup.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)){
   const field=(m[1].match(/\sdata-service-context="([^"]+)"/)||[])[1],href=(m[1].match(/\shref="([^"]+)"/)||[])[1];
   if(!field||!href)continue;
   const anchor=m[2].replace(/<[^>]*>/g,'').trim();
@@ -194,6 +195,27 @@ function contextualLinkFailures(evidence,path){
   local==='/services/misa-license'?[['budget','/services/company-formation'],['insight','/services/premium-residency'],['insight','/services/corporate-banking']]:[];
  const links=evidence.contextual||[];
  return expected.filter(([field,route])=>links.filter(l=>l.field===field&&l.path===prefix+route&&typeof l.anchor==='string'&&l.anchor.trim()).length!==1).map(([field,route])=>'contextual:'+field+':'+prefix+route);
+}
+// The guide page's Article citation list is derived from reviewed sources
+// actually displayed in its reference panel. No extra network reads.
+function hasVisibleReviewedGuideCitation(html){
+ const articles=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap(m=>{
+  const data=JSON.parse(m[1]);return Array.isArray(data)?data:Array.isArray(data?.['@graph'])?data['@graph']:[data];
+ }).filter(s=>s?.['@type']==='Article');
+ return articles.length===1&&Array.isArray(articles[0].citation)&&articles[0].citation.length>0&&guideCitationFailures(html).length===0&&articles[0].citation.every(source=>{
+  try{const u=new URL(source);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port;}catch{return false;}
+ });
+}
+function contextualGuideLinkEvidence(core,reviewedGuidePaths){
+ const eligible=new Set(reviewedGuidePaths),results=[];
+ for(const prefix of ['', '/en','/zh'])for(const [service,guide] of [['company-formation','saudi-company-legal-structure'],['misa-license','misa-registration-process-guide']]){
+  const path=prefix+'/services/'+service,target=prefix+'/insights/'+guide;
+  const links=(core.get(path)?.contextual||[]).filter(l=>l.path===target);
+  const expected=eligible.has(target);
+  const matches=links.filter(l=>l.field==='insight'&&typeof l.anchor==='string'&&l.anchor.trim());
+  results.push({path,target,expected,found:links.length,ok:expected?links.length===1&&matches.length===1:links.length===0});
+ }
+ return results;
 }
 function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLinks=false}={}){
  const published=new Set(publishedPaths.map(p=>new URL(p,origin).pathname.replace(/\/$/,'')||'/'));
@@ -221,4 +243,4 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={packageOfferLinkFailures,guideCitationFailures,expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
+module.exports={hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,packageOfferLinkFailures,guideCitationFailures,expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
