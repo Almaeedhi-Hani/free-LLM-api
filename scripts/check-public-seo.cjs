@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createReader,verifyRevision}=require("./check-public-copy.cjs");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,packageOfferLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,packageOfferLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -75,6 +75,7 @@ const canonicalBase = (
   const baselinePaths=PUBLIC_PATHS;
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
+  const reviewedGuidePaths=[];
   let guideChecks=0,hubChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
   for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});const contextual=contextualLinkFailures(evidence,path);if(!predeployLinkAudit)assert.equal(contextual.length,0,path+' '+contextual.join(', '));failures.push(...contextual);if(failures.length)guideFindings.push({path,missing:failures});}
   console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
@@ -98,6 +99,7 @@ const canonicalBase = (
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
       const citationFailures=guideCitationFailures(html);
+      if(hasVisibleReviewedGuideCitation(html))reviewedGuidePaths.push(extra.path);
       if(predeployLinkAudit&&citationFailures.length)console.warn('PRE-DEPLOY GUIDE CITATION FINDINGS '+JSON.stringify({path:extra.path,failures:citationFailures}));
       else assert.equal(citationFailures.length,0,extra.path+' article citation visibility: '+citationFailures.join(', '));
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
@@ -108,6 +110,11 @@ const canonicalBase = (
       if(links.length)guideFindings.push({path:extra.path,missing:links});hubChecks++;
     }
   }
+  const guideContext=contextualGuideLinkEvidence(core,reviewedGuidePaths);
+  console.log('CONTEXTUAL_GUIDE_LINK_EVIDENCE '+JSON.stringify(guideContext));
+  const contextFailures=guideContext.filter(x=>!x.ok);
+  if(predeployLinkAudit&&contextFailures.length)console.warn('PRE-DEPLOY CONDITIONAL GUIDE LINK FINDINGS '+JSON.stringify(contextFailures));
+  else assert.equal(contextFailures.length,0,'Conditional guide link mismatch: '+JSON.stringify(contextFailures));
   // Three representative direct selections cover each locale and each offer group.
   // The all-ten selection mapping is separately verified in package fixtures.
   for(const [path,slug] of [['/packages','services-branch'],['/en/packages','trading-add'],['/zh/packages','professional-scratch']]){

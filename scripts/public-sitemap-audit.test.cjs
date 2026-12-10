@@ -227,3 +227,23 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  for(const url of ['https://misa.gov.sa/activities/e-services/','https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'])assert(misa.references.some(r=>r.url===url));
  console.log('PASS registration application checklist, notification-based fees and non-guaranteed bank preparation in AR/EN/ZH');
 }
+
+{
+ const {hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence}=require('./public-sitemap-audit.cjs');
+ const source='https://misa.gov.sa/faq';
+ const article='<script type="application/ld+json">'+JSON.stringify({'@type':'Article',citation:[source]})+'</script>';
+ const panel='<aside class="service-reference-panel"><a href="'+source+'">Source</a></aside>';
+ assert(hasVisibleReviewedGuideCitation(article+panel));
+ assert(!hasVisibleReviewedGuideCitation(article));
+ assert(!hasVisibleReviewedGuideCitation(panel));
+ const path='/services/misa-license',target='/insights/misa-registration-process-guide';
+ const anchor='<a data-service-context="insight" href="'+target+'">Registration steps</a>';
+ const hidden='<script>const fake='+JSON.stringify(anchor)+'</script>';
+ const make=html=>new Map([[path,coreLinkEvidence(html,path,origin)]]);
+ assert(contextualGuideLinkEvidence(make(anchor),[target]).every(x=>x.ok));
+ assert(!contextualGuideLinkEvidence(make(hidden),[target]).every(x=>x.ok));
+ assert(!contextualGuideLinkEvidence(make(anchor+anchor),[target]).every(x=>x.ok));
+ assert(!contextualGuideLinkEvidence(make(anchor),[]).every(x=>x.ok));
+ assert(contextualGuideLinkEvidence(make(''),[]).every(x=>x.ok));
+ console.log('PASS conditional localized contextual guide evidence: visible reviewed citation, no hidden or duplicate anchors, fail closed for unqualified guides');
+}
