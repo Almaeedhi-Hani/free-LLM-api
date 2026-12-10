@@ -36,9 +36,10 @@ export async function loadServiceModel(slug:string) {
   const domains=targets.length?await getCompetitorDomains().catch(()=>null):null;
   const contextualGuideSlugs=targets.filter(target=>{
     const page=publicGuide(content.editorialItems,lang,target);
-    if(!page||domains===null||visibleGuides.filter(e=>e.slug===target).length!==1)return false;
+    if(!page||domains===null)return false;
     const references=page.approval_method==='automated'?(page.cited_sources||[]):(page.verified_sources||[]);
-    return (page.verified_sources||[]).some(source=>references.includes(source)&&isDisplayable(source,domains));
+    return visibleGuides.filter(e=>e.slug===target).length===1&&
+      Array.isArray(page.verified_sources)&&page.verified_sources.some(source=>references.includes(source)&&isDisplayable(source,domains));
   });
   const schema = {
     "@context": "https://schema.org",
