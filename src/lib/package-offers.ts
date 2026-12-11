@@ -556,3 +556,18 @@ export const packageDisclosure: Trilingual = {
   "en": "Published package prices are our proposed professional service fees in SAR only. Any discount applies exclusively to our service fees, never government/authority charges, taxes, required capital, or third-party costs. Eligibility and scope depend on the activity, documents and approvals. The final scope and fee are confirmed in a written quotation before any commitment.",
   "zh": "公布的套餐价格仅为我们的拟议专业服务费（沙特里亚尔）。任何折扣只适用于我们的服务费，不适用于政府及主管机构费用、税费、所需资本金或第三方成本。具体资格和服务范围取决于业务、文件与审批；最终价格及服务内容以签署前的书面报价为准。"
 };
+
+// Stable offer identities shared by the public schema and existing interactive UI.
+export function packageOfferBySlug(value:unknown):PackageOffer|undefined {
+ return typeof value==='string'?packageOffers.find(o=>o.slug===value):undefined;
+}
+export function packageOfferUrl(base:string,slug:string):string {
+ const offer=packageOfferBySlug(slug);
+ if(!offer)throw Error('unknown_package_offer');
+ return base+'?offer='+encodeURIComponent(offer.slug)+'#'+offer.slug;
+}
+export const packageFeeNote:Trilingual={
+ ar:"هذه أتعاب خدماتنا المهنية فقط؛ الرسوم الحكومية والضرائب والتكاليف الخارجية منفصلة.",
+ en:"These are our professional service fees only; government fees, taxes and third-party charges are separate.",
+ zh:"所示价格仅为我们的服务费；政府收费、税费和第三方费用另计。"
+};

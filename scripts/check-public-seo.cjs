@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createReader,verifyRevision}=require("./check-public-copy.cjs");
-const {auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {pageMetadataEvidence,metadataInventoryFailures,hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,packageOfferLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -14,6 +14,7 @@ const canonicalBase = (
   const expected=process.env.EXPECTED_DEPLOY_SHA||"";
   await verifyRevision(read,expected);
   const titles = new Set();
+  const metadataRows=[];
   const core=new Map();
   let pages = 0;
   for (const lang of ["ar", "en", "zh"]) {
@@ -23,6 +24,7 @@ const canonicalBase = (
         const path = (lang === "ar" ? "" : "/" + lang) + route || "/";
         const html = await read(path);
         core.set(path,coreLinkEvidence(html,path,canonicalBase));
+        metadataRows.push(pageMetadataEvidence(html,path,canonicalBase));
         assert(
           html.includes(`lang="${lang === "zh" ? "zh-Hans" : lang}"`),
           path + " language",
@@ -75,11 +77,13 @@ const canonicalBase = (
   const baselinePaths=PUBLIC_PATHS;
   const audited=auditPublicSitemap(sitemap,canonicalBase,baselinePaths);
   const publishedPaths=[...baselinePaths,...audited.extra.map(x=>x.path)];
+  const reviewedGuidePaths=[];
   let guideChecks=0,hubChecks=0;const predeployLinkAudit=process.env.GUIDE_PREDEPLOY_LINK_AUDIT_ONLY==='true',guideFindings=[];
   for(const [path,evidence] of core){const failures=auditCoreEvidence(evidence,path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});const contextual=contextualLinkFailures(evidence,path);if(!predeployLinkAudit)assert.equal(contextual.length,0,path+' '+contextual.join(', '));failures.push(...contextual);if(failures.length)guideFindings.push({path,missing:failures});}
   console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
   for(const extra of audited.extra){
     const html=await read(extra.path);
+    metadataRows.push(pageMetadataEvidence(html,extra.path,canonicalBase));
     const lang=extra.path.startsWith("/en/")||extra.path==="/en/insights"?"en":
       extra.path.startsWith("/zh/")||extra.path==="/zh/insights"?"zh":"ar";
     assert(html.includes('lang="'+(lang==="zh"?"zh-Hans":lang)+'"'),extra.path+" language");
@@ -98,6 +102,7 @@ const canonicalBase = (
     if(/^\/(?:(?:en|zh)\/)?insights\/[a-z0-9-]+$/.test(extra.path)){
       const links=auditGuideMarkup(html,extra.path,canonicalBase,publishedPaths,{reportMissingLinks:predeployLinkAudit});guideChecks++;
       const citationFailures=guideCitationFailures(html);
+      if(hasVisibleReviewedGuideCitation(html))reviewedGuidePaths.push(extra.path);
       if(predeployLinkAudit&&citationFailures.length)console.warn('PRE-DEPLOY GUIDE CITATION FINDINGS '+JSON.stringify({path:extra.path,failures:citationFailures}));
       else assert.equal(citationFailures.length,0,extra.path+' article citation visibility: '+citationFailures.join(', '));
       if(predeployLinkAudit&&links.length)guideFindings.push({path:extra.path,missing:links});
@@ -107,6 +112,22 @@ const canonicalBase = (
       if(!predeployLinkAudit)assert.equal(links.length,0,extra.path+' links outside published inventory: '+links.join(', '));
       if(links.length)guideFindings.push({path:extra.path,missing:links});hubChecks++;
     }
+  }
+  const metadataFindings=metadataInventoryFailures(metadataRows);
+  console.log('PUBLIC_METADATA_EVIDENCE '+JSON.stringify({pages:metadataRows.length,locales:Object.fromEntries(['ar','en','zh'].map(l=>[l,metadataRows.filter(x=>x.locale===l).length])),findings:metadataFindings}));
+  if(predeployLinkAudit&&metadataFindings.length)console.warn('PRE-DEPLOY METADATA FINDINGS '+JSON.stringify(metadataFindings));
+  else assert.equal(metadataFindings.length,0,'Public metadata integrity: '+JSON.stringify(metadataFindings));
+  const guideContext=contextualGuideLinkEvidence(core,reviewedGuidePaths);
+  console.log('CONTEXTUAL_GUIDE_LINK_EVIDENCE '+JSON.stringify(guideContext));
+  const contextFailures=guideContext.filter(x=>!x.ok);
+  if(predeployLinkAudit&&contextFailures.length)console.warn('PRE-DEPLOY CONDITIONAL GUIDE LINK FINDINGS '+JSON.stringify(contextFailures));
+  else assert.equal(contextFailures.length,0,'Conditional guide link mismatch: '+JSON.stringify(contextFailures));
+  // Three representative direct selections cover each locale and each offer group.
+  // The all-ten selection mapping is separately verified in package fixtures.
+  for(const [path,slug] of [['/packages','services-branch'],['/en/packages','trading-add'],['/zh/packages','professional-scratch']]){
+    const html=await read(path+'?offer='+slug),failures=packageOfferLinkFailures(html,path,canonicalBase,slug);
+    if(predeployLinkAudit&&failures.length)console.warn('PRE-DEPLOY PACKAGE OFFER FINDINGS '+JSON.stringify({path,slug,failures}));
+    else assert.equal(failures.length,0,path+' offer deep link '+slug+': '+failures.join(', '));
   }
   console.log('PASS '+hubChecks+' published insight hubs: content link inventory checked');
   if(guideFindings.length)console.warn('PRE-DEPLOY LIVE LINK FINDINGS (old revision; strict candidate and post-deploy checks remain required): '+JSON.stringify(guideFindings));

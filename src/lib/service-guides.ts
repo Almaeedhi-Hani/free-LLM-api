@@ -42,20 +42,25 @@ export const guides: Record<
         zh: "拟开展的业务、股权结构、股东国籍及申请人类别。",
       },
       {
-        ar: "وثائق الشركة الأجنبية وقوائمها المالية، أو مستندات المسار البديل المؤهل، وفق المتطلبات المعروضة في الطلب.",
-        en: "Foreign company records and financial statements, or documents for an eligible alternative route, as specified in the application.",
-        zh: "外国公司登记及财务资料，或符合条件的替代途径材料，以申请系统要求为准。",
+        ar: "في مسار المنشأة الأجنبية، يوضح دليل المستثمر (الإصدار 13-04 لعام 2026، قسم 3.1.1) تقديم السجل التجاري للمنشأة الأجنبية وقوائم آخر سنة مالية مصدقة من السفارة السعودية، ونسخة من سجل الشركة الأم المالكة إذا اختلفت جنسيتها عن الشركة المتقدمة، وهوية الشريك الخليجي الفرد إذا لم تكن بياناته مسجلة في أبشر. ويعفى حامل الإقامة المميزة من هذه المتطلبات الثلاثة، مع بقاء متطلبات النشاط المعني والإفصاح عن المستفيد الحقيقي وفق القسم 7.3. لا تفترض أن إثبات رأس المال أو خطة الأعمال أو عقد الشركاء مستند إلزامي في كل مسار؛ راجع قائمة المسار والنشاط في البوابة.",
+        en: "For the foreign-establishment route, the 2026 Investor Guide (edition 13-04, section 3.1.1) lists the foreign commercial registration and latest fiscal-year financial statements authenticated by the Saudi embassy, a copy of the owning parent company’s registration if its nationality differs from the applicant’s, and identification of an individual GCC partner if their details are not registered in Absher. Premium Residency holders are exempt from these three items; activity-specific requirements and beneficial owner disclosure under section 7.3 still apply. Do not treat proof of capital, a business plan or shareholders’ agreement as universal documents; check the route and activity checklist in the portal.",
+        zh: "对于外国企业申请途径，2026年《投资者指南》（第13-04版，第3.1.1节）列出经沙特使馆认证的境外企业商业登记及最近一个财务年度的财务报表；若母公司与申请公司国籍不同，还需附母公司登记文件；若海合会籍自然人股东的资料未在Absher登记，还需提交其身份证明。高级居留持有人免交上述三项材料，但仍须符合具体业务要求及第7.3节的实际受益人披露要求。资本证明、商业计划书或股东协议并非所有途径的统一必交材料；请以平台对应途径及业务清单为准。",
+      },
+      {
+        ar: "راجع قائمة الوثائق الخاصة بالنشاط ومسار التسجيل في بوابة الوزارة، وطابق أسماء الملاك وبيانات الكيان مع المستندات قبل تقديم الطلب إلكترونيًا.",
+        en: "Check the activity- and registration-specific document list in the Ministry portal. Match shareholder and entity details against the records before submitting the application online.",
+        zh: "在投资部在线平台核对适用于所选活动和登记途径的材料清单，确认股东及实体信息与文件一致后在线提交申请。",
       },
     ],
     insight: {
-      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه.",
-      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route.",
-      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。",
+      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، دون افتراض أن إشعار التسجيل يضمن فتح الحساب.",
+      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; registration does not guarantee account opening.",
+      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；投资登记不保证开户成功。",
     },
     budget: {
-      ar: "افصل رسوم التسجيل عن تأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
-      en: "Separate registration, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
-      zh: "分别核算投资登记、公司设立、翻译、认证及行业许可费用。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
+      ar: "تحدد الوزارة مبلغ رسوم التسجيل أو التحديث السنوي عند الموافقة على الطلب؛ راجع إشعار المبلغ والمهلة المحددة للسداد. افصل رسوم التسجيل الحكومية عن أتعاب الاستشارة وتأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
+      en: "The Ministry determines the registration or annual update fee when approving the application; check the payment notice and deadline. Keep government registration charges separate from advisory fees, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
+      zh: "投资部在批准申请时确定投资登记或年度更新费用；请核对缴费通知及期限。政府登记费用应与咨询服务费、公司设立、翻译、认证及行业许可费用分开核算。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
@@ -69,8 +74,20 @@ export const guides: Record<
     },
     references: [
       {
+        label: "MISA · Electronic application and user guides",
+        url: "https://misa.gov.sa/activities/e-services/",
+      },
+      {
+        label: "MISA · Registration terms (fee notification)",
+        url: "https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration",
+      },
+      {
         label: "MISA · Investor FAQ",
         url: "https://misa.gov.sa/frequently-asked-questions/",
+      },
+      {
+        label: "MISA · Investor Guide 2026, edition 13-04, sections 3.1.1 and 7.3",
+        url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_AR.pdf#page=6",
       },
       {
         label: "MISA · Investment Law",
@@ -94,20 +111,30 @@ export const guides: Record<
         zh: "法律形式、拟用名称、业务、地址、股东及管理层资料。",
       },
       {
-        ar: "وثائق التأسيس والتسجيل الاستثماري والموافقات اللازمة بحسب صفة المستثمر والنشاط.",
-        en: "Incorporation documents, investment registration and applicable investor or activity approvals.",
-        zh: "公司设立文件、投资登记及适用的投资者或业务批准。",
+        ar: "وثائق التأسيس والتسجيل الاستثماري والموافقات اللازمة بحسب صفة المستثمر والنشاط. لخدمة تأسيس شركة بموجب شهادة تسجيل الاستثمار، تشترط وزارة التجارة صلاحية الشهادة لمدة لا تقل عن 30 يومًا، وترخيص الجهة المنظمة عند انطباقه (مثل البنك المركزي للأنشطة الخاضعة له).",
+        en: "Incorporation documents, investment registration and applicable investor or activity approvals. For this incorporation service under the certificate, the Ministry of Commerce requires at least 30 days of certificate validity and the applicable regulatory licence (for example, SAMA for activities it regulates).",
+        zh: "公司设立文件、投资登记及适用的投资者或业务批准。对于该设立服务，商务部要求该证至少还有30天有效期，并在适用时取得监管许可（例如受沙特央行监管的业务）。",
+      },
+      {
+        ar: "عبر منصة المركز السعودي للأعمال، اختر خدمة تأسيس الشركة بموجب شهادة الاستثمار، وأدخل بيانات النشاط والشركاء والإدارة وعقد التأسيس. راجع الطلب، واستكمل اعتماد الأطراف والتصديق عند الحاجة، ثم سدد فاتورة الخدمة وتابع إصدار العقد والسجل والنشر الإلكتروني.",
+        en: "Use the Saudi Business Center incorporation service for foreign-invested companies. Enter activity, partner, management and constitutional-document details; review the application, obtain party approvals and any necessary authentication, then pay the issued invoice and follow issuance of the constitution, commercial registration and electronic publication.",
+        zh: "通过沙特商务中心选择凭该证设立公司的服务，填写业务、股东、管理及章程资料。核对申请，完成各方确认及必要认证，再支付开具的账单，跟进章程、商业登记及电子公告。",
+      },
+      {
+        ar: "للفرع الأجنبي مسار مختلف: تحقق من وثيقة التسجيل لدى وزارة الاستثمار، وقرار الشركاء المصدق بفتح الفرع وتحديد المدير والنشاط والموقع، وموافقة المدير الكتابية على تعيينه، وترخيص الجهة المختصة عند انطباقه. راجع متطلبات المسار لدى المركز قبل التقديم.",
+        en: "For a foreign branch, use the applicable branch route: check proof of MISA registration, authenticated partners’ resolution specifying the manager, activity and location, written approval of the manager’s appointment and any applicable regulatory licence. Confirm the route’s requirements with the Center before applying.",
+        zh: "外国公司分支机构应走适用的分支机构途径：核查投资部登记文件、经认证且列明经理、业务及地点的股东开设分支机构决议、经理任命书面同意及适用监管许可。提交前向中心核对该途径要求。",
       },
     ],
     insight: {
-      ar: "اختيار الكيان يسبق تعبئة الطلب. الشركة ذات المسؤولية المحدودة والفرع الأجنبي والشركة المساهمة المبسطة ليست بدائل متطابقة في الإدارة والتمويل والالتزامات. وبعد السجل، تبقى متطلبات العنوان والضرائب والعمل والتأمينات والتراخيص التشغيلية بحسب النشاط.",
-      en: "Choose the entity before completing the application. An LLC, foreign branch and simplified joint-stock company differ in governance, financing and obligations. After registration, address, tax, employment, social insurance and operating requirements depend on the activity.",
-      zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。",
+      ar: "اختيار الكيان يسبق تعبئة الطلب. الشركة ذات المسؤولية المحدودة والفرع الأجنبي والشركة المساهمة المبسطة ليست بدائل متطابقة في الإدارة والتمويل والالتزامات. وفق المادة 156 من نظام الشركات، للشركة ذات المسؤولية المحدودة ذمة مستقلة وتقتصر مسؤولية الشريك عن ديونها على حصته في رأس المال. أما الفرع فيمارس نشاط الشركة الأجنبية في المملكة وفق المواد 236–239، وله التزامات محلية تخص مستنداته وقوائمه المالية بحسب النظام. قارن هيكل الملكية وصلاحيات الإدارة والتوقيع، التمويل وتحمّل المخاطر، نطاق النشاط وخطة التوسع. يمكن تأسيس شركة تابعة محلية ذات مسؤولية محدودة يملكها مستثمر واحد أو أكثر بحسب شروط النشاط، ولها إدارة وعقد تأسيس مستقلان عن الشركة الأم؛ أما الفرع فيعتمد على قرار الشركة الأجنبية وصلاحيات مديره. برنامج المقر الإقليمي مخصص للمجموعات متعددة الجنسيات لتنسيق وإدارة أعمالها الإقليمية. وفق دليل المستثمر 13-04، يتطلب سجلين تجاريين ساريين لكيانين مختلفين والقوائم المالية المدققة لآخر سنة، ويكون كيانًا متميزًا عن كيانات المجموعة الأخرى في المملكة. لا يباشر عمليات تجارية مدرة للإيراد خارج أنشطة المقر المرخصة؛ وتشمل التزاماته بدء الأنشطة الإلزامية خلال 6 أشهر، و3 أنشطة اختيارية على الأقل وتوظيف 15 موظفًا بدوام كامل خلال سنة، منهم 3 مسؤولين تنفيذيين بالمستويات المحددة. افصل بين احتياجات إدارة المجموعة ونشاط التشغيل. وبعد السجل، تبقى متطلبات العنوان والضرائب والعمل والتأمينات والتراخيص التشغيلية بحسب النشاط. تميّز هيئة الزكاة والضريبة والجمارك بين حصص غير السعوديين في شركات الأموال المقيمة ونشاط غير المقيم عبر منشأة دائمة؛ راجع ضريبة الدخل والاستقطاع عند تحويل الأرباح والمدفوعات للخارج مع مختص، دون افتراض معاملة ضريبية أو تكلفة موحدة.",
+      en: "Choose the entity before completing the application. An LLC, foreign branch and simplified joint-stock company differ in governance, financing and obligations. Under Companies Law Article 156, an LLC has separate financial liability; shareholder liability for its debts is limited to their capital contribution. A branch operates the foreign company's business in the Kingdom under Articles 236–239, with local obligations concerning its documents and financial statements under the law. Compare ownership, management and signing authority, financing, risk exposure, permitted activities and expansion plans. A locally incorporated LLC subsidiary can have one or more owners, subject to activity rules, with its own constitutional documents and management; a branch relies on the foreign company’s resolution and delegated manager authority. The regional headquarters program is for multinational groups coordinating and managing regional businesses. MISA’s 13-04 guide requires two valid registrations for different entities and the latest audited annual accounts; the RHQ is distinct from the group’s other Saudi entities. It cannot directly earn commercial revenue outside its licensed RHQ activities. Mandatory activities start within 6 months, at least 3 optional activities and 15 full-time employees within one year, including 3 executives at the specified levels. Separate regional management needs from operating activities. After registration, address, tax, employment, social insurance and operating requirements depend on the activity. ZATCA distinguishes non-Saudi interests in resident capital companies from non-residents conducting business through a permanent establishment. Review income and withholding tax on profit transfers and other cross-border payments with a qualified adviser; do not assume identical tax treatment or universal costs.",
+      zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。根据《公司法》第156条，有限责任公司具有独立财产，股东对公司债务的责任以其出资额为限。外国公司分支机构依据第236至239条在沙特开展境外公司的业务，并依法承担当地文件及财务报表相关义务。比较所有权、管理及签字权限、融资、风险承担、获准业务及扩张计划。本地设立的有限责任公司子公司可有一名或多名股东，但须符合业务条件，并拥有独立章程和管理机构；分支机构依赖境外公司的决议和经理授权。地区总部计划面向协调及管理区域业务的跨国集团。投资部第13-04版指南要求提交两个不同实体的有效商业登记及最近年度经审计财务报表，地区总部须与集团在沙特的其他实体区分。不得直接开展许可范围外产生商业收入的业务。登记后6个月内开展必选活动，1年内开展至少3项可选活动并聘用至少15名全职员工，其中包括3名规定级别的高管。应区分区域管理需求与经营业务。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。沙特税务局区分居民资本公司中的非沙特股东权益与非居民通过常设机构开展的业务；利润汇出及其他跨境付款涉及的所得税和预提税应由合格顾问核查，不应假定统一税务处理或成本。",
     },
     budget: {
-      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة، وليست إجمالي تأسيس شركة أجنبية، ولا تشمل رأس المال أو أتعاب الخدمات أو بقية التراخيص.",
-      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Capital, professional fees and other licences are separate.",
-      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本，不包括资本金、专业服务费及其他许可。",
+      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة وليست إجمالي تأسيس شركة أجنبية. افصل في ميزانيتك رأس المال المطلوب بحسب الشكل والنشاط (وليس رسمًا حكوميًا)، ورسوم التسجيل الاستثماري أو التحديث السنوي التي تحددها الوزارة عند الموافقة على الطلب، ورسوم التأسيس والتراخيص القطاعية ذات الصلة، والترجمة والتصديق، وأتعاب الخدمات. اطلب عرضًا مفصلًا يوضح ما يشمله وما يستثنيه، واحتسب تكاليف التشغيل اللاحقة بصورة مستقلة. لا يوجد إجمالي موحد لجميع الحالات.",
+      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Budget separately for capital applicable to your legal form and activity (not a government fee), investment registration or annual-update fees determined by MISA upon application approval, applicable incorporation and sector-licence charges, translation and authentication, and professional fees. Request an itemized quote showing inclusions and exclusions, and budget ongoing operating expenses separately. There is no universal total for every case.",
+      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本。预算应分别列出适用于法律形式及业务活动的资本金（并非政府收费）、投资部在批准申请时确定的投资登记或年度更新费用、适用的设立及行业许可收费、翻译与认证费用，以及专业服务费。要求报价逐项说明所含及不含费用，并另行核算后续经营支出。不存在适用于所有情况的统一总价。",
     },
     q: {
       ar: "هل إصدار السجل يعني أن الشركة جاهزة للتشغيل؟",
@@ -128,30 +155,62 @@ export const guides: Record<
         label: "Ministry of Commerce · Investment company incorporation",
         url: "https://mc.gov.sa/ar/eservices/pages/ServiceDetails.aspx?sID=20",
       },
+      {
+        label: "Ministry of Commerce · Incorporation and foreign branch FAQ",
+        url: "https://mc.gov.sa/en/FAQ/pages/default.aspx?sid=300",
+      },
+      {
+        label: "MISA · Registration and annual-update fee determination",
+        url: "https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration",
+      },
+      {
+        label: "Companies Law · Articles 156 and 236–239",
+        url: "https://laws.boe.gov.sa/BoeLaws/Laws/LawDetails/a8376aea-1bc3-49d4-9027-aed900b555af/1",
+      },
+      {
+        label: "MISA · Regional headquarters and investor services",
+        url: "https://eservices.misa.gov.sa/en/investorServicesOverview",
+      },
+      {
+        label: "MISA · Investor Guide 13-04 (RHQ requirements)",
+        url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf#page=61",
+      },
+      {
+        label: "MISA · Investor Guide 13-04 (RHQ obligations)",
+        url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf#page=63",
+      },
+      {
+        label: "ZATCA · Income tax scope",
+        url: "https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/IncomeTaxlaw.aspx",
+      },
+      {
+        label: "ZATCA · Withholding tax",
+        url: "https://zatca.gov.sa/en/eServices/Pages/eServices-043.aspx",
+      },
     ],
   },
   "corporate-banking": {
     prepare: [
       {
-        ar: "السجل ووثائق التأسيس والعنوان وبيانات المفوض بالتوقيع.",
-        en: "Commercial registration, incorporation records, address and authorised signatory details.",
-        zh: "商业注册、公司设立文件、地址及授权签字人资料。",
+        ar: "للشركة المقيمة في السعودية: السجل التجاري وعقد التأسيس أو النظام الأساس وملاحقه، وهوية المدير والتحقق من أعضاء المجلس والملاك بحسب الشكل القانوني، ومستند التفويض وهويات المخولين بإدارة الحساب. وتوجد متطلبات أو استثناءات خاصة لبعض الكيانات.",
+        en: "For a company resident in Saudi Arabia: commercial registration, constitutional documents and annexes, manager identification, board and owner verification as applicable to the legal form, authorisation and IDs of account operators. Some entity types have additional requirements or exceptions.",
+        zh: "对于沙特居民公司：商业登记、公司设立章程及附件、负责人身份证明、按实体形式核验董事和所有人，以及账户操作授权与人员身份证明。部分实体另有要求或例外。",
       },
       {
-        ar: "هيكل الملكية حتى المستفيد الحقيقي وطبيعة النشاط ومصدر الأموال والتعاملات المتوقعة.",
-        en: "Ownership chain to the beneficial owner, business purpose, source of funds and expected transactions.",
-        zh: "直至实际受益人的股权结构、业务目的、资金来源及预期交易。",
+        ar: "جهز بيانات هيكل الملكية والمستفيد الحقيقي من الأشخاص الطبيعيين، والغرض من الحساب ومصدر الأموال والتعاملات المتوقعة بحسب تقييم المخاطر. يتحقق البنك من الهوية والصلاحيات ولا يكتفي بمجرد إقرار العميل.",
+        en: "Prepare the ownership chain to the natural-person beneficial owner, purpose of the account, source of funds and expected transactions according to risk. The bank verifies identity and authority rather than relying solely on a customer declaration.",
+        zh: "按风险评估准备直至自然人实际受益人的股权结构、开户目的、资金来源及预期交易资料。银行须核验身份和权限，不能仅依赖客户声明。",
       },
     ],
     insight: {
-      ar: "ملف مصرفي واضح يبدأ بتطابق اسم الكيان ونشاطه والملاك والمفوضين بين المستندات. وقد تختلف قواعد الشركة المقيمة عن الشركة الأجنبية غير المقيمة؛ لذلك يُحدد مسار الحساب قبل إرسال الطلب.",
-      en: "A clear bank file aligns the entity name, activities, owners and signatories across all documents. Resident companies and non-resident foreign entities may follow different rules, so establish the account route first.",
-      zh: "清晰的开户资料须确保各文件中的实体名称、业务、所有人及签字人一致。本地居民公司与非居民外国实体的规则可能不同，应先确认适用开户路径。",
+      ar: "ملف مصرفي واضح يبدأ بتطابق اسم الكيان ونشاطه والملاك والمفوضين. تميز قواعد البنك المركزي بين الشركات المقيمة (300.1.3) والكيانات غير المقيمة (300.2). للشركات غير الخليجية وغير المصرفية التي لا تملك عقودًا أو مشاريع في المملكة قيود واستثناءات محددة؛ أما المسار المرتبط بعقد أو مشروع فيخضع لشروطه ومدته. لا تُعمم وثائق الشركة المقيمة على هذه المسارات.",
+      en: "A clear bank file aligns the entity name, activities, owners and signatories. SAMA distinguishes resident companies (Rule 300.1.3) from non-resident entities (Rule 300.2). Non-GCC, non-bank companies without Saudi contracts or projects face specific restrictions and exceptions; contract or project accounts have their own conditions and duration. Resident-company documentation is not a universal checklist.",
+      zh: "开户资料中的实体名称、业务、所有人及签字人须一致。沙特央行区分居民公司（规则300.1.3）与非居民实体（规则300.2）。在沙特无合同或项目的非海合会、非银行公司受专门限制及例外条款约束；合同或项目账户另有适用条件及期限。居民公司的材料清单不能通用于其他途径。",
     },
     budget: {
-      ar: "اسأل البنك عن الحد الأدنى للرصيد ورسوم الحساب والتحويلات والقنوات الرقمية، وافصلها عن أتعاب تجهيز الملف. اكتمال الأوراق لا يلغي فحص الامتثال أو يضمن قبول الطلب.",
-      en: "Ask the bank about minimum balances, account charges, transfers and digital services, separately from document-preparation fees. Complete paperwork does not replace compliance checks or guarantee approval.",
-      zh: "向银行核实最低余额、账户、转账及数字服务费用，并与材料准备服务费区分。材料齐全不能替代合规审查，也不保证获得批准。",
+      ar: "اسأل البنك عن الحد الأدنى للرصيد ورسوم الحساب والتحويلات والقنوات الرقمية. افصل الرسوم البنكية وأي رسوم حكومية مستحقة عن أتعاب الاستشارة وتجهيز الملف. اكتمال الأوراق لا يلغي فحص الامتثال؛ القرار النهائي للبنك ولا ضمان للقبول أو مدة فتح الحساب.",
+      en: "Ask the bank about minimum balances, account charges, transfers and digital services. Keep bank charges and any applicable government fees separate from advisory and document-preparation fees. Complete paperwork does not replace compliance checks; the bank makes the final decision, with no guarantee of approval or opening time.",
+      zh: "向银行核实最低余额、账户、转账及数字服务费用。银行费用及任何适用的政府收费与咨询和材料准备服务费分开。材料齐全不能替代合规审查；最终由银行决定，不保证批准或开户时间。",
     },
     q: {
       ar: "هل يمكن ضمان فتح الحساب عن بُعد؟",
@@ -165,11 +224,15 @@ export const guides: Record<
     },
     references: [
       {
-        label: "SAMA · Rules for bank accounts",
-        url: "https://rulebook.sama.gov.sa/en/account-opening-rules",
+        label: "SAMA · Resident companies (300.1.3)",
+        url: "https://rulebook.sama.gov.sa/en/30013-resident-companies",
       },
       {
-        label: "SAMA · Beneficial owner identification",
+        label: "SAMA · Non-resident entities (300.2)",
+        url: "https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons",
+      },
+      {
+        label: "SAMA · Risk-based due diligence and beneficial owner identification",
         url: "https://rulebook.sama.gov.sa/en/entiresection/3634",
       },
     ],
