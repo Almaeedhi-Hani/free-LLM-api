@@ -243,4 +243,40 @@ function auditCoreEvidence(evidence,path,origin,publishedPaths,{reportMissingLin
  return failures;
 }
 
-module.exports={hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,packageOfferLinkFailures,guideCitationFailures,expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};
+
+// Metadata checks operate on actual markup, not serialized RSC or JSON-LD.
+// Uniqueness is scoped to a locale; equivalent translations are allowed.
+function pageMetadataEvidence(html,path,origin){
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ const attrs=tag=>Object.fromEntries([...tag.matchAll(/\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))/g)].map(m=>[m[1].toLowerCase(),m[2]??m[3]??m[4]]));
+ const normal=s=>s.replace(/&#(\d+);|&#x([a-f0-9]+);|&(amp|quot|apos|lt|gt|nbsp);/gi,(m,d,h,n)=>{
+  if(d||h){const cp=parseInt(d||h,h?16:10);return cp>0&&cp<=0x10ffff?String.fromCodePoint(cp):m;}
+  return ({amp:'&',quot:'"',apos:"'",lt:'<',gt:'>',nbsp:' '})[n.toLowerCase()]||m;
+ }).normalize('NFKC').replace(/\s+/g,' ').trim();
+ const titles=[...markup.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)].map(m=>normal(m[1]));
+ const metas=[...markup.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)].map(m=>attrs(m[0]));
+ const desc=metas.filter(m=>m.name?.toLowerCase()==='description').map(m=>normal(m.content||''));
+ const canon=[...markup.matchAll(/<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)].map(m=>attrs(m[0])).filter(m=>m.rel?.toLowerCase().split(/\s+/).includes('canonical'));
+ const failures=[];
+ if(titles.length!==1||!titles[0])failures.push('title_count_or_empty');
+ if(desc.length!==1||!desc[0])failures.push('description_count_or_empty');
+ if(canon.length!==1||normal(canon[0]?.href||'')!==new URL(path,origin).href)failures.push('canonical_count_or_target');
+ if(metas.some(m=>['robots','googlebot','bingbot'].includes(m.name?.toLowerCase())&&/\b(?:noindex|none)\b/i.test(m.content||'')))failures.push('public_noindex');
+ const locale=/^\/zh(?:\/|$)/.test(path)?'zh':/^\/en(?:\/|$)/.test(path)?'en':'ar';
+ return {path,locale,title:titles.length===1?titles[0]:null,description:desc.length===1?desc[0]:null,failures};
+}
+function metadataInventoryFailures(rows){
+ const failures=[],seen=new Map();
+ for(const row of rows){
+  for(const reason of row.failures)failures.push({path:row.path,reason});
+  for(const field of ['title','description']){
+   if(!row[field])continue;
+   const key=JSON.stringify([row.locale,field,row[field].toLowerCase()]);
+   if(seen.has(key)&&seen.get(key)!==row.path)failures.push({path:row.path,reason:'duplicate_'+field,other:seen.get(key)});
+   else seen.set(key,row.path);
+  }
+ }
+ return failures;
+}
+
+module.exports={pageMetadataEvidence,metadataInventoryFailures,hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,packageOfferLinkFailures,guideCitationFailures,expectedAlternates,alternateFailures,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,inventoryContentLinks,missingContentLinks,PUBLIC_PATHS,SERVICE_SLUGS};

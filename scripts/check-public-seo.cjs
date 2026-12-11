@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createReader,verifyRevision}=require("./check-public-copy.cjs");
-const {hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,packageOfferLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
+const {pageMetadataEvidence,metadataInventoryFailures,hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence,auditPublicSitemap,auditGuideMarkup,coreLinkEvidence,auditCoreEvidence,contextualLinkFailures,missingContentLinks,alternateFailures,guideCitationFailures,packageOfferLinkFailures,PUBLIC_PATHS,SERVICE_SLUGS:slugs}=require("./public-sitemap-audit.cjs");
 const base = (process.env.SEO_TEST_BASE_URL || "http://127.0.0.1:3000").replace(
   /\/$/,
   "",
@@ -14,6 +14,7 @@ const canonicalBase = (
   const expected=process.env.EXPECTED_DEPLOY_SHA||"";
   await verifyRevision(read,expected);
   const titles = new Set();
+  const metadataRows=[];
   const core=new Map();
   let pages = 0;
   for (const lang of ["ar", "en", "zh"]) {
@@ -23,6 +24,7 @@ const canonicalBase = (
         const path = (lang === "ar" ? "" : "/" + lang) + route || "/";
         const html = await read(path);
         core.set(path,coreLinkEvidence(html,path,canonicalBase));
+        metadataRows.push(pageMetadataEvidence(html,path,canonicalBase));
         assert(
           html.includes(`lang="${lang === "zh" ? "zh-Hans" : lang}"`),
           path + " language",
@@ -81,6 +83,7 @@ const canonicalBase = (
   console.log('PASS '+core.size+' core routes: service schemas and published-link inventory checked');
   for(const extra of audited.extra){
     const html=await read(extra.path);
+    metadataRows.push(pageMetadataEvidence(html,extra.path,canonicalBase));
     const lang=extra.path.startsWith("/en/")||extra.path==="/en/insights"?"en":
       extra.path.startsWith("/zh/")||extra.path==="/zh/insights"?"zh":"ar";
     assert(html.includes('lang="'+(lang==="zh"?"zh-Hans":lang)+'"'),extra.path+" language");
@@ -110,6 +113,10 @@ const canonicalBase = (
       if(links.length)guideFindings.push({path:extra.path,missing:links});hubChecks++;
     }
   }
+  const metadataFindings=metadataInventoryFailures(metadataRows);
+  console.log('PUBLIC_METADATA_EVIDENCE '+JSON.stringify({pages:metadataRows.length,locales:Object.fromEntries(['ar','en','zh'].map(l=>[l,metadataRows.filter(x=>x.locale===l).length])),findings:metadataFindings}));
+  if(predeployLinkAudit&&metadataFindings.length)console.warn('PRE-DEPLOY METADATA FINDINGS '+JSON.stringify(metadataFindings));
+  else assert.equal(metadataFindings.length,0,'Public metadata integrity: '+JSON.stringify(metadataFindings));
   const guideContext=contextualGuideLinkEvidence(core,reviewedGuidePaths);
   console.log('CONTEXTUAL_GUIDE_LINK_EVIDENCE '+JSON.stringify(guideContext));
   const contextFailures=guideContext.filter(x=>!x.ok);

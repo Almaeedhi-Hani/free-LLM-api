@@ -247,3 +247,20 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(contextualGuideLinkEvidence(make(''),[]).every(x=>x.ok));
  console.log('PASS conditional localized contextual guide evidence: visible reviewed citation, no hidden or duplicate anchors, fail closed for unqualified guides');
 }
+
+{
+ const {pageMetadataEvidence,metadataInventoryFailures}=require('./public-sitemap-audit.cjs');
+ const make=(path,title='标题',desc='描述')=>'<title>'+title+'</title><meta content="'+desc+'" name="description"/><link href="'+origin+path+'" rel="canonical"/>';
+ const row=(path,html)=>pageMetadataEvidence(html,path,origin);
+ const p='/zh/insights/a',q='/zh/insights/b';
+ assert.deepEqual(row(p,make(p)+'<script>const x="<meta name=description content=bad><title>duplicate</title>"</script><!-- <link rel=canonical href=bad> -->').failures,[]);
+ assert.deepEqual(row(p,make(p)+'<meta name="description" content="other"/>').failures,['description_count_or_empty']);
+ assert.deepEqual(row(p,make(p)+'<link rel="canonical" href="'+origin+p+'"/>').failures,['canonical_count_or_target']);
+ assert.deepEqual(row(p,make(p)+'<meta name="googlebot" content="noindex, follow"/>').failures,['public_noindex']);
+ assert.deepEqual(row(p,make(q)).failures,['canonical_count_or_target']);
+ assert.deepEqual(metadataInventoryFailures([row(p,make(p,'甲','A &amp; B')),row(q,make(q,'乙',' A &#38; B '))]),[{path:q,reason:'duplicate_description',other:p}]);
+ assert.deepEqual(metadataInventoryFailures([row(p,make(p)),row('/en/insights/a',make('/en/insights/a'))]),[]);
+ assert(smoke.includes('metadataRows.push(pageMetadataEvidence(html,extra.path,canonicalBase))'));
+ assert(smoke.includes('assert.equal(metadataFindings.length,0'));
+ console.log('PASS public metadata integrity: exactly one nonempty title and description, unique per locale, one correct canonical, public index directives, ignore serialized script/comments');
+}
