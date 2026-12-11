@@ -260,7 +260,9 @@ function pageMetadataEvidence(html,path,origin){
  const failures=[];
  if(titles.length!==1||!titles[0])failures.push('title_count_or_empty');
  if(desc.length!==1||!desc[0])failures.push('description_count_or_empty');
- if(canon.length!==1||normal(canon[0]?.href||'')!==new URL(path,origin).href)failures.push('canonical_count_or_target');
+ let canonicalMatches=false;
+ try{canonicalMatches=canon.length===1&&new URL(normal(canon[0]?.href||'')).href===new URL(path,origin).href;}catch{}
+ if(!canonicalMatches)failures.push('canonical_count_or_target');
  if(metas.some(m=>['robots','googlebot','bingbot'].includes(m.name?.toLowerCase())&&/\b(?:noindex|none)\b/i.test(m.content||'')))failures.push('public_noindex');
  const locale=/^\/zh(?:\/|$)/.test(path)?'zh':/^\/en(?:\/|$)/.test(path)?'en':'ar';
  return {path,locale,title:titles.length===1?titles[0]:null,description:desc.length===1?desc[0]:null,failures};

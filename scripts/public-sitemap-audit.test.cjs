@@ -258,6 +258,8 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert.deepEqual(row(p,make(p)+'<link rel="canonical" href="'+origin+p+'"/>').failures,['canonical_count_or_target']);
  assert.deepEqual(row(p,make(p)+'<meta name="googlebot" content="noindex, follow"/>').failures,['public_noindex']);
  assert.deepEqual(row(p,make(q)).failures,['canonical_count_or_target']);
+ assert.deepEqual(row('/',make('/').replace(origin+'/',origin)).failures,[],'Absolute homepage canonical with implicit slash is equivalent');
+ assert.deepEqual(row(p,make(p).replace(origin+p,p)).failures,['canonical_count_or_target'],'Relative canonical is rejected');
  assert.deepEqual(metadataInventoryFailures([row(p,make(p,'甲','A &amp; B')),row(q,make(q,'乙',' A &#38; B '))]),[{path:q,reason:'duplicate_description',other:p}]);
  assert.deepEqual(metadataInventoryFailures([row(p,make(p)),row('/en/insights/a',make('/en/insights/a'))]),[]);
  assert(smoke.includes('metadataRows.push(pageMetadataEvidence(html,extra.path,canonicalBase))'));

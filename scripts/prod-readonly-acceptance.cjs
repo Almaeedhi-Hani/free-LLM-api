@@ -41,6 +41,12 @@ async function ready(){
   const response=await read(path);
   assert.equal(response.status,401,path+' must deny anonymous GET');
  }
+ // PR checks the previous live revision, where this new endpoint may not
+ // exist. On a known deployment the new route must deny access, not 404.
+ const skill=await read('/api/admin/skill-development');
+ if(expected)assert.equal(skill.status,401,'skill-development must deny anonymous GET on deployed candidate');
+ else assert([401,404].includes(skill.status),'skill-development must never expose anonymous data');
+ console.log('SKILL_DEVELOPMENT_PROTECTED_GET '+skill.status);
  const robots=await read('/robots.txt');
  assert.equal(robots.status,200,'robots');
  assert(/Disallow:\s*\/admin\//i.test(robots.text),'admin robots exclusion');
@@ -52,5 +58,5 @@ async function ready(){
  const admin=await read('/admin/dashboard');
  assert.equal(admin.status,200,'admin screen');
  assert(/noindex,\s*nofollow/.test(admin.text),'noindex admin');
- console.log('PASS production HTTP: Render revision, Supabase, 16 protected GETs, indexing and admin');
+ console.log('PASS production HTTP: Render revision, Supabase, 16 existing protected GETs plus skill-development route check, indexing and admin');
 })().catch(e=>{console.error(e);process.exitCode=1});
