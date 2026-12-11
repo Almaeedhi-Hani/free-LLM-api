@@ -37,5 +37,5 @@ const admin=require('./support/admin-dashboard-source.cjs').readAdminDashboardSo
 assert(admin.includes('<TechnicalTaskBoard secret={secret} items={content.editorialItems||[]} onOpenDetails={()=>setTab(\'editorial\')} />'));
 assert(fs.existsSync('scripts/admin-seven-hubs-browser-e2e.cjs'));
 const browser=fs.readFileSync('scripts/admin-seven-hubs-browser-e2e.cjs','utf8');
-assert(browser.includes("assert.equal(seen.size,19")&&browser.includes("assert.equal(await groups.count(),7")&&browser.includes("المحتوى المنشور: الروابط"));
+assert(browser.includes("assert.equal(seen.size,20")&&browser.includes("assert.equal(await groups.count(),7")&&browser.includes("المحتوى المنشور: الروابط")&&browser.includes("تطوير مهارات الوكيل"));
 console.log('PASS controlled technical-SEO issue handoffs, service-only audit RLS and seven-hub real-browser coverage');

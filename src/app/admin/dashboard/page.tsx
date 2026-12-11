@@ -9,6 +9,7 @@ import VisibilityDashboard from '@/components/VisibilityDashboard';
 import CookiePolicyAdmin from '@/components/CookiePolicyAdmin';
 import SearchIntegrationsAdmin from '@/components/SearchIntegrationsAdmin';
 import GeoEngineMonitor from '@/components/GeoEngineMonitor';
+import SkillDevelopment from '@/components/SkillDevelopment';
 import UnifiedRunHistory from '@/components/UnifiedRunHistory';
 import GeoFeedbackMemory from '@/components/GeoFeedbackMemory';
 import LegacyToolsArchive from '@/components/LegacyToolsArchive';
@@ -151,6 +152,7 @@ export default function AdminDashboard() {
             {tab === 'cookies' && <CookiePolicyAdmin policy={content?.cookiePolicy} saving={saving} onSave={async cookiePolicy => save({cookiePolicy})} />}
             {tab === 'integrations' && <SearchIntegrationsAdmin settings={content?.searchIntegrations} saving={saving} onSave={async searchIntegrations => save({searchIntegrations})} />}
 
+            {tab === 'skill_development' && <SkillDevelopment secret={secret} />}
             {tab === 'runs' && <UnifiedRunHistory secret={secret} legacyRuns={runs} />}
 
             {tab === 'evidence' && (
