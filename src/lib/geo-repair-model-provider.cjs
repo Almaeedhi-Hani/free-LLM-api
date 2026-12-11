@@ -10,6 +10,7 @@ const {shouldSplit,packTranslationRows}=require('./geo-task-contract.cjs');
 const {adaptiveOrder,addAttempt,auditAgentFallback}=require('./geo-gemini-quota-policy.cjs');
 const SKILLS=Object.freeze(['evidence-verification','content-strategy','saudi-investment-expert']);
 const MAX_PROMPT=15500,MAX_REQUESTS=2;
+const AUDIT_RETRY_REVISION='compact-partial-audit-v1';
 const has=(env,key)=>typeof env[key]==='string'&&!!env[key].trim();
 // These are definitive holds for the current bounded batch, not global
 // bans. Never cache transient network, prompt or content-quality failures.
@@ -243,9 +244,15 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
    // Repack only its missing compact slots, with their individual validator
    // hints. Transport failures, truncation and wholly invalid results retain
    // smaller singleton retries. Never retry a saved slot or increase budget.
-   const groups=mode==='translation'&&result.proposals.length>0
-    ?packTranslationRows(retryRows,size,rows=>{try{buildTranslationPrompt(rows.map((e,slot)=>({...e,slot})),options.loadSkill);return true}catch{return false}})
-    :retryRows.map(row=>[row]);
+   let groups=retryRows.map(row=>[row]);
+   if(mode==='translation'&&result.proposals.length>0){
+    groups=packTranslationRows(retryRows,size,rows=>{try{buildTranslationPrompt(rows.map((e,slot)=>({...e,slot})),options.loadSkill);return true}catch{return false}});
+   }else if(mode==='audit'&&result.proposals.length>0&&retryRows.length===2&&!shouldSplit(retryRows,'audit')){
+    // Both missing slots originated in this same partial three-slot batch.
+    // Preserve ordering, complete copy/evidence and individual rejection hints.
+    // A wholly failed/truncated batch still retries one slot at a time.
+    try{buildAuditPrompt(retryRows.map((e,slot)=>({...e,slot})),options.loadSkill);groups=[retryRows]}catch{}
+   }
    for(const rows of groups)queue.push({rows,retry:true});
   }
  }
@@ -257,4 +264,4 @@ async function runBatches({entries,mode='repair',maxRequests=4,deadlineMs=45000,
  if(out.proposals.length)return {...out,status:'repair_proposals',reason:done.size===entries.length?'proposed':'partial_proposals'};
  return {...out,status:out.reviewed?'repair_proposals':'blocked',reason:out.reviewed?'no_usable_proposals':out.reason};
 }
-module.exports={configuration,buildPrompt,buildTranslationPrompt,buildAuditPrompt,usableTranslations,usableAudit,runRepairs,runBatches,MAX_REQUESTS,MAX_PROMPT,SKILLS};
+module.exports={configuration,buildPrompt,buildTranslationPrompt,buildAuditPrompt,usableTranslations,usableAudit,runRepairs,runBatches,MAX_REQUESTS,MAX_PROMPT,SKILLS,AUDIT_RETRY_REVISION};

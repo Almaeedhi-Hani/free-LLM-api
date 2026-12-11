@@ -375,6 +375,18 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.deepEqual(compactAudit,[3,1]);assert.equal(audit3.requests,2);assert.equal(audit3.proposals.length,4);
  assert(audit3.attempts.filter(a=>a.inference_requests>0).every(a=>a.validated_slots===a.offered_slots&&a.useful_slots===0));
  console.log('PASS compact audit batching keeps every verdict and does not promote uncertain findings');
+ const auditRetryRows=auditRows.slice(0,3);
+ const auditRetryBatches=[];
+ const auditRetry=await g.runBatches({entries:auditRetryRows,mode:'audit',batchSize:3,maxRequests:2,deadlineMs:40000,env:{...keyEnv,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},allowAgent:false,loadSkill:()=> 'Fixture skill guidance',
+  generate:async(prompt,model,opts)=>{opts.onRequest();const entries=JSON.parse(prompt).entries;auditRetryBatches.push(entries);return {data:{...fixture,goals:(auditRetryBatches.length===1?entries.slice(0,1):entries).map(e=>({slot:e.slot,verdict:'uncertain',reason:'Insufficient fixture evidence'}))}}},proposalReview:assert.fail});
+ assert.equal(auditRetry.requests,2);
+ assert.deepEqual(auditRetryBatches.map(r=>r.length),[3,2]);
+ assert.deepEqual(auditRetryBatches[1].map(r=>r.text),auditRetryRows.slice(1).map(r=>r.text));
+ assert(auditRetryBatches[1].every(r=>r.retry_feedback==='Return a verdict for this slot.'&&r.excerpts.length===1));
+ assert.deepEqual(auditRetry.proposals.map(p=>p.slot).sort(),[0,1,2]);
+ assert(auditRetry.proposals.every(p=>p.verdict==='uncertain'));
+ assert.equal(g.AUDIT_RETRY_REVISION,'compact-partial-audit-v1');
+ console.log('PASS recover two missing compact audit slots in one existing call without rechecking accepted slots or converting uncertainty');
 
  // Regression: zero-call CLI startup faults must not starve real inference.
  const oc=require('./geo-opencode-agent.cjs');
@@ -512,6 +524,10 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const unknown=meta(candidate,true);unknown.audit.providerAttempts[0].engine='opencode_agent';assert.equal(sample(unknown,slot(5)),null);
  const different=meta(candidate,true);different.audit.providerAttempts[0].model='different';assert.equal(buildAuditExperiment({slot:slot(5),current:different,history:observations,historyAvailable:true}).comparable,false);
  const differentEvidence=meta(candidate,true);differentEvidence.audit.evidence_revision='claim-facet-retrieval-v1';assert.equal(buildAuditExperiment({slot:slot(5),current:differentEvidence,history:observations,historyAvailable:true}).comparable,false);
+ const retryChanged=meta(candidate,true);retryChanged.audit.retry_revision='compact-partial-audit-v1';
+ assert.notEqual(sample(retryChanged,slot(5)).other,sample(meta(candidate,true),slot(5)).other);
+ assert.equal(buildAuditExperiment({slot:slot(5),current:retryChanged,history:observations,historyAvailable:true}).comparable,false);
+ retryChanged.audit.retry_revision='unknown';assert.equal(sample(retryChanged,slot(5)),null);
  const noHistory=buildAuditExperiment({slot:slot(5),current:meta(candidate,true),history:observations,historyAvailable:false});assert.equal(noHistory.comparable,false);
  const same=buildAuditExperiment({slot:slot(5),current:meta(candidate,false),history:[...history,row(3,meta(candidate,false)),row(4,meta(candidate,false))],historyAvailable:true});
  assert.equal(same.status,'no_improvement_review_required');
