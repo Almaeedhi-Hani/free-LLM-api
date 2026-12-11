@@ -69,6 +69,30 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
   assert.equal(denied.status,'unavailable');assert.equal(denied.ledger[0].scores,null);
   assert.equal(sem.plan({...opts(1),historyAvailable:false}),null);
   assert.equal(sem.plan({...opts(1),env:{...env,GEO_SKILL_SEMANTIC_EVAL_ENABLED:'false'}}),null);
+  // A zero-request provider hold is not a behavioral score. Preserve the
+  // five completed cells, recover exactly the missing baseline cell once.
+  const held=last.ledger.filter(a=>a.batch!==2||a.arm!=='base').map(a=>a.batch===2&&a.arm==='candidate'?{...a,slot:slotAt(7)}:a);
+  held.push({slot:slotAt(5),batch:2,arm:'base',requests:0,scores:null},{slot:slotAt(6),batch:2,arm:'base',requests:0,scores:null});
+  held.sort((a,b)=>a.slot.localeCompare(b.slot));
+  const incomplete={...last,slot:slotAt(7),ledger:held};
+  const recovered=sem.plan({...opts(8),history:[receipt(7,{semantic_trial:incomplete})]});
+  assert.deepEqual(recovered.pending,{batch:2,arm:'base',recovery:true});
+  assert.equal(recovered.samples.length,5);assert.deepEqual(recovered.attempts,held);
+  const result=await sem.execute(recovered,{slot:slotAt(8),env,gateway:{runRepairs:async o=>{
+   assert.equal(o.maxRequests,1);assert.equal(o.allowAgent,false);assert.deepEqual(o.providerOrder,['groq']);
+   assert(!o.loadSkill('evidence-verification').includes(PATCH));
+   return {requests:1,attempts:[{provider:'groq',model:'openai/gpt-oss-20b',actual_model:'openai/gpt-oss-20b',engine:'direct_api',inference_requests:1,result:'proposed'}],proposals:sem.fixture(2).map((c,j)=>({slot:j,verdict:c.expected,reason:'fixture',fields:[c.entry.copy_fields[0],c.correct]}))};
+  }}});
+  assert.equal(result.comparison.complete,true);assert.equal(result.comparison.baseline,9);assert.equal(result.comparison.candidate,9);assert.equal(result.comparison.improved,false);assert.equal(result.ledger.at(-1).recovery,true);
+  assert.equal(sem.plan({...opts(9),history:[receipt(8,{semantic_trial:result})]}).pending,null);
+  const unavailable=await sem.execute(recovered,{slot:slotAt(8),env,gateway:{runRepairs:async()=>({requests:0,attempts:[],proposals:[]})}});
+  const exhausted=sem.plan({...opts(9),history:[receipt(8,{semantic_trial:unavailable})]});
+  assert.equal(exhausted.pending,null);assert.equal(exhausted.samples.length,5);
+  const final=await sem.execute(exhausted,{slot:slotAt(9),env,gateway:{runRepairs:assert.fail}});
+  assert.equal(final.status,'comparison_exhausted');assert.equal(final.comparison.complete,false);assert.equal(final.requests,0);
+  const charged={...incomplete,ledger:held.map(a=>a.batch===2&&a.arm==='base'?{...a,requests:1}:a)};
+  assert.equal(sem.plan({...opts(8),history:[receipt(7,{semantic_trial:charged})]}).pending,null);
+  console.log('PASS one bounded recovery for an unscored zero-call semantic arm; no repeated scored cells or extra quota');
   console.log('PASS frozen nine multilingual verdict cases, paired actual-model identity, bounded ledger and no automatic adoption');
  }
 
