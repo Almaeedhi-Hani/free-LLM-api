@@ -78,3 +78,15 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  assert(registration.references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2026/06/Investor-Guide_13-02_ar.pdf#page=6'));
  console.log('PASS 2026 MISA route-specific documents and Premium Residency exemption across three locales; no universal document list');
 }
+
+{
+ const formation=guides['company-formation'];
+ const expected={ar:['30 يومًا','البنك المركزي','المركز السعودي للأعمال','اعتماد الأطراف','فاتورة الخدمة','قرار الشركاء المصدق','المدير','النشاط والموقع','موافقة المدير الكتابية'],en:['30 days','SAMA','Saudi Business Center','party approvals','issued invoice','authenticated partners’ resolution','manager, activity and location','written approval'],zh:['30天','沙特央行','沙特商务中心','各方确认','账单','经认证','经理、业务及地点','书面同意']};
+ for(const lang of ['ar','en','zh']){
+  const text=formation.prepare.map(s=>s[lang]).join(' ');for(const phrase of expected[lang])assert(text.includes(phrase),lang+' '+phrase);
+  const parts=formation.prepare.flatMap(s=>contextualServiceParts('company-formation',lang,'prepare',s[lang],[]));
+  assert.equal(parts.filter(p=>p.route==='/services/misa-license').length,1);
+ }
+ assert(formation.references.some(r=>r.url==='https://mc.gov.sa/en/FAQ/pages/default.aspx?sid=300'));
+ console.log('PASS trilingual investment company incorporation and distinct foreign branch documents, applicable regulatory licence, official FAQ and preserved registration anchor');
+}
