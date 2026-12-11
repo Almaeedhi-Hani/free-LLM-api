@@ -10,6 +10,7 @@ on:
       - 'src/lib/geo-growth-context.ts'
       - 'scripts/geo-learning-context.test.cjs'
       - 'src/lib/geo-skill-learning.cjs'
+      - 'src/lib/geo-skill-semantic-eval.cjs'
       - 'src/lib/geo-strategy-learning.cjs'
       - 'scripts/geo-strategy-learning.test.cjs'
       - 'src/lib/geo-research-learning.cjs'

@@ -38,9 +38,14 @@ function plan({slot,history,historyAvailable,files,env,persistedRow,gateway=requ
  let attempts=[];
  for(const row of rows.slice().reverse()){
   const t=row.metadata?.review?.skill_learning?.semantic_trial;
-  if(t?.version!==1||t.context!==context||t.model!==MODEL||t.engine!=='direct_api'||t.slot!==row.entity_id||!Array.isArray(t.ledger)||t.ledger.length>12||!t.ledger.every(a=>validAttempt(a,Date.parse(row.entity_id)))||new Set(t.ledger.map(a=>a.slot)).size!==t.ledger.length)continue;
-  const counts={};let bad=false;
-  for(const a of t.ledger){const k=a.batch+':'+a.arm;counts[k]=(counts[k]||0)+1;if(counts[k]>2)bad=true;}
+  if(t?.version!==1||t.context!==context||t.model!==MODEL||t.engine!=='direct_api'||t.slot!==row.entity_id||!Array.isArray(t.ledger)||t.ledger.length>13||!t.ledger.every(a=>validAttempt(a,Date.parse(row.entity_id)))||new Set(t.ledger.map(a=>a.slot)).size!==t.ledger.length)continue;
+  const groups=new Map();let bad=false,recoveries=0;
+  for(const a of t.ledger){const k=a.batch+':'+a.arm;const group=groups.get(k)||[];group.push(a);groups.set(k,group);}
+  for(const group of groups.values()){
+   if(group.length>3)bad=true;
+   if(group.length===3){recoveries++;if(!group.slice(0,2).every(a=>a.requests===0&&a.scores===null)||group[2].recovery!==true||group.some((a,i)=>i>0&&Date.parse(a.slot)<=Date.parse(group[i-1].slot)))bad=true;}
+  }
+  if(recoveries>1)bad=true;
   if(!bad){attempts=t.ledger.map(a=>({...a}));break;}
  }
  const evidence=attempts.length>0||rows.some(r=>{const c=r.metadata?.review?.skill_learning?.improvement_trial?.candidate;return c?.contract_passed===true&&c.base_sha256===base&&c.candidate_sha256===next&&c.policy_sha256===skillVersion(policy)&&c.patch===PATCH;});
@@ -49,6 +54,17 @@ function plan({slot,history,historyAvailable,files,env,persistedRow,gateway=requ
  for(const a of attempts){const k=a.batch+':'+a.arm;if(a.scores&&!samples.has(k))samples.set(k,a);}
  let pending=null;
  for(let b=0;b<3&&!pending;b++)for(const arm of ['base','candidate'])if(!samples.has(b+':'+arm)&&attempts.filter(a=>a.batch===b&&a.arm===arm).length<2){pending={batch:b,arm};break;}
+ // A pair of zero-request holds did not test model behavior. Recover only
+ // the sole missing arm after all other frozen cells were scored, once per
+ // exact context. Never replay a scored cell or a charged failed attempt.
+ // This is still one existing reserved audit request, not extra budget.
+ if(!pending&&samples.size===5){
+  const groups=new Map();for(const a of attempts){const k=a.batch+':'+a.arm;const group=groups.get(k)||[];group.push(a);groups.set(k,group);}
+  if(![...groups.values()].some(g=>g.length>=3))for(let b=0;b<3&&!pending;b++)for(const arm of ['base','candidate']){
+   const k=b+':'+arm,group=groups.get(k)||[];
+   if(!samples.has(k)&&group.length===2&&group.every(a=>a.requests===0&&a.scores===null)){pending={batch:b,arm,recovery:true};break;}
+  }
+ }
  return {context,base,next,fixtureHash,attempts,samples:[...samples.values()],pending,loadSkill:loader(pending?.arm)};
 }
 function comparison(samples){
@@ -63,18 +79,18 @@ function comparison(samples){
 }
 async function execute(p,{slot,env,gateway=require('./geo-repair-model-provider.cjs')}){
  const common={version:1,slot,context:p.context,fixture_sha256:p.fixtureHash,base_sha256:p.base,candidate_sha256:p.next,model:MODEL,engine:'direct_api',approved:false,activated:false};
- if(!p.pending)return {...common,status:'comparison_finished',requests:0,ledger:p.attempts,comparison:{...comparison(p.samples),finished:true}};
- const {batch,arm}=p.pending,cases=fixture(batch);
+ if(!p.pending){const compared=comparison(p.samples);return {...common,status:compared.complete?'comparison_finished':'comparison_exhausted',requests:0,ledger:p.attempts,comparison:{...compared,finished:true}};}
+ const {batch,arm}=p.pending,cases=fixture(batch),recovery=p.pending.recovery===true?{recovery:true}:{};
  const result=await gateway.runRepairs({entries:cases.map(x=>x.entry),mode:'audit',env:{...env,GEMINI_API_KEY:'',OPENROUTER_API_KEY:''},allowAgent:false,providerOrder:['groq'],maxRequests:1,deadlineMs:35000,loadSkill:p.loadSkill});
  const requests=result.requests===1?1:0;
  const valid=requests===1&&result.attempts?.some(a=>a.provider==='groq'&&a.model==='openai/gpt-oss-20b'&&a.actual_model==='openai/gpt-oss-20b'&&a.engine==='direct_api'&&a.inference_requests===1&&['proposed','no_usable_proposals'].includes(a.result));
- if(!valid)return {...common,batch,arm,status:'unavailable',requests,ledger:[...p.attempts,{slot,batch,arm,requests,scores:null}],comparison:comparison(p.samples)};
+ if(!valid)return {...common,batch,arm,status:'unavailable',requests,ledger:[...p.attempts,{slot,batch,arm,requests,scores:null,...recovery}],comparison:comparison(p.samples)};
  const scores=cases.map((f,i)=>{
   const a=result.proposals.find(x=>x.slot===i);
   if(!a||a.verdict!==f.expected)return false;
   return f.expected!=='rewrite'||(a.fields?.length===2&&a.fields[0]===f.entry.copy_fields[0]&&a.fields[1]===f.correct);
  });
- const sample={slot,batch,arm,scores,requests};
+ const sample={slot,batch,arm,scores,requests,...recovery};
  return {...common,...sample,status:'sampled',ledger:[...p.attempts,sample],comparison:comparison([...p.samples,sample])};
 }
 module.exports={fixture,fixtureHash,plan,comparison,execute};
