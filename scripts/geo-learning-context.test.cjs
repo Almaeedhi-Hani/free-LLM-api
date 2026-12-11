@@ -198,3 +198,42 @@ console.log('PASS legacy goal-specific evidence contracts preserve goals and do 
  assert.equal(reviewGoalPortfolio(gs,pm,[],x=>x,3,[],now,null).workPackageSummary,null);
  console.log('PASS shared work-package queue keeps exact goal revision, rotates distinct topics and does not count plans as preparation or closure');
 }
+
+{
+ const at='2026-12-07T11:00:00Z',updated='2026-12-06T00:00:00Z',now=Date.parse('2026-12-07T11:30:00Z');
+ const goals=[
+  guideGoal('low-source','Verify official fee source',{priority:'medium',updated_at:updated,created_at:updated}),
+  guideGoal('high-technical','Audit internal links for registration',{priority:'high',updated_at:updated,created_at:updated}),
+  guideGoal('critical-source','Verify official capital rules',{priority:'critical',updated_at:updated,created_at:updated}),
+  guideGoal('high-source','Verify official document list',{priority:'high',updated_at:updated,created_at:updated}),
+  guideGoal('high-source-extra','Verify official renewal rules',{priority:'high',updated_at:updated,created_at:updated})
+ ];
+ const p=reviewGoalPortfolio(goals,new Map(goals.map(g=>[g.id,milestone])),[],x=>x,3,[],now,[{
+  entity_id:'2026-12-07:registration',actor:'owner_directed_planning',created_at:at,metadata:{id:'registration',version:1,state:'grouped_execution_plan',goal_closed:false,public_content_changed:false,checked_at:at,members:goals.slice(0,2).map(g=>({id:g.id,title:g.title,updated_at:g.updated_at}))}
+ }]);
+ assert.equal(p.reviewQueue[0].goal_id,'critical-source');
+ assert(p.reviewQueue.some(q=>q.goal_id==='high-technical'&&q.work_package==='registration'));
+ assert(!p.reviewQueue.some(q=>q.goal_id==='low-source'));
+ assert.equal(p.reviewQueue.filter(q=>q.lane==='research_verification').length,2);
+ assert(p.reviewQueue.every(q=>q.can_close===false&&q.requires_human===true));
+ assert.equal(p.totals.reviewed,5);
+ assert.equal(p.totals.needs_scope,5);
+ console.log('PASS cross-lane goal priority reserves packages for higher-priority work while retaining lane limits and no automatic closure');
+}
+
+{
+ const expanded=receipt(1000,8,296);
+ Object.assign(expanded.metadata.review.translation,{request_budget:7,drain_selection_cap:12,requests:7,selected:12});
+ Object.assign(expanded.metadata.audit,{request_budget:4,selection_cap:6,selected:6,reviewed:6,repaired:0,uncertain:6,remaining:371,readyRemaining:357,cooldownRemaining:14});
+ const h=processingHistory([expanded],now);
+ assert.deepEqual(h.translation,[1,8,0,7,296]);assert.deepEqual(h.audit,[1,6,0,6,4,371]);assert.deepEqual(h.attempts,[7,4]);assert.deepEqual(h.unknown,[0,0]);assert.deepEqual(h.queue,[357,14]);
+ const invalid=structuredClone(expanded);invalid.metadata.review.translation.request_budget=4;invalid.metadata.audit.request_budget=3;
+ const rejected=processingHistory([invalid],now);
+ assert.equal(rejected.translation,null);assert.equal(rejected.audit,null);assert.deepEqual(rejected.unknown,[1,1]);
+ const over=structuredClone(expanded);over.metadata.review.translation.requests=8;over.metadata.audit.reviewed=7;
+ const rejectedOver=processingHistory([over],now);
+ assert.equal(rejectedOver.translation,null);assert.equal(rejectedOver.audit,null);assert.deepEqual(rejectedOver.unknown,[1,0]);
+ const normalDrain=structuredClone(expanded);Object.assign(normalDrain.metadata.review.translation,{request_budget:4,drain_selection_cap:9,requests:4,selected:9});
+ assert.deepEqual(processingHistory([normalDrain],now).translation,[1,8,0,4,296]);
+ console.log('PASS historical processing counts recognize approved 4/7-request translation and 4/6-slot audit allocations; invalid or excessive receipts stay unknown');
+}

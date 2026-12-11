@@ -46,3 +46,24 @@ assert(historicalUI.includes("packageGroups.find"),"localized investor route nar
 assert(!historicalUI.includes("PackageCompare"),"redundant comparison removed");
 assert(!fs.existsSync("src/components/packages/PackageCompare.tsx"),"unused component removed");
 console.log("PASS original interactive design + restored original trilingual editorial copy + ten separately discounted service fees");
+
+{
+ const {packageOfferBySlug,packageOfferUrl,packageFeeNote}=require("../.package-test-build/package-offers.js");
+ for(const offer of packageOffers){
+  assert.equal(packageOfferBySlug(offer.slug),offer);
+  for(const path of ['/packages','/en/packages','/zh/packages'])assert.equal(packageOfferUrl('https://example.test'+path,offer.slug),'https://example.test'+path+'?offer='+offer.slug+'#'+offer.slug);
+ }
+ for(const bad of [undefined,null,[],['services-gcc'],'unknown','services-gcc#bad',' SERVICES-GCC '])assert.equal(packageOfferBySlug(bad),undefined);
+ assert.throws(()=>packageOfferUrl('https://example.test/packages','invalid'),/unknown_package_offer/);
+ const ts=require('typescript'),vm=require('node:vm');
+ const exports={};const catalogPath='src/lib/packages/request-catalog.ts';
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(catalogPath,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:id=>{assert.equal(id,'@/lib/package-offers');return require('../.package-test-build/package-offers.js')}});
+ for(const offer of packageOffers){const entries=exports.catalog[offer.group].offers;assert.equal(entries.filter(x=>x.id===offer.id).length,1);assert.equal(entries.find(x=>x.id===offer.id).price,offer.price);}
+ const landing=fs.readFileSync('src/components/PackagesLanding.tsx','utf8');
+ assert.equal((landing.match(/packageOfferUrl\(url,offer.slug\)/g)||[]).length,2);
+ assert(landing.includes('initialOffer={selected?.slug}')&&landing.includes('description:packageFeeNote[lang]'));
+ for(const lang of ['ar','en','zh'])assert(/الرسوم الحكومية|government|政府/.test(packageFeeNote[lang]));
+ for(const path of ['src/app/packages/page.tsx','src/app/en/packages/page.tsx','src/app/zh/packages/page.tsx'])assert(fs.readFileSync(path,'utf8').includes('initialOffer={(await searchParams).offer}'));
+ assert(historicalUI.includes('id={selectedPackage?.slug}')&&historicalUI.includes('{packageFeeNote[lang]}')&&historicalUI.includes('packageOfferBySlug(initialOffer)'));
+ console.log('PASS all ten offer destinations select the correct existing catalog item and exact fee disclosure in each locale; invalid inputs retain original category grid');
+}

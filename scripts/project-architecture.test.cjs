@@ -29,7 +29,7 @@ const service=read('src/components/ServicePage.tsx');
 for(const name of ["ServiceHeader","ServicePreparation","ServiceReferences","ServiceRelated","ServiceNextStep"])assert(service.includes('<'+name+' '),name+' mounted');
 assert(service.split('\n').length<50,'Service composition boundary');
 const packages=read('src/components/packages/PackageRequest.tsx');
-assert(packages.includes('usePackageRequest(lang)')&&packages.includes('<PackageSelection ')&&packages.includes('<PackageWizard '),'Package selection and submission separated');
+assert(packages.includes('usePackageRequest(lang,initialOffer)')&&packages.includes('<PackageSelection ')&&packages.includes('<PackageWizard '),'Package selection and submission separated');
 const market=read('src/lib/market-intelligence.ts');
 assert(market.split('\n').length<30,'Market entrypoint must only expose stable contracts');
 for(const name of ["types","classification","scoring","domain-exclusions","keyword-clustering","storage","competitors","keywords","opportunities","goals","runs","analysis","discovery","radar"])assert(fs.existsSync('src/lib/market/'+name+'.ts'),name+' market domain');

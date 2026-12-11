@@ -7,10 +7,10 @@ const hubs=[
  {group:'الرئيسية',pages:['الرئيسية']},
  {group:'السوق والمنافسون',pages:['المنافسون','كلمات البحث السوقية','الأدلة ومصادر النتائج']},
  {group:'الفرص وخطة العمل',pages:['الفرص','الأهداف']},
- {group:'المحتوى والنشر',pages:['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع']},
+ {group:'المحتوى والنشر',pages:['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع','المحتوى المنشور: الروابط']},
  {group:'القياس والظهور',pages:['SEO وظهور الذكاء الاصطناعي']},
  {group:'طلبات العملاء',pages:['طلبات الباقات']},
- {group:'التشغيل والإعدادات',pages:['وكيل GEO','سجل التشغيل','الإعدادات','التواصل','إدارة الكوكيز','SEO والتكاملات']}
+ {group:'التشغيل والإعدادات',pages:['وكيل GEO','تطوير مهارات الوكيل','سجل التشغيل','الإعدادات','التواصل','إدارة الكوكيز','SEO والتكاملات']}
 ];
 (async()=>{
  if(!secret)throw Error('Missing isolated admin fixture secret');
@@ -40,7 +40,34 @@ const hubs=[
    }
    console.log('PASS_GROUP',group.group,group.pages.length);
   }
-  assert.equal(seen.size,18,'All eighteen original subpages navigable');
+  assert.equal(seen.size,20,'All original subpages plus published links and skill development navigable');
+  // The actual candidate route must reject unauthenticated reads and writes.
+  const skillPath=base+'/api/admin/skill-development';
+  assert.equal((await page.request.get(skillPath)).status(),401);
+  assert.equal((await page.request.post(skillPath,{data:{decision:'approve'}})).status(),401);
+  const scope='a'.repeat(64), proposal={scope,proposal:'audit-evidence-verdict-v1',skill:'evidence-verification',base:'b'.repeat(64),candidate:'c'.repeat(64),active:'b'.repeat(64),slot:'2026-12-11T09:00:00Z',status:'baseline_ready_review_required',baseline:{cycles:3,selected:18,ready:17,resolved:2,requests:11,rate:11.8},after:{cycles:0,selected:0,ready:0,resolved:0,requests:0,rate:null},contract:{passed:27,total:27},patch:'Synthetic isolated UI fixture',model_behavior_tested:false};
+  let writes=0,records=[];
+  await page.route('**/api/admin/skill-development',async route=>{
+   const req=route.request();
+   if(req.method()==='POST'){
+    assert.equal(req.headers()['x-admin-secret'],secret);
+    assert.deepEqual(req.postDataJSON(),{scope,decision:'approve',confirm:'RECORD_SKILL_DECISION'});
+    writes++;records=[{id:'test-receipt',scope,proposal:proposal.proposal,decision:'approve',createdAt:proposal.slot}];
+   }
+   await route.fulfill({status:req.method()==='POST'?201:200,json:{proposal,history:records,allowed:writes?['withdraw']:['approve','reject']}});
+  });
+  await page.locator('aside nav > div > div > button').filter({hasText:'تطوير مهارات الوكيل'}).click();
+  const approve=page.getByRole('button',{name:'اعتماد التجربة',exact:true});
+  await approve.waitFor();await approve.click();
+  assert.equal(writes,0,'Opening confirmation does not write');
+  await page.getByRole('button',{name:'إلغاء',exact:true}).click();assert.equal(writes,0);
+  await approve.click();await page.getByRole('button',{name:'تأكيد القرار',exact:true}).click();
+  await page.getByRole('button',{name:'سحب الموافقة',exact:true}).waitFor();
+  assert.equal(writes,1);assert(await page.getByText('تم حفظ القرار والتحقق منه.',{exact:false}).isVisible());
+  await page.getByRole('button',{name:'تحديث سجل المهارات',exact:true}).click();
+  await page.getByRole('button',{name:'سحب الموافقة',exact:true}).waitFor();assert.equal(writes,1);
+  await page.unroute('**/api/admin/skill-development');
+  console.log('PASS isolated skill decision UI confirms exact scope, persists readback and protects actual endpoint');
   await page.setViewportSize({width:375,height:800});
   await page.getByRole('button',{name:'فتح القائمة'}).click();
   await page.locator('aside nav > div > button').filter({hasText:'السوق والمنافسون'}).first().click();
@@ -124,7 +151,7 @@ const hubs=[
   await page.setViewportSize({width:1360,height:850});
   await page.getByRole('button',{name:'تسجيل الخروج'}).click();
   await page.getByPlaceholder('المفتاح السري').waitFor();
-  console.log('PASS seven hubs / all 18 editable pages / mobile submenu / admin logout');
+  console.log('PASS seven hubs / all 18 original pages plus published links / mobile submenu / admin logout');
  }catch(e){
   await page.screenshot({path:'/tmp/admin-seven-hubs-browser-failure.png',fullPage:true}).catch(()=>{});
   console.error('ADMIN_HUB_BROWSER_FAIL',e?.message||e);

@@ -1,25 +1,24 @@
 name: Live SEO and expanding GEO sitemap smoke
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/check-public-seo.cjs'
-      - 'scripts/public-sitemap-audit.cjs'
-      - '.github/workflows/seo-live-smoke.yml'
+  # The push-triggered Production read-only acceptance already checks
+  # every SEO route plus public copy. Keep a manual diagnostic instead
+  # of launching a second identical live crawl on the same release.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: geo-seo-live-smoke
+  group: production-readonly-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   live-seo:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
+    env:
+      EXPECTED_DEPLOY_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +26,11 @@ jobs:
           node-version: '20'
       - name: Verify dynamic public SEO smoke script syntax
         run: node --check scripts/check-public-seo.cjs
-      - name: Validate live 24 canonical baseline pages and every current GEO sitemap article
+      - name: Verify expected revision is live before scanning
+        env:
+          PRODUCTION_BASE_URL: https://free-llm-api-1-didl.onrender.com
+        run: node scripts/prod-readonly-acceptance.cjs
+      - name: Validate localized baseline pages and every current GEO sitemap article
         env:
           SEO_TEST_BASE_URL: https://free-llm-api-1-didl.onrender.com
           SITE_URL: https://free-llm-api-1-didl.onrender.com

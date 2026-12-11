@@ -39,3 +39,39 @@ const {validWeek,generateReport,readWeek,persistWeek}=require('./weekly-report-c
  await assert.rejects(()=>persistWeek(options),/weekly_record_invalid/);
  console.log('PASS weekly persistence, verified readback, partial sources, recovery, duplicate protection and Riyadh week validation');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+ const {window,summarize}=require('../src/lib/geo-business-evidence.cjs');
+ const now=Date.parse('2026-12-09T00:00:00Z'),day=86400000,end=now-3*day;
+ const dates=Array.from({length:28},(_,i)=>new Date(end-(27-i)*day).toISOString().slice(0,10));
+ const totals=dates.map(metric_date=>({metric_date,clicks:1,impressions:5}));
+ const coverage=dates.map(metric_date=>({metric_date,status:'success_with_data'}));
+ assert.equal(window(totals,coverage,end).complete,true);
+ assert.equal(window(totals,coverage.map((r,i)=>i===0?{...r,status:'success_no_data'}:r),end).complete,false);
+ assert.equal(window(totals.slice(1),coverage,end).complete,false);
+ assert.equal(window(totals.slice(1),coverage.map((r,i)=>i===0?{...r,status:'success_no_data'}:r),end).complete,true);
+ const input={slot:new Date(now).toISOString(),totals,coverage,publications:[],leads:[],ai:[]};
+ const epoch=days=>[{id:1,lead_tracking_started_at:new Date(now-days*day).toISOString()}];
+ const partial=summarize({...input,epochs:epoch(20)});
+ assert.equal(partial.recorded_leads_28d,0);assert.equal(partial.lead_tracking.status,'partial_window');assert.equal(partial.lead_tracking.covered_days,20);
+ assert.equal(summarize({...input,epochs:epoch(30)}).lead_tracking.status,'complete_window');
+ assert.equal(summarize({...input,epochs:[]}).lead_tracking.status,'unavailable');
+ assert.equal(summarize({...input,epochs:epoch(-1)}).lead_tracking.status,'unavailable');
+ assert.equal(summarize({...input,epochs:epoch(20),leads:[{event_id:'x',occurred_at:new Date(now-21*day).toISOString()}]}).lead_tracking.status,'unavailable');
+ console.log('PASS verified lead tracking coverage, missing epoch, inconsistent dates and contradictory finalized GSC receipts');
+}
+
+{
+ const {remainingWork}=require('./weekly-report-core.cjs');
+ const now=new Date('2026-12-09T00:00:00Z');
+ const row={entity_id:'2026-12-08T21:00:00Z',created_at:'2026-12-08T21:04:36.589Z',metadata:{run_id:'fixture',audit:{status:'saved_partial_audit',remaining:371},review:{translation:{status:'translations_saved',remainingMissing:296},goal_progress:{status:'checked',active:289,portfolio_saved:true,portfolio:{reviewed:289,needs_scope:284},scope_receipt_status:'available',scope_prepared:20,work_packages:{packages:16}}}}};
+ const result=remainingWork([row],now);
+ assert.equal(result.translation_remaining,296);assert.equal(result.audit_remaining,371);assert.equal(result.goals_open,289);assert.equal(result.goals_need_scope,284);assert.equal(result.prepared_scopes,20);assert.equal(result.work_packages,16);assert.equal(result.stale,false);
+ const fail=structuredClone(row);fail.metadata.audit={status:'audit_unavailable',remaining:0};fail.metadata.review.translation={status:'save_unconfirmed',remainingMissing:0};fail.metadata.review.goal_progress.portfolio_saved=false;
+ const unavailable=remainingWork([fail],now);
+ assert.equal(unavailable.translation_remaining,null);assert.equal(unavailable.audit_remaining,null);assert.equal(unavailable.goals_open,null);
+ assert.equal(remainingWork([row],new Date('2026-12-09T06:00:00Z')).stale,true);
+ assert.equal(remainingWork([row],new Date('2026-12-08T21:00:00Z')),null);
+ assert.equal(remainingWork([row,row],now),null);assert.equal(remainingWork([],now),null);
+ console.log('PASS remaining-work metrics from persisted central receipt, missing stages not zero, stale and future receipt guards');
+}

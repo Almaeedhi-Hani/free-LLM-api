@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {products} from "@/lib/premium-residency-content";
 import styles from "./PremiumResidencyPage.module.css";
 const copy={
@@ -9,16 +9,19 @@ zh:{title:"评估您的居留路径",intro:"回答三个问题，了解值得进
 };
 export default function ResidencyAssessment({lang,whatsapp}:{lang:"ar"|"en"|"zh";whatsapp?:string|null}){
 const t=copy[lang];const [goal,setGoal]=useState("");const [location,setLocation]=useState("");const [timing,setTiming]=useState("");const [show,setShow]=useState(false);
+// Do not let visitors interact with an unhydrated server-rendered form.
+const [ready,setReady]=useState(false);
+useEffect(()=>{setReady(true)},[]);
 const product=products.find(p=>p.id===goal);
 const place=location==="inside"?t.inside:t.outside;
 const when=timing==="soon"?t.soon:timing==="later"?t.later:t.research;
 let href:string|undefined;
 if(whatsapp&&product){const u=new URL(whatsapp);u.searchParams.set("text",[t.message,t.goal+" "+product.name[lang],t.location+" "+place,t.timing+" "+when,t.ready].join("\n"));href=u.toString();}
-return <section id="assessment" className={styles.assessment}><h2>{t.title}</h2><p>{t.intro}</p>
-{!show?<form onSubmit={e=>{e.preventDefault();if(product&&location&&timing){setShow(true);window.dispatchEvent(new Event("investor-assessment-complete"));}}} className={styles.assessmentForm}>
-<label>{t.goal}<select required value={goal} onChange={e=>setGoal(e.target.value)}><option value="">{t.choose}</option>{products.map(p=><option key={p.id} value={p.id}>{p.name[lang]}</option>)}</select></label>
-<label>{t.location}<select required value={location} onChange={e=>setLocation(e.target.value)}><option value="">{t.choose}</option><option value="inside">{t.inside}</option><option value="outside">{t.outside}</option></select></label>
-<label>{t.timing}<select required value={timing} onChange={e=>setTiming(e.target.value)}><option value="">{t.choose}</option><option value="soon">{t.soon}</option><option value="later">{t.later}</option><option value="research">{t.research}</option></select></label>
-<button className="action-primary" type="submit">{t.submit}</button></form>:product&&<div className={styles.assessmentResult} aria-live="polite"><p>{t.result}</p><h3>{product.name[lang]}</h3><dl><dt>{t.goal}</dt><dd>{product.name[lang]}</dd><dt>{t.location}</dt><dd>{place}</dd><dt>{t.timing}</dt><dd>{when}</dd></dl><p>{product.eligibility[lang]}</p>{location==="inside"&&<p>{t.lawful}</p>}<p>{t.ready}</p><div className={styles.actions}>{href&&<a className="action-primary" href={href} target="_blank" rel="noopener noreferrer">{t.cta}</a>}<button type="button" className={styles.secondary} onClick={()=>setShow(false)}>{t.edit}</button></div></div>}
+return <section id="assessment" className={styles.assessment} data-ready={ready?"true":"false"}><h2>{t.title}</h2><p>{t.intro}</p>
+{!show?<form onSubmit={e=>{e.preventDefault();if(ready&&product&&location&&timing){setShow(true);window.dispatchEvent(new Event("investor-assessment-complete"));}}} className={styles.assessmentForm}>
+<label>{t.goal}<select disabled={!ready} required value={goal} onChange={e=>setGoal(e.target.value)}><option value="">{t.choose}</option>{products.map(p=><option key={p.id} value={p.id}>{p.name[lang]}</option>)}</select></label>
+<label>{t.location}<select disabled={!ready} required value={location} onChange={e=>setLocation(e.target.value)}><option value="">{t.choose}</option><option value="inside">{t.inside}</option><option value="outside">{t.outside}</option></select></label>
+<label>{t.timing}<select disabled={!ready} required value={timing} onChange={e=>setTiming(e.target.value)}><option value="">{t.choose}</option><option value="soon">{t.soon}</option><option value="later">{t.later}</option><option value="research">{t.research}</option></select></label>
+<button className="action-primary" type="submit" disabled={!ready}>{t.submit}</button></form>:product&&<div className={styles.assessmentResult} aria-live="polite"><p>{t.result}</p><h3>{product.name[lang]}</h3><dl><dt>{t.goal}</dt><dd>{product.name[lang]}</dd><dt>{t.location}</dt><dd>{place}</dd><dt>{t.timing}</dt><dd>{when}</dd></dl><p>{product.eligibility[lang]}</p>{location==="inside"&&<p>{t.lawful}</p>}<p>{t.ready}</p><div className={styles.actions}>{href&&<a className="action-primary" href={href} target="_blank" rel="noopener noreferrer">{t.cta}</a>}<button type="button" className={styles.secondary} onClick={()=>setShow(false)}>{t.edit}</button></div></div>}
 <p className={styles.note}>{t.notice}</p></section>;
 }

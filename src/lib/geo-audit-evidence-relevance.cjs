@@ -63,7 +63,18 @@ function auditCandidates({targets,copy,lang,prior,discovered,base,safeUrl}){
  if(wanted.has('fees')){
   const candidates=[prior,...discovered,...base].map(safeUrl).filter(Boolean).filter(u=>!preferred.includes(u)&&/^(?:mc\.gov\.sa|misa\.gov\.sa)$/.test(new URL(u).hostname)&&new URL(u).pathname!=='/');
   const candidate=formation?(candidates.find(u=>new URL(u).hostname==='mc.gov.sa')||commerce):candidates.find(u=>!(/\/activities\/e-services\/?$/i.test(new URL(u).pathname)));
-  if(candidate)preferred.splice(2,0,candidate);
+  if(candidate){
+   // The old insertion displaced the SLA from the three-source budget
+   // whenever a fee candidate and a timing claim occurred together.
+   // Retain the explicit timing source and a distinct fee candidate, with
+   // FAQ for document/capital claims, otherwise the general legal source.
+   // URLs remain retrieval hints; only fetched verbatim evidence counts.
+   if(wanted.has('timeline')){
+    const first=wanted.has('documents')||wanted.has('capital')?faq:law;
+    return [...new Set([first,sla,candidate,...preferred,prior,...discovered,...base].map(safeUrl).filter(Boolean))].slice(0,3);
+   }
+   preferred.splice(2,0,candidate);
+  }
  }
  return [...new Set([...preferred,prior,...discovered,...base].map(safeUrl).filter(Boolean))].slice(0,3);
 }

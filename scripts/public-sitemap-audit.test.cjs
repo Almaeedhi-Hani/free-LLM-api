@@ -86,14 +86,14 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
   const fields=[...guide.prepare.map(x=>['prepare',x[lang]]),['budget',guide.budget[lang]],['answer',guide.a[lang]],['insight',guide.insight[lang]]];
   const html=fields.map(([field,copy])=>{const parts=contextualServiceParts(slug,lang,field,copy);assert.equal(parts.map(p=>p.text).join(''),copy);return parts.map(p=>p.route?'<a data-service-context="'+field+'" href="'+prefix+p.route+'">'+p.text+'</a>':p.text).join('');}).join('\n');
   const path=prefix+'/services/'+slug,ev=coreLinkEvidence(html,path,origin);
-  assert.equal(ev.contextual.length,slug==='company-formation'?3:2);
+  assert.equal(ev.contextual.length,3);
   assert.equal(contextualLinkFailures(ev,path).length,0);
   assert(contextualLinkFailures({...ev,contextual:ev.contextual.slice(1)},path).length>0);
   assert(contextualLinkFailures({...ev,contextual:ev.contextual.map(x=>({...x,anchor:''}))},path).length>0);
  }
  assert(!contextualServiceParts('company-formation','en','prepare','Changed copy').some(p=>p.route));
  assert(!contextualServiceParts('company-formation','en','prepare','investment registration and investment registration').some(p=>p.route));
- console.log('PASS 15 localized contextual links, exact text preservation, missing and empty anchor rejection');
+ console.log('PASS 18 localized contextual links, exact text preservation, missing and empty anchor rejection');
 }
 
 {
@@ -124,4 +124,145 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(!core.links.includes('/llms/zh'));
  assert(smoke.includes('missingContentLinks(html,extra.path,canonicalBase,publishedPaths)'));
  console.log('PASS full localized route namespaces, unpublished nested links, insight hub coverage and exclusion of external/non-content endpoints');
+}
+
+{
+ const {expectedAlternates,alternateFailures}=require('./public-sitemap-audit.cjs');
+ const path='/zh/insights/guide-a',inventory=[...PUBLIC_PATHS,'/en/insights','/zh/insights','/en/insights/guide-a',path,'/insights/guide-b'];
+ const render=entries=>Object.entries(entries).map(([lang,url])=>'<link rel="alternate" hrefLang="'+lang+'" href="'+url+'"/>').join('');
+ const expected={'en':origin+'/en/insights/guide-a','zh-hans':origin+path};
+ assert.deepEqual(expectedAlternates(path,origin,inventory),expected);
+ assert.deepEqual(alternateFailures(render(expected),path,origin,inventory),[]);
+ assert.deepEqual(alternateFailures(render(expected)+'<link rel="alternate" type="text/plain" href="/llms/zh.txt" hrefLang="zh-Hans" title="Localized machine-readable content"/>',path,origin,inventory),[]);
+ assert(alternateFailures(render(expected)+'<link rel="alternate" type="text/plain" href="/unpublished" hrefLang="zh-Hans"/>',path,origin,inventory).includes('invalid:zh-hans:relative_href'));
+
+ assert.deepEqual(alternateFailures(render(expected)+'<script>const markup=\'<link rel="alternate" hrefLang="ar" href="/not-a-document-link">\';</script><!-- <link rel="alternate" hrefLang="ar" href="/comment"> -->',path,origin,inventory),[]);
+ assert.deepEqual(alternateFailures(render(expected).replace(/"/g,"'"),path,origin,inventory),[]);
+ assert(alternateFailures(render(expected)+'<link rel="alternate" hrefLang="ar" href="/relative">',path,origin,inventory).includes('invalid:ar:relative_href'));
+
+ assert.deepEqual(alternateFailures(render({...expected,ar:origin+'/insights/guide-a'}),path,origin,inventory),['unexpected:ar']);
+ assert(alternateFailures(render({...expected,en:origin+'/en/insights/guide-b'}),path,origin,inventory).includes('missing_or_wrong:en'));
+ assert(alternateFailures(render(expected)+render(expected),path,origin,inventory).includes('duplicate:en'));
+ const hubs=expectedAlternates('/zh/insights',origin,inventory);
+ assert.deepEqual(hubs,{en:origin+'/en/insights','zh-hans':origin+'/zh/insights'});
+ assert.deepEqual(alternateFailures(render(hubs),'/en/insights',origin,inventory),[]);
+ const home=expectedAlternates('/en',origin,inventory);
+ assert.deepEqual(home,{ar:origin+'/',en:origin+'/en','zh-hans':origin+'/zh','x-default':origin+'/'});
+ assert.deepEqual(alternateFailures(render(home),'/en',origin,inventory),[]);
+ console.log('PASS exact reciprocal alternate destinations, unavailable language suppression, duplicate and wrong-target rejection');
+}
+
+{
+ const live=fs.readFileSync('.github/workflows/seo-live-smoke.yml','utf8'),accept=fs.readFileSync('.github/workflows/production-readonly-acceptance.yml','utf8');
+ assert(live.includes('EXPECTED_DEPLOY_SHA: ${{ github.sha }}'));
+ assert(live.indexOf('run: node scripts/prod-readonly-acceptance.cjs')<live.indexOf('run: node scripts/check-public-seo.cjs')&&live.includes('run: node scripts/prod-readonly-acceptance.cjs'));
+ const section=accept.split('- name: Verify live multilingual pages and every indexed guide')[1].split('- name: Scan all live sitemap')[0];
+ assert(section.includes('EXPECTED_DEPLOY_SHA:')&&section.includes('github.sha')&&section.includes('inputs.expected_sha'));
+ assert(smoke.match(/await verifyRevision\(read,expected\)/g)?.length===2);
+ console.log('PASS live SEO waits for the intended deployed revision and verifies it before and after every strict scan');
+}
+
+{
+ const live=fs.readFileSync('.github/workflows/seo-live-smoke.yml','utf8'),accept=fs.readFileSync('.github/workflows/production-readonly-acceptance.yml','utf8');
+ assert(!/^  push:/m.test(live)&&/^  workflow_dispatch:/m.test(live));
+ assert(/^  push:/m.test(accept)&&accept.includes('run: node scripts/check-public-seo.cjs')&&accept.includes('run: node scripts/check-public-copy.cjs'));
+ assert(live.includes('group: production-readonly-${{ github.ref }}'));
+ console.log('PASS one automatic complete live scan per release; separate smoke remains manual and shares deployment concurrency group');
+}
+
+{
+ const {guideCitationFailures}=require('./public-sitemap-audit.cjs');
+ const source='https://misa.gov.sa/example?a=1&b=2';
+ const schema=citation=>'<script type="application/ld+json">'+JSON.stringify({'@graph':[{'@type':'Article',citation}]})+'</script>';
+ const link='<a href="https://misa.gov.sa/example?a=1&amp;b=2">Source</a>';
+ const panel=body=>'<aside class="source-panel service-reference-panel">'+body+'</aside>';
+ assert.deepEqual(guideCitationFailures(schema([source])+panel(link)),[]);
+ assert.deepEqual(guideCitationFailures(schema([source])+link),['citation_not_visible']);
+ assert.deepEqual(guideCitationFailures(schema([source])+'<script>const hidden='+JSON.stringify(panel(link))+';</script>'),['citation_not_visible']);
+ assert.deepEqual(guideCitationFailures(schema([source,source])+panel(link)),['duplicate_citation']);
+ assert.deepEqual(guideCitationFailures(schema([source])+panel('<a href="'+source+'"></a>')),['citation_not_visible']);
+ assert.deepEqual(guideCitationFailures(schema(undefined)+panel(link)),[]);
+ assert.deepEqual(guideCitationFailures(schema(source)+panel(link)),['invalid_citation_list']);
+ const guide=fs.readFileSync('src/app/insights/[slug]/page.tsx','utf8');
+ assert(guide.includes('(page.verified_sources||[]).filter(source=>visibleReferences.includes(source))'));
+ assert(smoke.includes('guideCitationFailures(html)'));
+ console.log('PASS article schema citations require corresponding visible guide reference links; reject duplicate, hidden and invalid citations');
+}
+
+{
+ const {packageOfferLinkFailures}=require('./public-sitemap-audit.cjs');
+ const path='/en/packages',slug='services-branch',url=origin+path+'?offer='+slug+'#'+slug;
+ const item={url,item:{name:'Branch',description:'A document-led route',offers:{url,price:27000,priceCurrency:'SAR',description:'Service fees only'}}};
+ const html='<link rel="canonical" href="'+origin+path+'"/><script type="application/ld+json">'+JSON.stringify({'@graph':[{'@type':'CollectionPage',mainEntity:{itemListElement:[item]}}]})+'</script><section class="package-page"><section id="'+slug+'" class="license-detail"><h2>Branch</h2><p>A document-led route</p><strong class="license-big-price">27,000 SAR</strong><p>Service fees only</p></section></section>';
+ assert.deepEqual(packageOfferLinkFailures(html,path,origin,slug),[]);
+ assert(packageOfferLinkFailures(html.replace('id="'+slug+'"','id="other"'),path,origin,slug).includes('offer_detail_missing'));
+ assert(packageOfferLinkFailures(html.replace('27,000 SAR','28,000 SAR'),path,origin,slug).includes('offer_price_mismatch'));
+ assert(packageOfferLinkFailures(html.replace('<p>A document-led route</p>','<p>Different text</p>'),path,origin,slug).includes('offer_copy_mismatch'));
+ assert(packageOfferLinkFailures(html.replaceAll('?offer='+slug,''),path,origin,slug).includes('offer_destination_missing'));
+ assert(smoke.includes('packageOfferLinkFailures(html,path,canonicalBase,slug)'));
+ console.log('PASS structured package offer destinations select a real rendered detail, visible fee/copy and canonical parity');
+}
+
+{
+ const ts=require('typescript'),vm=require('node:vm');const exports={};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
+ const bank=exports.guides['corporate-banking'];
+ for(const [lang,resident,nonresident,guarantee,fees] of [['ar','للشركة المقيمة','غير المقيمة','لا ضمان','رسوم حكومية'],['en','company resident','non-resident','no guarantee','government fees'],['zh','居民公司','非居民','不保证','政府收费']]){
+  assert(bank.prepare[0][lang].includes(resident));assert(bank.insight[lang].includes(nonresident));
+  assert(bank.insight[lang].includes('300.1.3')&&bank.insight[lang].includes('300.2'));
+  assert(bank.budget[lang].includes(guarantee)&&bank.budget[lang].includes(fees));
+ }
+ for(const url of ['https://rulebook.sama.gov.sa/en/30013-resident-companies','https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons','https://rulebook.sama.gov.sa/en/entiresection/3634'])assert(bank.references.some(r=>r.url===url));
+ console.log('PASS banking guidance distinguishes resident/non-resident routes, risk-based ownership checks, fee separation and no approval/time guarantees in AR/EN/ZH');
+}
+
+{
+ const ts=require('typescript'),vm=require('node:vm'),exports={};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
+ const misa=exports.guides['misa-license'];
+ for(const [lang,portal,fee,bank] of [['ar','إلكترونيًا','أتعاب الاستشارة','دون افتراض'],['en','online','advisory fees','does not guarantee'],['zh','在线提交','咨询服务费','不保证']]){
+  assert.equal(misa.prepare.length,3);assert(misa.prepare[2][lang].includes(portal));assert(misa.budget[lang].includes(fee));assert(misa.insight[lang].includes(bank));
+  assert(misa.budget[lang].includes('10')&&misa.budget[lang].includes('5'));
+ }
+ for(const url of ['https://misa.gov.sa/activities/e-services/','https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'])assert(misa.references.some(r=>r.url===url));
+ console.log('PASS registration application checklist, notification-based fees and non-guaranteed bank preparation in AR/EN/ZH');
+}
+
+{
+ const {hasVisibleReviewedGuideCitation,contextualGuideLinkEvidence}=require('./public-sitemap-audit.cjs');
+ const source='https://misa.gov.sa/faq';
+ const article='<script type="application/ld+json">'+JSON.stringify({'@type':'Article',citation:[source]})+'</script>';
+ const panel='<aside class="service-reference-panel"><a href="'+source+'">Source</a></aside>';
+ assert(hasVisibleReviewedGuideCitation(article+panel));
+ assert(!hasVisibleReviewedGuideCitation(article));
+ assert(!hasVisibleReviewedGuideCitation(panel));
+ const path='/services/misa-license',target='/insights/misa-registration-process-guide';
+ const anchor='<a data-service-context="insight" href="'+target+'">Registration steps</a>';
+ const hidden='<script>const fake='+JSON.stringify(anchor)+'</script>';
+ const make=html=>new Map([[path,coreLinkEvidence(html,path,origin)]]);
+ assert(contextualGuideLinkEvidence(make(anchor),[target]).every(x=>x.ok));
+ assert(!contextualGuideLinkEvidence(make(hidden),[target]).every(x=>x.ok));
+ assert(!contextualGuideLinkEvidence(make(anchor+anchor),[target]).every(x=>x.ok));
+ assert(!contextualGuideLinkEvidence(make(anchor),[]).every(x=>x.ok));
+ assert(contextualGuideLinkEvidence(make(''),[]).every(x=>x.ok));
+ console.log('PASS conditional localized contextual guide evidence: visible reviewed citation, no hidden or duplicate anchors, fail closed for unqualified guides');
+}
+
+{
+ const {pageMetadataEvidence,metadataInventoryFailures}=require('./public-sitemap-audit.cjs');
+ const make=(path,title='标题',desc='描述')=>'<title>'+title+'</title><meta content="'+desc+'" name="description"/><link href="'+origin+path+'" rel="canonical"/>';
+ const row=(path,html)=>pageMetadataEvidence(html,path,origin);
+ const p='/zh/insights/a',q='/zh/insights/b';
+ assert.deepEqual(row(p,make(p)+'<script>const x="<meta name=description content=bad><title>duplicate</title>"</script><!-- <link rel=canonical href=bad> -->').failures,[]);
+ assert.deepEqual(row(p,make(p)+'<meta name="description" content="other"/>').failures,['description_count_or_empty']);
+ assert.deepEqual(row(p,make(p)+'<link rel="canonical" href="'+origin+p+'"/>').failures,['canonical_count_or_target']);
+ assert.deepEqual(row(p,make(p)+'<meta name="googlebot" content="noindex, follow"/>').failures,['public_noindex']);
+ assert.deepEqual(row(p,make(q)).failures,['canonical_count_or_target']);
+ assert.deepEqual(row('/',make('/').replace(origin+'/',origin)).failures,[],'Absolute homepage canonical with implicit slash is equivalent');
+ assert.deepEqual(row(p,make(p).replace(origin+p,p)).failures,['canonical_count_or_target'],'Relative canonical is rejected');
+ assert.deepEqual(metadataInventoryFailures([row(p,make(p,'甲','A &amp; B')),row(q,make(q,'乙',' A &#38; B '))]),[{path:q,reason:'duplicate_description',other:p}]);
+ assert.deepEqual(metadataInventoryFailures([row(p,make(p)),row('/en/insights/a',make('/en/insights/a'))]),[]);
+ assert(smoke.includes('metadataRows.push(pageMetadataEvidence(html,extra.path,canonicalBase))'));
+ assert(smoke.includes('assert.equal(metadataFindings.length,0'));
+ console.log('PASS public metadata integrity: exactly one nonempty title and description, unique per locale, one correct canonical, public index directives, ignore serialized script/comments');
 }

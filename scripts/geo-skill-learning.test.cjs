@@ -122,12 +122,30 @@ assert(cycleHtml(candidateReport).length<3800);
  const a=require('../src/lib/geo-backlog-admission.cjs');
  const t='2026-12-07T09:00:00Z',old='2026-12-06T09:00:00Z';
  const w=(opening,closing)=>({from:old,to:t,opening,closing,net_change:closing-opening,expected_cycles:8,observed_cycles:8});
- const row={entity_id:t,created_at:'2026-12-07T09:03:00Z',metadata:{review:{translation:{storageConfirmed:true,remainingMissing:355},skill_learning:{backlog:{version:1,status:'observed',translation:{last_24h:w(340,355)},audit:{last_24h:w(297,321)}}}},audit:{status:'saved_partial_audit',remaining:321}}};
+ const row={entity_id:t,created_at:'2026-12-07T09:03:00Z',metadata:{review:{translation:{storageConfirmed:true,remainingMissing:355},skill_learning:{backlog:{version:1,status:'observed',translation:{last_24h:w(340,355)},audit:{last_24h:w(297,321)}}}},audit:{status:'saved_partial_audit',remaining:321,readyRemaining:311,cooldownRemaining:10}}};
  const now=Date.parse('2026-12-07T09:05:00Z'),p=a.pressure([row],now);
  assert.equal(p.active,true);assert.equal(p.translation_change,15);assert.equal(p.audit_change,24);
  assert.equal(a.pressure([row],now+21600000),null);
- const invalid=JSON.parse(JSON.stringify(row));invalid.metadata.review.skill_learning.backlog.audit.last_24h.observed_cycles=7;
+ const gap=JSON.parse(JSON.stringify(row));
+ gap.metadata.review.skill_learning.backlog.audit.last_24h.observed_cycles=7;
+ gap.metadata.review.skill_learning.backlog.translation.last_24h.observed_cycles=7;
+ const partial=a.pressure([gap],now);
+ assert.equal(partial.basis,'confirmed_inventory');assert.equal(partial.active,true);
+ assert.equal(partial.translation_change,null);assert.equal(partial.audit_change,null);
+ assert.equal(a.allocation(partial,{status:'idle',processed:0,ready:0}).translation_cap,7);
+ assert.equal(a.allocation(partial,{status:'unverified',processed:0,ready:0}).translation_cap,4);
+ assert.equal(a.allocation(partial,null).research_cap,3);
+ assert.equal(a.allocation(partial,null).central_cap,11);
+ assert.equal(a.pressure([gap],now+21600000),null);
+ const invalid=structuredClone(gap);invalid.metadata.audit.cooldownRemaining=11;
  assert.equal(a.pressure([invalid],now),null);
+ const unconfirmed=structuredClone(gap);unconfirmed.metadata.review.translation.storageConfirmed=false;
+ assert.equal(a.pressure([unconfirmed],now),null);
+ const malformed=structuredClone(gap);malformed.metadata.review.skill_learning.backlog.audit.last_24h.closing=322;
+ assert.equal(a.pressure([malformed],now),null);
+ const missingOpening=structuredClone(gap);Object.assign(missingOpening.metadata.review.skill_learning.backlog.audit.last_24h,{opening:null,net_change:null});
+ assert.equal(a.pressure([missingOpening],now).basis,'confirmed_inventory');
+ assert.equal(a.activePressure({...partial,translation_change:0}),false);
  const goal={id:'goal_11111111-1111-4111-8111-111111111111',type:'goal',language:'en',snippet:'goal_state=actionable; target=/en/packages'};
  const linked={lang:'en',kind:'packages',target:'/packages',evidence_ids:[goal.id]};
  const wrong={...linked,kind:'service',target:'company-formation'};
@@ -136,19 +154,22 @@ assert(cycleHtml(candidateReport).length<3800);
  assert.equal(filtered.policy,'existing_goal_only');assert.deepEqual(filtered.result.editorial_actions,[linked]);
  assert.equal(filtered.result.goals.length,0);assert.equal(filtered.result.drafts.length,0);
  assert.equal(filtered.result.opportunities.length,1);assert.deepEqual(filtered.deferred,{goals:1,drafts:1,editorial_actions:2});
+ assert.deepEqual(a.admit(generated,{en:[goal]},partial),filtered);
  assert.equal(generated.editorial_actions.length,3);
  assert.equal(a.admit(generated,{en:[goal]},null).result,generated);
  const shrinking=JSON.parse(JSON.stringify(row));shrinking.metadata.review.skill_learning.backlog.translation.last_24h=w(360,355);shrinking.metadata.review.skill_learning.backlog.audit.last_24h=w(322,321);
  assert.equal(a.pressure([shrinking],now).active,true);
- const small=JSON.parse(JSON.stringify(row));small.metadata.review.translation.remainingMissing=40;small.metadata.audit.remaining=39;small.metadata.review.skill_learning.backlog.translation.last_24h=w(41,40);small.metadata.review.skill_learning.backlog.audit.last_24h=w(41,39);
+ const small=JSON.parse(JSON.stringify(row));small.metadata.review.translation.remainingMissing=40;small.metadata.audit.remaining=39;small.metadata.audit.readyRemaining=29;small.metadata.review.skill_learning.backlog.translation.last_24h=w(41,40);small.metadata.review.skill_learning.backlog.audit.last_24h=w(41,39);
  assert.equal(a.pressure([small],now).active,false);
+ const smallGap=structuredClone(small);smallGap.metadata.review.skill_learning.backlog.audit.last_24h.observed_cycles=7;
+ assert.equal(a.pressure([smallGap],now),null);
  assert.equal(a.allocation(p,{status:'idle',processed:0,ready:0}).translation_cap,7);
  assert.equal(a.allocation(p,{status:'idle',processed:0,ready:0}).central_cap,11);
  assert.equal(a.allocation(p,{status:'unverified',processed:0,ready:0}).translation_cap,4);
  assert.equal(a.allocation(p,{status:'saved_verified',repair_requests:0}).translation_cap,4);
  assert.equal(a.allocation(p,null).research_cap,3);
  assert.equal(a.allocation(null,{status:'idle',processed:0,ready:0}).translation_cap,4);
- console.log('PASS observed backlog admission preserves existing goal and research while stopping unrelated additions; no stale or partial metrics');
+ console.log('PASS observed backlog admission preserves existing goal and research while stopping unrelated additions; fresh high inventory preserves drain across a missing receipt; unknown trend remains null; reject stale or inconsistent evidence');
 }
 
 // Regression for the actual production retrieval v2 and drain allocation.
@@ -171,6 +192,8 @@ assert(cycleHtml(candidateReport).length<3800);
  const x=sample(six,s),y=sample(four,s),old=sample(fixture(4,'claim-facet-retrieval-v1'),s);
  assert.equal(x.selected,6);assert.equal(x.selection_cap,6);assert.equal(y.selected,4);assert(old);
  assert.notEqual(x.other,y.other);assert.notEqual(y.other,old.other);
+ const next=sample(fixture(6,'claim-topic-source-v3'),s),nextFour=sample(fixture(4,'claim-topic-source-v3'),s);
+ assert(next&&nextFour);assert.notEqual(next.other,x.other);assert.notEqual(next.other,nextFour.other);
  assert.equal(sample(fixture(4,'claim-topic-source-v2',6),s),null);
  assert.equal(sample(fixture(6,'claim-facet-retrieval-v1'),s),null);
  assert.equal(sample(fixture(6,'unknown'),s),null);
@@ -179,6 +202,40 @@ assert(cycleHtml(candidateReport).length<3800);
  const observed=buildAuditExperiment({slot:s,current:six,history:prior,historyAvailable:true});
  assert.equal(observed.status,'baseline_ready_review_required');assert.equal(observed.baseline.cycles,3);assert.equal(observed.baseline.selected,18);
  assert.equal(observed.baseline_frozen,true);assert.equal(observed.approval_granted,false);assert.equal(observed.causal_proof,false);assert.equal(observed.added_inference_requests,0);
+
+ // A three-cycle candidate that loses all useful resolutions must never
+ // authorize adoption. Request a reviewed rollback to the exact base hash.
+ const poor=fixture(6,'claim-topic-source-v2');
+ poor.review.skill_learning.catalog=poor.review.skill_learning.catalog.map(item=>item.name==='evidence-verification'?{...item,sha256:candidate}:item);
+ const q=poor.audit.audit_quality;
+ for(const l of ['ar','en','zh']){
+  q.by_locale[l].model_uncertain+=q.by_locale[l].model_no_issue;
+  q.by_locale[l].model_no_issue=0;
+ }
+ q.counts.model_uncertain+=q.counts.model_no_issue;q.counts.model_no_issue=0;poor.audit.uncertain=6;
+ const frozen=structuredClone(six);
+ frozen.review.skill_learning.audit_experiment=observed;
+ const trialRows=[row(s,frozen),row('2026-12-09T03:00:00Z',poor),row('2026-12-09T06:00:00Z',poor)];
+ const failed=buildAuditExperiment({slot:'2026-12-09T09:00:00Z',current:poor,history:trialRows,historyAvailable:true});
+ assert.equal(failed.status,'no_improvement_review_required');
+ assert.equal(failed.comparable,true);assert.equal(failed.improved,false);
+ assert.equal(failed.recommendation,'request_revert_to_base_hash');assert.equal(failed.rollback_sha256,base);
+ assert.equal(failed.approval_granted,false);assert.equal(failed.causal_proof,false);assert.equal(failed.added_inference_requests,0);
+ assert.equal(failed.baseline.resolved,9);assert.equal(failed.after.resolved,0);
+ const receipt=structuredClone(poor);receipt.review.skill_learning.audit_experiment=failed;
+ const restored=buildAuditExperiment({slot:'2026-12-09T12:00:00Z',current:six,history:[row('2026-12-09T09:00:00Z',receipt)],historyAvailable:true});
+ assert.equal(restored.status,'base_restored_review_required');assert.equal(restored.approval_granted,false);
+ assert.equal(restored.recommendation,'review_restored_baseline');
+ assert.deepEqual(restored.ledger.frozen,observed.ledger.frozen);
+ const newRetrieval=fixture(6,'claim-topic-source-v3');
+ const newContext=buildAuditExperiment({slot:'2026-12-09T12:00:00Z',current:newRetrieval,history:[row('2026-12-09T09:00:00Z',receipt)],historyAvailable:true});
+ assert.equal(newContext.status,'context_changed_review_required');assert.equal(newContext.comparable,false);assert.equal(newContext.approval_granted,false);
+ const changed=fixture(4,'claim-topic-source-v2');
+ changed.review.skill_learning.catalog=changed.review.skill_learning.catalog.map(item=>item.name==='evidence-verification'?{...item,sha256:candidate}:item);
+ const mismatch=buildAuditExperiment({slot:'2026-12-09T12:00:00Z',current:changed,history:[row('2026-12-09T09:00:00Z',receipt)],historyAvailable:true});
+ assert.equal(mismatch.status,'context_changed_review_required');assert.equal(mismatch.approval_granted,false);assert.equal(mismatch.comparable,false);
+ console.log('PASS degraded audit candidate requests exact reviewed rollback; restored base and changed context cannot authorize adoption');
+
  console.log('PASS production retrieval v2 audit cohorts, distinct allocation fingerprints, multilingual baseline and fail-closed unknown revisions');
 }
 

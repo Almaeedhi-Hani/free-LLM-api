@@ -4,6 +4,7 @@ export type Tab =
   | 'package_requests'
   | 'content'
   | 'agent'
+  | 'skill_development'
   | 'reviews'
   | 'editorial'
   | 'impact'
@@ -26,6 +27,7 @@ export const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'opportunities', label: 'الفرص', icon: '🎯' },
   { key: 'goals', label: 'الأهداف', icon: '✅' },
   { key: 'agent', label: 'وكيل GEO', icon: '🤖' },
+  { key: 'skill_development', label: 'تطوير مهارات الوكيل', icon: '🧠' },
 
   { key: 'runs', label: 'سجل التشغيل', icon: '📜' },
   { key: 'evidence', label: 'الأدلة ومصادر النتائج', icon: '🔍' },
@@ -52,5 +54,5 @@ export const NAV_HUBS:{key:AdminHub;label:string;icon:string;landing:Tab;tabs:Ta
   {key:'contentHub',label:'المحتوى والنشر',icon:'📝',landing:'impact',tabs:['impact','editorial','reviews','content','published_links']},
   {key:'measurement',label:'القياس والظهور',icon:'📈',landing:'visibility',tabs:['visibility']},
   {key:'customers',label:'طلبات العملاء',icon:'👥',landing:'package_requests',tabs:['package_requests']},
-  {key:'operations',label:'التشغيل والإعدادات',icon:'⚙️',landing:'agent',tabs:['agent','runs','settings','contact','cookies','integrations']}
+  {key:'operations',label:'التشغيل والإعدادات',icon:'⚙️',landing:'agent',tabs:['agent','skill_development','runs','settings','contact','cookies','integrations']}
 ];
