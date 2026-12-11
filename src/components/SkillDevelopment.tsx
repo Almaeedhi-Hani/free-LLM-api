@@ -20,6 +20,7 @@ export default function SkillDevelopment({secret}:{secret:string}){
   }catch{setData(null);setConfirm(null);setMessage('لم يتأكد حفظ القرار. حدّث السجل قبل إعادة المحاولة.');}finally{setBusy(false);}
  };
  const p=data?.proposal;
+ const current=p?data?.history.find(r=>r.scope===p.scope):undefined;
  return <section dir="rtl" className="space-y-4 rounded-xl border border-slate-200 p-4 sm:p-5 min-w-0">
   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-lg">تطوير مهارات الوكيل</h2><p className="text-sm text-slate-500">قرارات المالك والتجارب المقيسة من سجلات المحرك.</p></div><button type="button" className="btn-secondary text-sm" disabled={busy} onClick={()=>void load()}>تحديث سجل المهارات</button></div>
   <p className="text-sm bg-slate-50 rounded-lg p-3">الاعتماد يحفظ قرارك فقط؛ تنفيذ التجربة أو التراجع يتطلب تعديلًا منفصلًا ومراجعًا في المستودع واختبارات ونشرًا مؤكدًا. لا زيادة في الميزانية ولا تشغيل تلقائي من هذه الواجهة.</p>
@@ -29,6 +30,7 @@ export default function SkillDevelopment({secret}:{secret:string}){
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{([['قبل التطوير',p.baseline],['بعد التطوير',p.after]] as const).map(([title,s])=><div key={title} className="rounded-lg border p-3"><h4 className="font-medium">{title}</h4><p className="text-xl font-bold">{s.rate===null?'غير مقاس':s.rate+'%'}</p><p className="text-xs text-slate-500">{s.cycles} دورات · {s.resolved} نتيجة محسومة · {s.requests} طلبات</p></div>)}</div>
     <p className="text-sm">اختبارات البنية: {p.contract.passed}/{p.contract.total} لكل نسخة. {p.model_behavior_tested?'سلوك النموذج مختبر':'هذه ليست اختبارات لسلوك النموذج الفعلي أو إثبات تحسن.'}</p>
     <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">عرض التعديل المقترح والإصدارات</summary><pre dir="ltr" className="text-xs whitespace-pre-wrap break-words mt-3">{p.patch}</pre><p className="text-xs break-all">الأساس: {p.base}</p><p className="text-xs break-all">المرشح: {p.candidate}</p></details>
+    {current&&<p className="text-sm font-semibold">آخر قرار محفوظ لهذه النسخة: {labels[current.decision]}</p>}
     <div className="flex flex-wrap gap-2">{data.allowed.map(d=><button key={d} type="button" disabled={busy||!!confirm} className={d==='approve'?'btn-primary text-sm':'btn-secondary text-sm'} onClick={()=>setConfirm(d)}>{labels[d]}</button>)}</div>
     {confirm&&<div className="rounded-lg border border-amber-300 p-3"><p className="text-sm">تأكيد {labels[confirm]} لهذه النسخة المحددة؟ سيُحفظ القرار دون تنفيذ التغيير.</p><div className="flex flex-wrap gap-2 mt-2"><button type="button" disabled={busy} className="btn-primary text-sm" onClick={()=>void decide()}>تأكيد القرار</button><button type="button" disabled={busy} className="btn-secondary text-sm" onClick={()=>setConfirm(null)}>إلغاء</button></div></div>}
    </div>
