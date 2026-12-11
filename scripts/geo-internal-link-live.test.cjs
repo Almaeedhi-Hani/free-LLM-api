@@ -61,7 +61,7 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
 
 {
  const formation=guides['company-formation'];
- const expected={ar:['156','236–239','ذمة مستقلة','حصته في رأس المال','صلاحيات الإدارة والتوقيع','المقر الإقليمي','أهليته','منشأة دائمة','الاستقطاع','دون افتراض'],en:['Article 156','Articles 236–239','separate financial liability','capital contribution','signing authority','regional headquarters','eligibility','permanent establishment','withholding tax','do not assume'],zh:['第156条','第236至239条','独立财产','出资额','签字权限','地区总部','资格','常设机构','预提税','不应假定']};
+ const expected={ar:['156','236–239','ذمة مستقلة','حصته في رأس المال','صلاحيات الإدارة والتوقيع','المقر الإقليمي','المجموعات متعددة الجنسيات','منشأة دائمة','الاستقطاع','دون افتراض'],en:['Article 156','Articles 236–239','separate financial liability','capital contribution','signing authority','regional headquarters','multinational groups','permanent establishment','withholding tax','do not assume'],zh:['第156条','第236至239条','独立财产','出资额','签字权限','地区总部','跨国集团','常设机构','预提税','不应假定']};
  for(const lang of ['ar','en','zh']){
   const copy=formation.insight[lang];for(const phrase of expected[lang])assert(copy.includes(phrase),lang+' '+phrase);
   const parts=contextualServiceParts('company-formation',lang,'insight',copy,['saudi-company-legal-structure']);
@@ -73,9 +73,9 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
 
 {
  const registration=guides['misa-license'];
- const expected={ar:['13-02','3.1.1','السجل التجاري','آخر سنة مالية','السفارة السعودية','الشريك الخليجي','أبشر','يعفى حامل الإقامة المميزة','متطلبات النشاط','لا تفترض'],en:['13-02','3.1.1','foreign commercial registration','latest fiscal-year financial statements','Saudi embassy','individual GCC partner','Absher','Premium Residency holders are exempt','activity-specific requirements','Do not treat'],zh:['13-02','3.1.1','商业登记','最近一个财务年度','沙特使馆认证','海合会籍自然人股东','Absher','高级居留持有人免交','具体业务要求','并非所有途径']};
+ const expected={ar:['13-04','3.1.1','السجل التجاري','آخر سنة مالية','السفارة السعودية','الشريك الخليجي','أبشر','يعفى حامل الإقامة المميزة','متطلبات النشاط','لا تفترض'],en:['13-04','3.1.1','foreign commercial registration','latest fiscal-year financial statements','Saudi embassy','individual GCC partner','Absher','Premium Residency holders are exempt','activity-specific requirements','Do not treat'],zh:['13-04','3.1.1','商业登记','最近一个财务年度','沙特使馆认证','海合会籍自然人股东','Absher','高级居留持有人免交','具体业务要求','并非所有途径']};
  for(const lang of ['ar','en','zh'])for(const phrase of expected[lang])assert(registration.prepare[1][lang].includes(phrase),lang+' '+phrase);
- assert(registration.references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2026/06/Investor-Guide_13-02_ar.pdf#page=6'));
+ assert(registration.references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_AR.pdf#page=6'));
  console.log('PASS 2026 MISA route-specific documents and Premium Residency exemption across three locales; no universal document list');
 }
 
@@ -89,4 +89,13 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  }
  assert(formation.references.some(r=>r.url==='https://mc.gov.sa/en/FAQ/pages/default.aspx?sid=300'));
  console.log('PASS trilingual investment company incorporation and distinct foreign branch documents, applicable regulatory licence, official FAQ and preserved registration anchor');
+}
+
+{
+ const registration=guides['misa-license'],formation=guides['company-formation'];
+ const docs={ar:['الشركة الأم المالكة','اختلفت جنسيتها','المستفيد الحقيقي','7.3'],en:['owning parent company','nationality differs','beneficial owner disclosure','7.3'],zh:['母公司','国籍不同','实际受益人披露','7.3']};
+ const rhq={ar:['سجلين تجاريين','القوائم المالية المدققة','6 أشهر','3 أنشطة اختيارية','15 موظفًا','خارج أنشطة المقر'],en:['two valid registrations','audited annual accounts','6 months','3 optional activities','15 full-time employees','outside its licensed RHQ activities'],zh:['两个不同实体','经审计财务报表','6个月','3项可选活动','15名全职员工','许可范围外']};
+ for(const lang of ['ar','en','zh']){for(const x of docs[lang])assert(registration.prepare[1][lang].includes(x),lang+' '+x);for(const x of rhq[lang])assert(formation.insight[lang].includes(x),lang+' '+x);}
+ for(const p of ['61','63'])assert(formation.references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf#page='+p));
+ console.log('PASS current 13-04 guide parent-company documentation, beneficial owner disclosure and distinct RHQ requirements in three locales');
 }
