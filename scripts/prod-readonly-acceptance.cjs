@@ -27,7 +27,7 @@ async function ready(){
  assert.equal(health.supabaseConfigured,true,'Live storage is Supabase');
  const protectedAdmin=[
   '/api/admin/content','/api/admin/content-impact','/api/admin/impact-experiments',
-  '/api/admin/impact-ai','/api/admin/package-requests','/api/admin/geo-engine',
+  '/api/admin/impact-ai','/api/admin/package-requests','/api/admin/geo-engine','/api/admin/skill-development',
   '/api/admin/geo-publication','/api/admin/gsc-history',
   '/api/admin/market/competitors','/api/admin/market/keywords',
   '/api/admin/market/opportunities','/api/admin/market/goals',

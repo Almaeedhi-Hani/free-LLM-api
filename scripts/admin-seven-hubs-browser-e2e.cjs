@@ -10,7 +10,7 @@ const hubs=[
  {group:'المحتوى والنشر',pages:['مركز المحتوى والأثر','تطوير جميع صفحات الموقع','اعتماد المسودات','محتوى الموقع','المحتوى المنشور: الروابط']},
  {group:'القياس والظهور',pages:['SEO وظهور الذكاء الاصطناعي']},
  {group:'طلبات العملاء',pages:['طلبات الباقات']},
- {group:'التشغيل والإعدادات',pages:['وكيل GEO','سجل التشغيل','الإعدادات','التواصل','إدارة الكوكيز','SEO والتكاملات']}
+ {group:'التشغيل والإعدادات',pages:['وكيل GEO','تطوير مهارات الوكيل','سجل التشغيل','الإعدادات','التواصل','إدارة الكوكيز','SEO والتكاملات']}
 ];
 (async()=>{
  if(!secret)throw Error('Missing isolated admin fixture secret');
@@ -40,7 +40,7 @@ const hubs=[
    }
    console.log('PASS_GROUP',group.group,group.pages.length);
   }
-  assert.equal(seen.size,19,'All eighteen original subpages plus published links navigable');
+  assert.equal(seen.size,20,'All original subpages plus published links and skill development navigable');
   await page.setViewportSize({width:375,height:800});
   await page.getByRole('button',{name:'فتح القائمة'}).click();
   await page.locator('aside nav > div > button').filter({hasText:'السوق والمنافسون'}).first().click();
