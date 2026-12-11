@@ -61,7 +61,7 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
 
 {
  const formation=guides['company-formation'];
- const expected={ar:['156','236–239','ذمة مستقلة','حصته في رأس المال','صلاحيات الإدارة والتوقيع','المقر الإقليمي','المجموعات متعددة الجنسيات','منشأة دائمة','الاستقطاع','دون افتراض'],en:['Article 156','Articles 236–239','separate financial liability','capital contribution','signing authority','regional headquarters','multinational groups','permanent establishment','withholding tax','do not assume'],zh:['第156条','第236至239条','独立财产','出资额','签字权限','地区总部','跨国集团','常设机构','预提税','不应假定']};
+ const expected={ar:['156','236–239','ذمة مستقلة','حصته في رأس المال','صلاحيات الإدارة والتوقيع','المقر الإقليمي','مجموعات متعددة الجنسيات','منشأة دائمة','الاستقطاع','دون افتراض'],en:['Article 156','Articles 236–239','separate financial liability','capital contribution','signing authority','regional headquarters','multinational groups','permanent establishment','withholding tax','do not assume'],zh:['第156条','第236至239条','独立财产','出资额','签字权限','地区总部','跨国集团','常设机构','预提税','不应假定']};
  for(const lang of ['ar','en','zh']){
   const copy=formation.insight[lang];for(const phrase of expected[lang])assert(copy.includes(phrase),lang+' '+phrase);
   const parts=contextualServiceParts('company-formation',lang,'insight',copy,['saudi-company-legal-structure']);
