@@ -8,15 +8,24 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const lang = await getLocale();
   const service = services.find((s) => s.slug === slug);
   const path = service ? `/services/${service.slug}` : "/";
-  const title = service
+  const intentTitle = service?.slug === "misa-license"
+    ? (lang === "ar" ? "التسجيل الاستثماري للمستثمر الأجنبي في السعودية | الخطوات والمستندات"
+      : lang === "en" ? "MISA Investment Registration in Saudi Arabia | Steps & Documents" : undefined)
+    : service?.slug === "corporate-banking" && lang === "en"
+      ? "Open a Corporate Bank Account in Saudi Arabia | Requirements" : undefined;
+  const title = intentTitle ?? (service
     ? `${service.title[lang]} ${lang === "ar" ? "في السعودية" : lang === "zh" ? "｜沙特阿拉伯" : "in Saudi Arabia"} | ${copy[lang].brand}`
     : {
         ar: "تأسيس الشركات وخدمات المستثمرين في السعودية | التسجيل الاستثماري",
         en: "Saudi Arabia Company Formation & Investor Services | Investment Registration",
         zh: "沙特公司设立与投资者服务｜投资登记与企业银行开户",
-      }[lang];
+      }[lang]);
+  const intentDescription = service?.slug === "misa-license"
+    ? (lang === "ar" ? "التسجيل الاستثماري لدى وزارة الاستثمار حل محل الترخيص السابق. تعرّف على خطوات التسجيل والمستندات والموافقات اللازمة بحسب نشاطك."
+      : lang === "en" ? "Prepare for MISA investment registration in Saudi Arabia: steps, documents by investor type, and activity-specific approvals." : undefined)
+    : undefined;
   const description =
-    service?.summary[lang] ||
+    intentDescription || service?.summary[lang] ||
     {
       ar: "دليل الاستثمار وتأسيس الشركات في السعودية: التسجيل الاستثماري لدى MISA، الحسابات البنكية، العقود والإقامة المميزة. متطلبات ورسوم موثّقة بمصادر رسمية.",
       en: "Plan company formation in Saudi Arabia: MISA investment registration, corporate banking, contracts and Premium Residency, with official sources and scoped fee guidance.",

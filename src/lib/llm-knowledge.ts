@@ -6,7 +6,7 @@ import {copy} from './service-catalog';
 import type {EditorialItem} from './editorial-types';
 import {approvedEditorial} from './editorial-workflow';
 import {services} from './service-catalog';
-import {guides} from './service-guides';
+import {guides,serviceGuideLabels} from './service-guides';
 import {packageOffers,packageDisclosure,packageUpdatedAt} from './package-offers';
 import {isDisplayable} from './source-policy';
 import {editorialPath} from './content-impact';
@@ -50,6 +50,7 @@ function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
  return ['### '+e.title,'Language: '+e.lang,
  'Public page: '+siteUrl+editorialPath(e),'Machine-readable page: '+siteUrl+mdPath(e.lang,(editorialPath(e)||'/').replace(/^\/(en|zh)(?=\/|$)/,'')||'/'),'Published/updated: '+(dateOf(e)||'unknown'),e.summary,e.body,
  ...(e.sections||[]).flatMap(s=>['#### '+s.h2,s.body,...(s.subsections||[]).flatMap(h=>['##### '+h.h3,h.body])]),
+ ...(e.related_service&&services.some(s=>s.slug===e.related_service)?['Related service: '+siteUrl+localPath(e.lang,'/services/'+e.related_service)]:[]),
  'Source URLs: '+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join('; ')].join('\n');
 }
 function residencyText(l:KnowledgeLocale,siteUrl:string){
@@ -63,7 +64,7 @@ function residencyText(l:KnowledgeLocale,siteUrl:string){
  'Service URL: '+siteUrl+localPath(l,'/services/premium-residency'),'Public page: '+siteUrl+localPath(l,'/services/premium-residency')].join('\n');
 }
 function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
- return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
+ return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],...(['misa-license','corporate-banking'].includes(s.slug)?['#### '+serviceGuideLabels(s.slug,l).prepare,...guides[s.slug].prepare.map(step=>'- '+step[l]),'#### '+serviceGuideLabels(s.slug,l).insight]:[]),guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
  ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(u=>'Authority reference: '+u),
  'Public page: '+siteUrl+localPath(l,'/services/'+s.slug)].join('\n'));
 }

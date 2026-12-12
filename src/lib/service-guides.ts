@@ -23,6 +23,20 @@ export const guideLabels = {
     checklist: "初步准备清单。最终要求须根据您的具体情况核实。",
   },
 };
+export function serviceGuideLabels(slug: string, lang: keyof Text) {
+  const base = guideLabels[lang];
+  if (slug === "misa-license" && lang === "ar") return {
+    ...base, prepare: "المستندات المطلوبة حسب صفة المستثمر",
+    insight: "ماذا يحدث بعد التسجيل الاستثماري؟",
+  };
+  if (slug === "misa-license" && lang === "en") return {
+    ...base, prepare: "Documents by investor type", insight: "What happens after registration?",
+  };
+  if (slug === "corporate-banking" && lang === "en") return {
+    ...base, prepare: "Corporate bank account documents", insight: "Account opening by company type",
+  };
+  return base;
+}
 export const guides: Record<
   string,
   {
@@ -53,8 +67,8 @@ export const guides: Record<
       },
     ],
     insight: {
-      ar: "ابدأ بتحديد النشاط، لا باسم الرخصة. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، دون افتراض أن إشعار التسجيل يضمن فتح الحساب.",
-      en: "Start with the activity. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; registration does not guarantee account opening.",
+      ar: "التسجيل الاستثماري هو المسار الحالي بدل الترخيص الاستثماري السابق. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، دون افتراض أن إشعار التسجيل يضمن فتح الحساب.",
+      en: "Investment registration is the current route in place of the former MISA investment licence. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; registration does not guarantee account opening.",
       zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；投资登记不保证开户成功。",
     },
     budget: {

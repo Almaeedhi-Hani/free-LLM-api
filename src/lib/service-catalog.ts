@@ -47,12 +47,12 @@ export const services: {
     source: sources.bank,
     title: {
       ar: "الحسابات البنكية للشركات",
-      en: "Corporate banking",
+      en: "Corporate bank account opening",
       zh: "企业银行开户",
     },
     summary: {
       ar: "إعداد ملف الشركة والمفوّضين والمستفيد الحقيقي ومتطلبات اعرف عميلك. يخضع قبول الطلب والمدة والحضور لسياسة البنك وفحوص الامتثال؛ لا يُضمن فتح الحساب.",
-      en: "Prepare company, authorised signatory, beneficial owner and KYC information. Approval, timing and attendance depend on the bank and compliance checks; account opening is not guaranteed.",
+      en: "Prepare the company, signatory and ownership documents to open a corporate bank account in Saudi Arabia. The bank decides approval.",
       zh: "准备公司、授权签字人、实际受益人及客户尽职调查资料。审批、时限及到场要求由银行及合规审查决定，不保证开户成功。",
     },
   },
