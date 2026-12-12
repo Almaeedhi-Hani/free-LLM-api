@@ -58,5 +58,8 @@ async function ready(){
  const admin=await read('/admin/dashboard');
  assert.equal(admin.status,200,'admin screen');
  assert(/noindex,\s*nofollow/.test(admin.text),'noindex admin');
+ const dashboardReport=await read('/api/geo/results');
+ if(expected)assert.equal(dashboardReport.status,401,'dashboard report readback must deny anonymous GET on deployed candidate');
+ else assert([401,404,405].includes(dashboardReport.status),'dashboard report must never expose anonymous data');
  console.log('PASS production HTTP: Render revision, Supabase, 16 existing protected GETs plus skill-development route check, indexing and admin');
 })().catch(e=>{console.error(e);process.exitCode=1});

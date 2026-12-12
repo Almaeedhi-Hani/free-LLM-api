@@ -21,6 +21,21 @@ function authorized(req:NextRequest):boolean {
  let diff=0;for(let i=0;i<secret.length;i++)diff|=secret.charCodeAt(i)^supplied.charCodeAt(i);
  return diff===0;
 }
+// Read only the committed dashboard fields; no writes or goal reconciliation.
+export async function GET(req:NextRequest) {
+ const headers={'Cache-Control':'no-store'};
+ if(!authorized(req))return NextResponse.json({ok:false,error:'Unauthorized'},{status:401,headers});
+ try{
+  if(!getSupabaseCredentials())return NextResponse.json({ok:false,error:'Persistent storage unavailable'},{status:503,headers});
+  const {agent}=await getContent();
+  if(!agent||typeof agent.lastRun!=='string'||!Number.isFinite(Date.parse(agent.lastRun))||
+     !['success','error'].includes(agent.status)||typeof agent.lastResult!=='string'||!agent.lastResult.trim())
+   return NextResponse.json({ok:false,error:'No confirmed run report'},{status:404,headers});
+  return NextResponse.json({ok:true,agent:{lastRun:agent.lastRun,status:agent.status,lastResult:agent.lastResult}},{headers});
+ }catch{
+  return NextResponse.json({ok:false,error:'Persistent storage unavailable'},{status:503,headers});
+ }
+}
 export async function POST(req:NextRequest) {
  if(!authorized(req))return NextResponse.json({ok:false,error:"Unauthorized"},{status:401});
  if(!getSupabaseCredentials())return NextResponse.json({ok:false,error:"Persistent Supabase storage not configured"},{status:503});
