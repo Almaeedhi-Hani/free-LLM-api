@@ -19,12 +19,12 @@ function fixture(batch){
 }
 const fixtureHash=skillVersion(JSON.stringify([0,1,2].map(fixture)));
 function guidance(raw){return raw.replace(/\r\n/g,'\n').replace(/^---\n[\s\S]*?\n---\n/,'').split(/^## Output(?: specification)?\s*$/im)[0].trim();}
-function plan({slot,history,historyAvailable,files,env,persistedRow,gateway=require('./geo-repair-model-provider.cjs')}){
+function plan({slot,history,historyAvailable,files,env,persistedRow,patch=PATCH,receiptKey='semantic_trial',seed=false,gateway=require('./geo-repair-model-provider.cjs')}){
  if(!historyAvailable||!env?.GROQ_API_KEY||env.GEO_REPAIR_GROQ_FREE_ONLY!=='true'||env.GEO_SKILL_SEMANTIC_EVAL_ENABLED==='false'||!(files instanceof Map))return null;
  const now=Date.parse(slot);if(!Number.isFinite(now)||now%SLOT)return null;
  const raw=files.get(SKILL),policy=files.get('skill-improvement');
- if(typeof raw!=='string'||typeof policy!=='string'||raw.includes(PATCH)||!/^## Output(?: specification)?\s*$/im.test(raw))return null;
- const candidate=raw.replace(/^## Output(?: specification)?\s*$/im,m=>PATCH+'\n'+m);
+ if(typeof raw!=='string'||typeof policy!=='string'||raw.includes(patch)||!/^## Output(?: specification)?\s*$/im.test(raw))return null;
+ const candidate=raw.replace(/^## Output(?: specification)?\s*$/im,m=>patch+'\n'+m);
  const base=skillVersion(raw),next=skillVersion(candidate);
  const others=['content-strategy','saudi-investment-expert'].map(n=>files.get(n));
  if(others.some(x=>typeof x!=='string'))return null;
@@ -37,7 +37,7 @@ function plan({slot,history,historyAvailable,files,env,persistedRow,gateway=requ
  const validAttempt=(a,cutoff)=>a&&Number.isInteger(a.batch)&&a.batch>=0&&a.batch<=2&&['base','candidate'].includes(a.arm)&&[0,1].includes(a.requests)&&Number.isFinite(Date.parse(a.slot))&&Date.parse(a.slot)%SLOT===0&&Date.parse(a.slot)<=cutoff&&(a.scores===null||a.requests===1&&Array.isArray(a.scores)&&a.scores.length===3&&a.scores.every(x=>typeof x==='boolean'));
  let attempts=[];
  for(const row of rows.slice().reverse()){
-  const t=row.metadata?.review?.skill_learning?.semantic_trial;
+  const t=row.metadata?.review?.skill_learning?.[receiptKey];
   if(t?.version!==1||t.context!==context||t.model!==MODEL||t.engine!=='direct_api'||t.slot!==row.entity_id||!Array.isArray(t.ledger)||t.ledger.length>13||!t.ledger.every(a=>validAttempt(a,Date.parse(row.entity_id)))||new Set(t.ledger.map(a=>a.slot)).size!==t.ledger.length)continue;
   const groups=new Map();let bad=false,recoveries=0;
   for(const a of t.ledger){const k=a.batch+':'+a.arm;const group=groups.get(k)||[];group.push(a);groups.set(k,group);}
@@ -48,7 +48,7 @@ function plan({slot,history,historyAvailable,files,env,persistedRow,gateway=requ
   if(recoveries>1)bad=true;
   if(!bad){attempts=t.ledger.map(a=>({...a}));break;}
  }
- const evidence=attempts.length>0||rows.some(r=>{const c=r.metadata?.review?.skill_learning?.improvement_trial?.candidate;return c?.contract_passed===true&&c.base_sha256===base&&c.candidate_sha256===next&&c.policy_sha256===skillVersion(policy)&&c.patch===PATCH;});
+ const evidence=seed===true||attempts.length>0||rows.some(r=>{const c=r.metadata?.review?.skill_learning?.improvement_trial?.candidate;return c?.contract_passed===true&&c.base_sha256===base&&c.candidate_sha256===next&&c.policy_sha256===skillVersion(policy)&&c.patch===patch;});
  if(!evidence)return null;
  const samples=new Map();
  for(const a of attempts){const k=a.batch+':'+a.arm;if(a.scores&&!samples.has(k))samples.set(k,a);}
