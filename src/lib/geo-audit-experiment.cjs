@@ -14,12 +14,16 @@ function catalogProfile(c){
 }
 function auditProfile(m){
  const p=catalogProfile(m?.review?.skill_learning?.catalog),r=m?.audit?.evidence_revision;
- const cap=m?.audit?.selection_cap??4;
+ const cap=m?.audit?.selection_cap??4,retry=m?.audit?.retry_revision;
+ if(retry!==undefined&&retry!=='compact-partial-audit-v1')return null;
  if(!p||(r!==undefined&&!['claim-facet-retrieval-v1',...topicRevisions].includes(r))||![4,6].includes(cap)||cap===6&&!topicRevisions.includes(r))return null;
  // Retrieval revision AND allocation are confounders. Preserve historic
  // legacy/v1 fingerprints; each topic revision has separate 4/6-slot cohorts.
- const other=topicRevisions.includes(r)?skillVersion(JSON.stringify([p.other,r,cap])):r?skillVersion(JSON.stringify([p.other,r])):p.other;
- return {...p,other,cap,revision:r??null};
+ const legacy=topicRevisions.includes(r)?skillVersion(JSON.stringify([p.other,r,cap])):r?skillVersion(JSON.stringify([p.other,r])):p.other;
+ // Keep every previously stored fingerprint unchanged. A routing/retry
+ // change is a confounder even if the model and skills are unchanged.
+ const other=retry?skillVersion(JSON.stringify([legacy,retry])):legacy;
+ return {...p,other,cap,revision:r??null,retry:retry??null};
 }
 function sample(m,slot){
  const a=m?.audit,q=a?.audit_quality,p=auditProfile(m);
@@ -34,7 +38,7 @@ function sample(m,slot){
  // version on each charged attempt; direct API uses the local catalog.
  if(attempts.some(x=>x.engine==='opencode_agent'&&!x.skill_refs?.some(r=>r.name===name&&r.sha256===p.skill)))return null;
  const profile=JSON.stringify([...new Set(attempts.map(x=>[x.provider,x.model,x.engine].join('|')))].sort());
- return {slot,skill:p.skill,other:p.other,profile,selection_cap:p.cap,retrieval_revision:p.revision,selected:q.selected,requests:q.requests,search:q.search_requests,counts:c,by_locale:b};
+ return {slot,skill:p.skill,other:p.other,profile,selection_cap:p.cap,retrieval_revision:p.revision,...(p.retry?{retry_revision:p.retry}:{}),selected:q.selected,requests:q.requests,search:q.search_requests,counts:c,by_locale:b};
 }
 function identity(t){
  const c=t?.candidate;
@@ -61,6 +65,7 @@ function compare(a,b){
 // across rolling windows; no historical text is executable.
 function validStoredSample(r,p,now){
  const cap=r?.selection_cap??4,revision=r?.retrieval_revision??null;
+ if(r?.retry_revision!==undefined&&r.retry_revision!=='compact-partial-audit-v1')return false;
  if(![4,6].includes(cap)||![null,'claim-facet-retrieval-v1',...topicRevisions].includes(revision)||cap===6&&!topicRevisions.includes(revision))return false;
  if(!r||!Number.isFinite(slotMs(r.slot))||slotMs(r.slot)>=now||![p.base,p.candidate].includes(r.skill)||!hash(r.other)||typeof r.profile!=='string'||r.profile.length>1024||!nat(r.selected,cap)||!r.selected||!nat(r.requests,4)||!r.requests||!nat(r.search,64))return false;
  const c=r.counts,b=r.by_locale;

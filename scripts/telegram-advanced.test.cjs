@@ -361,7 +361,10 @@ test('backlog priority preserves useful visitor output and bounded validation re
  const worker=fs.readFileSync('scripts/opencode-geo-analysis.js','utf8');
  assert(worker.includes('backlog_pending>=12')&&worker.includes('process existing topics first')&&worker.includes('retain validated visitor output'));
  const planner=fs.readFileSync('scripts/geo-opencode-planner.cjs','utf8');assert(planner.includes('Prioritize existing goals and backlog improvement'));
- assert(worker.includes('const repair=direct&&!drain&&actualCalls<10'));
+ // The shared #523 handoff now bounds the old ten-call research ceiling.
+ assert(worker.includes("const totalCap=Math.min(drain?3:10,centralCap??10)"));
+ assert(worker.includes('const repair=direct&&!drain&&actualCalls<totalCap'));
+ assert(worker.includes('analysisCap-actualCalls')&&worker.includes('GEO_CENTRAL_BUDGET_REQUIRED'));
  assert(worker.includes('admission.admit(result')&&planner.includes('Verified net backlog growth'));
 });
 
