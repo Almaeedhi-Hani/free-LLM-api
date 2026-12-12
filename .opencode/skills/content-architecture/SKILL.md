@@ -1,5 +1,5 @@
 ---
-name: Content Architecture
+name: content-architecture
 description: Build a multilingual investor-services topic tree and prioritize source-backed SEO/GEO improvements across all real site pages, not merely FAQs.
 ---
 # Content architecture for Saudi investor services

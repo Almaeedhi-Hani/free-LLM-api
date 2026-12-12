@@ -238,3 +238,23 @@ assert(cycleHtml(candidateReport).length<3800);
 
  console.log('PASS production retrieval v2 audit cohorts, distinct allocation fingerprints, multilingual baseline and fail-closed unknown revisions');
 }
+
+{
+ const fs=require('node:fs'),path=require('node:path'),{SKILLS}=require('../src/lib/geo-skill-learning.cjs');
+ const root=path.join(__dirname,'..','.opencode','skills');
+ const onDisk=fs.readdirSync(root,{withFileTypes:true}).filter(d=>d.isDirectory()&&fs.existsSync(path.join(root,d.name,'SKILL.md'))).map(d=>d.name).sort();
+ assert.equal(SKILLS.length,16);assert.equal(new Set(SKILLS).size,16);
+ assert.deepEqual(onDisk,[...SKILLS].sort(),'Skill catalog must cover every repo-owned OpenCode skill');
+ for(const name of SKILLS){
+  const filename=path.join(root,name,'SKILL.md'),stat=fs.lstatSync(filename);
+  assert(stat.isFile()&&stat.size>0&&stat.size<=16000,name+' file contract');
+  const md=fs.readFileSync(filename,'utf8'),header=md.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  assert(header,name+' frontmatter missing');
+  const ids=header[1].split(/\r?\n/).filter(line=>/^name:/.test(line));
+  assert.deepEqual(ids,['name: '+name],name+' portable skill identity mismatch');
+  assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)&&name.length<=64);
+  assert(/^description:\s*\S/m.test(header[1]),name+' description missing');
+  assert(md.slice(header[0].length).trim().length>0,name+' body missing');
+ }
+ console.log('PASS all 16 repository-owned OpenCode skill identities, descriptions, file bounds and catalog membership');
+}

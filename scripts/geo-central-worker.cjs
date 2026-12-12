@@ -69,6 +69,9 @@ async function recordResearch(env,slot,artifact){
  const summary=await rest(origins,env,'audit_logs?select=metadata&id=eq.'+receiptId(slot,'summary')+'&action=eq.geo_external_worker_summary&limit=1');
  if(!Array.isArray(summary)||summary.length!==1||summary[0].metadata?.run_id!==runId)throw Error('research_worker_summary_unverified');
  const result=summarizeResearch(artifact,slot);
+ const cap=summary[0].metadata?.review?.skill_learning?.central_budget?.research_cap;
+ if(!Number.isSafeInteger(cap)||cap<0||cap>10||!Number.isSafeInteger(result.requests)||result.requests>cap)throw Error('central_research_budget_unverified');
+ result.central_research_cap=cap;
  if(!await insertReceipt(origins,env,slot,'research',{run_id:runId,...result}))throw Error('research_receipt_conflict');
  return {status:'saved',requests:result.requests};
 }
@@ -174,7 +177,12 @@ async function run(env,workers,slot){
  }
  report.review.skill_learning.audit_experiment=require('../src/lib/geo-audit-experiment.cjs').buildAuditExperiment({slot,current:report,history:learningRows,historyAvailable,persistedLedgerRow});
  report.review.strategy_learning=require('../src/lib/geo-strategy-learning.cjs').buildStrategy({slot,current:report,history:learningRows,historyAvailable});
+ const centralBudget=require('../src/lib/geo-central-budget.cjs').budget(report,drain,auditBudget,!!semanticPlan?.pending);
+ report.review.skill_learning.central_budget=centralBudget;
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
+ // Export only after durable same-run summary; missing handoff fails closed.
+ if(env.GITHUB_OUTPUT)fs.appendFileSync(env.GITHUB_OUTPUT,'research_cap='+centralBudget.research_cap+'\n');
+ log('GEO_CENTRAL_BUDGET',centralBudget);
  // The web app sends the existing Telegram notification from the stored
  // receipt; it never invokes a model or repeats the worker's audit.
  const notify=await stage('notification',async()=>{

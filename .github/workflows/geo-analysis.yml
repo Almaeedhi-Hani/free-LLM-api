@@ -62,6 +62,7 @@ jobs:
         run: node scripts/install-geo-opencode.cjs
 
       - name: Run existing heavy review, translation, audit, Radar and learning on GitHub
+        id: central_worker
         if: steps.cadence.outputs.run == 'true' && inputs.external_workers
         env:
           CENTRAL_SLOT: ${{ inputs.central_slot }}
@@ -97,6 +98,8 @@ jobs:
           PARALLEL_API_KEY: ${{ secrets.PARALLEL_API_KEY }}
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
           GEO_LLM_MODE: direct
+          GEO_CENTRAL_BUDGET_REQUIRED: ${{ inputs.external_workers && 'true' || 'false' }}
+          GEO_CENTRAL_RESEARCH_CAP: ${{ steps.central_worker.outputs.research_cap }}
           GEO_REPAIR_GROQ_FREE_ONLY: ${{ vars.GEO_REPAIR_GROQ_FREE_ONLY || secrets.GEO_REPAIR_GROQ_FREE_ONLY }}
           GEO_REPAIR_GEMINI_FREE_ONLY: ${{ vars.GEO_REPAIR_GEMINI_FREE_ONLY || secrets.GEO_REPAIR_GEMINI_FREE_ONLY || 'true' }}
           GEO_GEMINI_ATOMIC_QUOTA_ENABLED: ${{ vars.GEO_GEMINI_ATOMIC_QUOTA_ENABLED || 'true' }}

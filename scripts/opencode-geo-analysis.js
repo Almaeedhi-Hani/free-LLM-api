@@ -465,7 +465,9 @@ async function stageGeoAnalysis() {
   const pressure=direct?stageResults.evidence?.backlog_pressure:null;
   const admission=pressure?require('../src/lib/geo-backlog-admission.cjs'):null;
   const drain=admission?.activePressure(pressure)===true;
-  const analysisCap=drain?3:9,localeCap=drain?1:3;
+  const centralCap=direct&&process.env.GEO_CENTRAL_BUDGET_REQUIRED==='true'?require('../src/lib/geo-central-budget.cjs').researchCap(process.env):null;
+  const totalCap=Math.min(drain?3:10,centralCap??10);
+  const analysisCap=Math.min(drain?3:9,totalCap),localeCap=drain?1:3;
   const backlogPriority=!!direct&&Number.isSafeInteger(stageResults.evidence?.backlog_pending)&&stageResults.evidence.backlog_pending>=12;
   if(backlogPriority)logStage('GEO_ANALYSIS','Backlog priority: continue producing useful visitor copy and process existing topics first');
   const checkOutputs=(data,lang,limits)=>{
@@ -497,6 +499,7 @@ async function stageGeoAnalysis() {
   const {actionableTarget,emptyResearch}=direct?require('../src/lib/geo-task-contract.cjs'):{};
   let emptyRetryUsed=false;
   for(const lang of localeOrder){
+    if(direct&&centralCap!==null&&actualCalls>=analysisCap){result.languages[lang]={status:'budget_deferred',requests:0};failed++;continue;}
     const sample=selectLocaleEvidence(all,lang,8);
     if(!sample.length){result.languages[lang]={status:'missing_evidence'};failed++;continue}
     let response=null;
@@ -531,7 +534,7 @@ async function stageGeoAnalysis() {
       if(valid){
        unavailableModels.delete(model);
        const delivered=direct?evidence.filter(e=>JSON.parse(prompt).research_evidence.some(s=>s.id===e.id)):evidence;
-       if(direct&&!drain&&!emptyRetryUsed&&emptyResearch(data)&&actionableTarget(delivered,lang)&&index+1<fallbackOrder.length&&localeCalls<3&&actualCalls<9){
+       if(direct&&!drain&&!emptyRetryUsed&&emptyResearch(data)&&actionableTarget(delivered,lang)&&index+1<fallbackOrder.length&&localeCalls<localeCap&&actualCalls<analysisCap){
         emptyRetryUsed=true;emptyFallback={trial,evidence:delivered};
         logStage('GEO_ANALYSIS',lang+' actionable goal returned no proposals; bounded alternate provider with same evidence');
         continue;
@@ -558,7 +561,7 @@ async function stageGeoAnalysis() {
   // Give every locale its normal analysis before spending one unused direct-model
   // attempt for format repair. A repair never gets its own fallback chain.
   const eligibleRepairModels=candidateModels.filter(m=>!unavailableModels.has(m)&&!quotaLimitedModels.has(m));
-  const repair=direct&&!drain&&actualCalls<10&&eligibleRepairModels.length&&repairable.find(item=>item.hasBudget&&
+  const repair=direct&&!drain&&actualCalls<totalCap&&eligibleRepairModels.length&&repairable.find(item=>item.hasBudget&&
     outputFields.some(field=>item.checks[field].rejected.length));
   if(repair){
     const errors=Object.fromEntries(outputFields.map(field=>[field,repair.checks[field].rejected]));

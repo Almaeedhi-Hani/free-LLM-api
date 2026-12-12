@@ -24,7 +24,7 @@ function summarizeResearch(report,slot){
   const stage=report?.stages?.[k],n=report?.summary?.['persisted_'+k];
   persisted[k]=stage&&['success','partial'].includes(stage.status)&&nat(n)?n:null;
  }
- const locales=langs.map(lang=>({lang,status:['analyzed','missing_evidence','model_unavailable'].includes(report?.stage_results?.geo_analysis?.languages?.[lang]?.status)?report.stage_results.geo_analysis.languages[lang].status:'not_run'}));
+ const locales=langs.map(lang=>({lang,status:['analyzed','missing_evidence','model_unavailable','budget_deferred'].includes(report?.stage_results?.geo_analysis?.languages?.[lang]?.status)?report.stage_results.geo_analysis.languages[lang].status:'not_run'}));
  return {version:1,slot,completed_at:report.pipeline_run,dashboard_synced:report.dashboard_synced===true,requests:attempts.every(a=>a.requests!==null)?total:null,attempts,locales,persisted};
 }
 function researchBrief(m){

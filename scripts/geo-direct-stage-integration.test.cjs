@@ -134,6 +134,17 @@ const vm=require('node:vm');
   assert.equal(rotated.stageResults.geo_analysis.languages[first].status,'analyzed');
   assert.equal(outcome.status,'partial');
  }
+ // The production handoff is authoritative even if the prior backlog
+ // evidence is absent; zero/missing allowance never calls a model.
+ for(const [raw,want] of [['0',0],['1',1],[undefined,0]]){
+  let used=0;
+  const bounded={...scope,process:{env:{GEO_LLM_MODE:'direct',GEO_CENTRAL_BUDGET_REQUIRED:'true',GEO_CENTRAL_RESEARCH_CAP:raw}},stageResults:{evidence:{items:evidence}},
+   require:p=>p==='../src/lib/geo-central-budget.cjs'?require(p):scope.require(p),
+   generateResearch:async(_d,_p,m,_t,max)=>{assert.equal(max,1);used++;return {model:m,requests:1,data:{opportunities:[],goals:[],drafts:[],editorial_actions:[]}};}};
+  vm.runInNewContext(runner.slice(start,end)+'\nthis.analyze=stageGeoAnalysis;',bounded);
+  const outcome=await bounded.analyze();assert.equal(used,want);assert.equal(outcome.provider_requests,want);assert.equal(Object.values(bounded.stageResults.geo_analysis.languages).filter(x=>x.status==='budget_deferred').length,3-want);
+ }
+ console.log('PASS production research handoff enforces remaining calls and explicit budget-deferred locales');
  const normalQuota=await analyzeRepair(null,{exhaustFirst:true});
  assert.equal(normalQuota.calls.length,1,'a quota-limited provider is not called again by a later locale');
  assert.equal(normalQuota.outcome.status,'partial');
