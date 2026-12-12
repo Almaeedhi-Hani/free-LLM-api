@@ -2,6 +2,8 @@ name: GEO PR regression checks
 on:
   pull_request:
     paths:
+      - '.opencode/skills/**/SKILL.md'
+      - 'scripts/geo-skill-catalog-runtime.test.cjs'
       - 'scripts/geo-official-evidence.cjs'
       - 'scripts/geo-official-evidence.test.cjs'
       - 'src/lib/geo-claim-evidence.ts'
@@ -75,7 +77,7 @@ permissions:
 jobs:
   geo-static-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -121,4 +123,5 @@ jobs:
         run: |
           node scripts/install-geo-opencode.cjs
           node -e 'const a=require("./scripts/geo-opencode-agent.cjs"); const m=require("./.geo-opencode-cli/verified-runtime.json"); if(m.version!==a.version||m.smoke!=="actual_cli_skill_roundtrip")process.exit(1)'
-
+      - name: Verify all 16 repository skills through actual CLI loopback (zero live inference)
+        run: node scripts/geo-skill-catalog-runtime.test.cjs
