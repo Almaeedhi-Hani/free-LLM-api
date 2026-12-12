@@ -700,20 +700,33 @@ async function updateGEOAgentRun(outcome) {
   const base=process.env.GEO_API_URL || process.env.SITE_URL;
   const key=process.env.GEO_API_KEY;
   if(!base||!key)return false;
+  const status=require('./geo-editorial-no-data-contract.cjs').completeGeoPipeline(outcome.stages)?'success':'partial';
+  const statuses=outcome.stage_results?.geo_analysis?.languages||{};
+  const localeSummary=['ar','en','zh'].map(lang=>lang+':'+(statuses[lang]?.status||'not_run')).join(',');
+  const last_result=['discovery','evidence','geo_analysis','opportunities','goals','drafts','editorial_actions'].map(stage=>stage+':'+(outcome.stages[stage]?.status||'not_run')).join(' | ')+
+    ' | locales='+localeSummary+' | execution_outcome='+outcome.execution_outcome;
+  const report={run_at:outcome.pipeline_run,status,last_result};
+  const url=base.replace(/\/$/,'')+'/api/geo/results';
+  const headers={'Content-Type':'application/json','x-geo-api-key':key};
   try{
-    const status=require('./geo-editorial-no-data-contract.cjs').completeGeoPipeline(outcome.stages)?'success':'partial';
-    const statuses=outcome.stage_results?.geo_analysis?.languages||{};
-    const localeSummary=['ar','en','zh'].map(lang=>lang+':'+(statuses[lang]?.status||'not_run')).join(',');
-    const last_result=['discovery','evidence','geo_analysis','opportunities','goals','drafts','editorial_actions'].map(stage=>stage+':'+(outcome.stages[stage]?.status||'not_run')).join(' | ')+
-      ' | locales='+localeSummary+' | execution_outcome='+outcome.execution_outcome;
-    const response=await fetch(base.replace(/\/$/,'')+'/api/geo/results',{
-      method:'POST',headers:{'Content-Type':'application/json','x-geo-api-key':key},
-      body:JSON.stringify({run_report:{run_at:outcome.pipeline_run,status,last_result}}),
-      signal:AbortSignal.timeout(15000)
+    const response=await fetch(url,{
+      method:'POST',headers,body:JSON.stringify({run_report:report}),
+      signal:AbortSignal.timeout(15000),redirect:'error'
     });
+    if(response.status>=400&&response.status<500)return false;
     const json=await response.json();
-    return response.ok && json?.ok===true && json.saved?.run_report===1;
-  }catch(e){console.error('[GEO_STATUS] Failed to sync agent dashboard:',e?.message||e);return false}
+    if(response.ok&&json?.ok===true&&json.saved?.run_report===1)return true;
+  }catch(e){console.warn('[GEO_STATUS] Dashboard write acknowledgement unavailable:',e?.message||e);}
+  // Never replay POST, accept a different report or infer goal reconciliation.
+  try{
+    const response=await fetch(url,{method:'GET',headers,cache:'no-store',signal:AbortSignal.timeout(10000),redirect:'error'});
+    if(!response.ok)return false;
+    const json=await response.json(),agent=json?.agent;
+    const confirmed=json?.ok===true&&agent?.lastRun===report.run_at&&
+      agent?.status===(report.status==='success'?'success':'error')&&agent?.lastResult===report.last_result;
+    if(confirmed)console.info('[GEO_STATUS] Exact persisted dashboard report confirmed by readback; goal reconciliation not verified by this read.');
+    return confirmed;
+  }catch(e){console.error('[GEO_STATUS] Dashboard readback unavailable:',e?.message||e);return false;}
 }
 
 async function stageOpportunities() {
