@@ -3,7 +3,7 @@ import { copy, services } from "@/lib/service-catalog";
 import {getPublicContent as getContent} from "@/lib/public-content";
 import { approvedEditorial,publicGuide } from "@/lib/editorial-workflow";
 import {contextualGuideTargets} from "@/lib/service-context-links";
-import { guides, guideLabels } from "@/lib/service-guides";
+import { guides, serviceGuideLabels } from "@/lib/service-guides";
 import { siteUrl } from "@/lib/site-seo";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable} from "@/lib/source-policy";
@@ -16,7 +16,7 @@ export async function loadServiceModel(slug:string) {
   const s = serviceList.find((x) => x.slug === slug)!;
   const { contact } = content;
   const guide = guides[slug];
-  const labels = guideLabels[lang];
+  const labels = serviceGuideLabels(slug,lang);
   // Prioritize existing published guides for the two highest-volume task
   // families. Do not create URLs for planned or unavailable translations.
   const preferred:Record<string,string[]>={
