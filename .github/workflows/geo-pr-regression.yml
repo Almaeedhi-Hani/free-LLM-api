@@ -13,6 +13,8 @@ on:
       - 'scripts/geo-learning-context.test.cjs'
       - 'src/lib/geo-skill-learning.cjs'
       - 'src/lib/geo-skill-semantic-eval.cjs'
+      - 'src/lib/geo-autonomous-skill.cjs'
+      - 'scripts/geo-autonomous-skill.test.cjs'
       - 'src/lib/geo-strategy-learning.cjs'
       - 'scripts/geo-strategy-learning.test.cjs'
       - 'src/lib/geo-research-learning.cjs'
@@ -117,6 +119,8 @@ jobs:
         run: node scripts/provider-usage-observer.test.cjs && node scripts/geo-generated-output-guard.test.cjs && node scripts/geo-learning-context.test.cjs && node scripts/geo-strategy-learning.test.cjs && node scripts/geo-skill-learning.test.cjs && node scripts/geo-central-worker.test.cjs && node scripts/geo-research-learning.test.cjs
       - name: Verify staged Gemini quota policy and metadata discovery (fixtures only)
         run: node scripts/geo-gemini-quota-policy.test.cjs && node scripts/geo-gemini-native-quota.test.cjs
+      - name: Verify autonomous skill qualification and rollback (fixtures only)
+        run: node scripts/geo-autonomous-skill.test.cjs
       - name: Verify shared task contract and bounded repair gateway
         run: node scripts/geo-repair-shared-gateway.test.cjs
       - name: Verify actual OpenCode local skill and complete task roundtrip without model requests

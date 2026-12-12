@@ -23,7 +23,7 @@ const repair=require('./geo-backlog-repair.cjs') as {VERSION:string;snippets:(te
 const REPAIR_VERSION=repair.VERSION;
 const auditRelevance=require('./geo-audit-evidence-relevance.cjs') as {auditQuery:(base:string,copy:string,lang:string)=>string;auditCandidates:(options:{targets:string[];copy:string;lang:string;prior?:string;discovered:string[];base:string[];safeUrl:(value:unknown)=>string|null})=>string[];selectExcerpts:(copy:string,pages:SourcePage[],lexical:typeof repair.snippets)=>{url:string;text:string}[]};
 type RepairGatewayResult={requests:number;status:string;reason:string;proposals:RepairProposal[];reviewed:boolean;configured:string[];eligible:string[];attempts:{provider:string;result:string}[];rejected?:{slot:number;reason:string}[]};
-const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>;validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null})=>Promise<RepairGatewayResult>};
+const repairProvider=require('./geo-repair-model-provider.cjs') as {configuration:()=>{configured:string[];eligible:string[];unconfirmed:string[]};runRepairs:(x:{entries:unknown[];deadlineMs:number})=>Promise<RepairGatewayResult>;runBatches:(x:{entries:unknown[];deadlineMs:number;maxRequests:number;batchSize?:number;mode?:string;providerOrder?:string[];historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>;validateAudit?:(entry:{slot:number},proposal:RepairProposal)=>string|null;loadSkill?:(name:string)=>string;allowAgent?:boolean})=>Promise<RepairGatewayResult>};
 const safeRepairText=(s:unknown,max:number):s is string=>typeof s==='string'&&!!s.trim()&&s.length<=max&&!/<[^>]+>|https?:\/\//i.test(s);
 function localeFor(x:Candidate){return x.kind==='faq'?(x.item.lang||detectGeoDraftLocale(x.item.q)):x.item.lang}
 function replaceCopy(x:Candidate,p:RepairProposal):Candidate|null{
@@ -431,7 +431,7 @@ async function auditPublicCopy(x:Candidate):Promise<'found'|'not_found'|'unavail
   return sample.length>=8&&clean.includes(sample)?'found':'not_found';
  }catch{return 'unavailable'}
 }
-export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>,requestBudget=4,selectionLimit=4){
+export async function runPostPublicationAudit(now:string,historicalPerformance?:Record<string,{attempted:number;accepted:number;latencyMs:number}>,requestBudget=4,selectionLimit=4,overlay?:{sha256:string;loadSkill:(name:string)=>string}){
  const empty={status:'not_attempted',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[] as string[],searchConfigured:[] as string[],providerAttempts:[] as {provider:string;result:string}[]};
  const c=await getContent() as PostAuditContent;
  const tick=String(Math.floor(Date.parse(now)/(3*3600000)));
@@ -450,7 +450,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
  const queue=require('./geo-audit-queue.cjs').planAuditQueue(all.map(x=>({key:x.key,digest:digestOf(x),hasImprovement:improvements.has(x.key)})),records,Date.parse(now),selectionLimit===6?6:4) as {selected:Array<{key:string}>;outstanding:number;ready:number;cooling:number;freshSelected:number;retrySelected:number};
  const byKey=new Map(all.map(x=>[x.key,x]));
  const selected=queue.selected.map(x=>byKey.get(x.key)!);
- const queueMetrics={selection_cap:selectionLimit===6?6:4,evidence_revision:'claim-topic-source-v3',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
+ const queueMetrics={...(overlay?{effective_skill_sha256:overlay.sha256}:{}),selection_cap:selectionLimit===6?6:4,evidence_revision:'claim-topic-source-v3',readyRemaining:queue.ready,cooldownRemaining:queue.cooling,freshSelected:queue.freshSelected,retrySelected:queue.retrySelected,sourceReady:0,officialPageFetches:0,officialPageReuses:0};
  if(!selected.length)return {...empty,...queueMetrics,status:'nothing_due',remaining:queue.outstanding};
  const out={...empty,...queueMetrics,status:'partial',selected:selected.length,remaining:queue.outstanding};
  const searchContext=officialSearchContext(now,true);
@@ -494,7 +494,7 @@ export async function runPostPublicationAudit(now:string,historicalPerformance?:
    if(JSON.stringify(identityFields(next))===JSON.stringify(identityFields(x)))return 'audit_rewrite_unchanged';
    return null;
   };
-  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,historicalPerformance,maxRequests:Math.max(0,Math.min(4,Number.isSafeInteger(requestBudget)?requestBudget:0)),deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
+  const result=await repairProvider.runBatches({entries:ready,mode:'audit',batchSize:3,historicalPerformance,maxRequests:Math.max(0,Math.min(4,Number.isSafeInteger(requestBudget)?requestBudget:0)),deadlineMs:75000,providerOrder:['groq','gemini','openrouter'],validateAudit,...(overlay?{loadSkill:overlay.loadSkill,allowAgent:false}:{})}).catch(()=>({requests:0,proposals:[],reason:'provider_unavailable',attempts:[],rejected:[]}));
   out.requests=result.requests;
   out.providerAttempts=result.attempts;
   const failure=result.reason;

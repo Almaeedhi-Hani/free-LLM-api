@@ -129,9 +129,27 @@ async function run(env,workers,slot){
   }
   semanticPlan=semantic.plan({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env,persistedRow});
  }catch{}
- const auditBudget=semanticPlan?.pending?3:4;
+ // Owner-authorized autonomous variant uses the same one-request reserve.
+ // Preserve legacy receipts; don't activate a weaker historical candidate.
+ const autonomy=require('../src/lib/geo-autonomous-skill.cjs');
+ let autonomous=autonomy.decide({slot,history:[],historyAvailable:false,files:null,env});
+ if(env.GEO_AUTONOMOUS_SKILLS_ENABLED!=='false'&&historyAvailable&&env.GROQ_API_KEY&&env.GEO_REPAIR_GROQ_FREE_ONLY==='true'){
+  try{
+   let persistedRow;
+   if(!learningRows.some(r=>r?.metadata?.review?.skill_learning?.autonomous_semantic_trial?.ledger)){
+    const rows=await rest(origins,env,'audit_logs?select=created_at,entity_id,metadata&action=eq.geo_external_worker_summary&metadata->review->skill_learning->autonomous_semantic_trial->>version=eq.1&created_at=lt.'+encodeURIComponent(slot)+'&order=created_at.desc&limit=1');
+    if(!Array.isArray(rows)||rows.length>1)throw Error('autonomous_history_unverified');persistedRow=rows[0];
+   }
+   // A prior scored legacy experiment is retained unchanged; new variants
+   // cannot use its scores to authorize activation.
+   autonomous=autonomy.decide({slot,history:learningRows,historyAvailable,files:catalog?skillFiles:null,env,persistedRow});
+  }catch{}
+ }
+ const autoPlan=autonomous.plan;
+ const evaluation=autoPlan||semanticPlan;
+ const auditBudget=evaluation?.pending?3:4;
  const auditSelection=drain.active&&auditBudget===4?6:4;
- const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget,auditSelection),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
+ const audit=await stage('audit',()=>workers.runPostPublicationAudit(slot,history.audit,auditBudget,auditSelection,autonomous.overlay||undefined),{status:'audit_unavailable',selected:0,reviewed:0,repaired:0,uncertain:0,remaining:0,requests:0,visible:0,notFound:0,visibilityUnavailable:0,searchRequests:0,searchProviders:[],searchConfigured:[],providerAttempts:[]});
  const goal_progress=await stage('learning',async()=>workers.reconcileGrowthGoals(await workers.getGeoFeedbackIndex()),{status:'unavailable',closed:0});
  const report={run_id:runId,radar,review:{...review,translation,goal_progress},audit};
  const business=await stage('business_evidence',()=>require('../src/lib/geo-business-evidence.cjs').readImpact({slot,read:suffix=>rest(origins,env,suffix),property:env.GSC_PROPERTY_URL||'https://free-llm-api-1-didl.onrender.com/'}),{version:1,status:'unavailable'});
@@ -163,9 +181,10 @@ async function run(env,workers,slot){
  report.review.skill_learning.guide_consolidation=consolidation;
  report.review.skill_learning.gemini_day=geminiRollover;
  report.audit.request_budget=auditBudget;
- if((semanticPlan&&!semanticPlan.pending)||semanticPlan?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
-  const trial=await stage('skill_semantic',()=>semantic.execute(semanticPlan,{slot,env}),{version:1,status:'unconfirmed',requests:null});
-  report.review.skill_learning.semantic_trial={...trial,audit_budget:4,production_audit_cap:auditBudget,content_writes:false};
+ report.review.skill_learning.autonomous_skill=autonomy.receipt(autonomous,audit);
+ if((evaluation&&!evaluation.pending)||evaluation?.pending&&['saved_skill_audit','saved_partial_audit'].includes(audit.status)&&Number.isSafeInteger(audit.requests)&&audit.requests>=0&&audit.requests<=auditBudget&&audit.selected>0){
+  const trial=await stage('skill_semantic',()=>semantic.execute(evaluation,{slot,env}),{version:1,status:'unconfirmed',requests:null});
+  report.review.skill_learning[autoPlan?autonomy.KEY:'semantic_trial']={...trial,audit_budget:4,production_audit_cap:auditBudget,content_writes:false};
  }
  report.review.skill_learning.improvement_trial=require('../src/lib/geo-skill-trial.cjs').buildSkillTrial({slot,current:report,history:learningRows,historyAvailable,skillFiles:catalog?skillFiles:null,commit:env.GITHUB_SHA});
  let persistedLedgerRow;
@@ -177,7 +196,7 @@ async function run(env,workers,slot){
  }
  report.review.skill_learning.audit_experiment=require('../src/lib/geo-audit-experiment.cjs').buildAuditExperiment({slot,current:report,history:learningRows,historyAvailable,persistedLedgerRow});
  report.review.strategy_learning=require('../src/lib/geo-strategy-learning.cjs').buildStrategy({slot,current:report,history:learningRows,historyAvailable});
- const centralBudget=require('../src/lib/geo-central-budget.cjs').budget(report,drain,auditBudget,!!semanticPlan?.pending);
+ const centralBudget=require('../src/lib/geo-central-budget.cjs').budget(report,drain,auditBudget,!!evaluation?.pending);
  report.review.skill_learning.central_budget=centralBudget;
  if(!await insertReceipt(origins,env,slot,'summary',report))throw Error('worker_summary_conflict');
  // Export only after durable same-run summary; missing handoff fails closed.

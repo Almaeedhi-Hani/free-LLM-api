@@ -23,6 +23,9 @@ function auditProfile(m){
 }
 function sample(m,slot){
  const a=m?.audit,q=a?.audit_quality,p=auditProfile(m);
+ // The repository catalog is not the effective prompt during an automatic
+ // overlay. Never mix its outcome into the frozen legacy experiment.
+ if(a?.effective_skill_sha256!==undefined)return null;
  if(a?.request_budget!==undefined&&a.request_budget!==4)return null;
  if(!p||!['saved_skill_audit','saved_partial_audit'].includes(a?.status)||q?.version!==1||q.confirmed!==true||q.independent_verification!==false||!nat(q.selected,p.cap)||!q.selected||!nat(q.requests,4)||!q.requests||!nat(q.reviewed,p.cap)||!nat(q.search_requests,64)||a.selected!==q.selected||a.reviewed!==q.reviewed||a.requests!==q.requests||a.searchRequests!==q.search_requests)return null;
  const c=q.counts,b=q.by_locale;

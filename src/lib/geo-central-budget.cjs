@@ -8,7 +8,7 @@ function metered(value,attempts,max){
  return attempts.reduce((n,a)=>n+a.inference_requests,0)===value?value:null;
 }
 function budget(report,drain,auditCap,semanticPending){
- const review=report?.review,translation=review?.translation,audit=report?.audit,semantic=review?.skill_learning?.semantic_trial;
+ const review=report?.review,translation=review?.translation,audit=report?.audit,semantic=review?.skill_learning?.autonomous_semantic_trial??review?.skill_learning?.semantic_trial;
  const idle=review?.status==='idle'&&review.processed===0&&review.ready===0;
  const tc=idle&&drain?.active===true&&drain.review_reallocated===3&&drain.translation_cap===7?7:4;
  const rc=idle?0:3;
