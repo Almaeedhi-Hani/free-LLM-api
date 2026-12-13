@@ -1,3 +1,5 @@
+import {concisePublicText,consultationLabel,consultationPath} from '@/lib/concise-public-text';
+import {whatsAppUrlForLanguage} from '@/lib/whatsapp-contacts';
 import ContextualFaq from '@/components/ContextualFaq';
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
@@ -34,7 +36,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  const visibleVerified=Array.from(new Set((page.verified_sources||[]).filter(source=>visibleReferences.includes(source))));
  const hasLiveHub=approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison");
  const safeLiveTopicRoute=(route:string|null)=>Boolean(route&&(route!=="/insights"||hasLiveHub));
- const article={"@type":"Article",headline:page.title,description:page.summary,inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,dateModified:page.updatedAt||page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
+ const article={"@type":"Article",headline:page.title,description:concisePublicText(page.summary,lang),inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,dateModified:page.updatedAt||page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
  const breadcrumbs={"@type":"BreadcrumbList",itemListElement:[
   {"@type":"ListItem",position:1,name:lang==="ar"?"الرئيسية":lang==="zh"?"首页":"Home",item:siteUrl+localizedPath(lang)},
   {"@type":"ListItem",position:2,name:lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides",item:siteUrl+localizedPath(lang,"/insights")},
@@ -45,10 +47,11 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
   <a className="breadcrumb" href={localizedPath(lang,"/insights")}>{lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides"} <ArrowUpRight /></a>
   <p className="eyebrow">{page.kind==="comparison"?(lang==="ar"?"مقارنة عملية":lang==="zh"?"实用对比":"PRACTICAL COMPARISON"):(lang==="ar"?"دليل المستثمر":lang==="zh"?"投资者指南":"INVESTOR GUIDE")}</p>
-  <h1>{page.title}</h1><p className="detail-lead">{page.summary}</p>
+  <h1>{page.title}</h1><p className="detail-lead">{concisePublicText(page.summary,lang)}</p>
   <div className="detail-columns"><section className="investor-guide-body">
-   {page.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p key={i}>{paragraph}</p>)}
-   {(page.sections||[]).map((section,i)=><section key={i}><h2>{section.h2}</h2><p>{section.body}</p>{(section.subsections||[]).map((sub,j)=><div key={j}><h3>{sub.h3}</h3><p>{sub.body}</p></div>)}</section>)}
+   {page.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p key={i}>{concisePublicText(paragraph,lang)}</p>)}
+   {(page.sections||[]).map((section,i)=><section key={i}><h2>{section.h2}</h2><p>{concisePublicText(section.body,lang)}</p>{(section.subsections||[]).map((sub,j)=><div key={j}><h3>{sub.h3}</h3><p>{concisePublicText(sub.body,lang)}</p></div>)}</section>)}
+   <p><a className="action-primary" href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}>{consultationLabel[lang]} <ArrowUpRight /></a></p>
    {(page.internal_links?.length||page.topic_node_id)&&<nav aria-label={lang==="ar"?"مواضيع مرتبطة":lang==="zh"?"相关主题":"Related investor topics"}>
     <h2>{lang==="ar"?"مسارات مرتبطة":lang==="zh"?"相关服务":"Related investor services"}</h2>
     {(page.internal_links?.length
@@ -59,7 +62,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
   </section><aside className="source-panel service-reference-panel">
    <h2>{page.approval_method==="automated"?(lang==="ar"?"المراجع":lang==="zh"?"参考资料":"References"):(lang==="ar"?"المراجع التي راجعها المحرر":lang==="zh"?"经编辑审阅的资料":"Editor-reviewed references")}</h2>
    {visibleReferences.map((source,i)=><a key={source} href={source} target="_blank" rel={isWhitelistedOfficial(source,competitorDomains)?"noopener noreferrer":"nofollow noopener noreferrer"}>{lang==="ar"?"المصدر":lang==="zh"?"来源":"Source"} {i+1} <ArrowUpRight /></a>)}
-   <a className="action-primary" href={content.contact.whatsapp} target="_blank" rel="noopener noreferrer">{lang==="ar"?"استفسر عن خدمتك":lang==="zh"?"咨询服务":"Ask about our services"} <ArrowUpRight /></a>
+   <a className="action-primary" href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]} target="_blank" rel="noopener noreferrer">{consultationLabel[lang]} <ArrowUpRight /></a>
   </aside></div>
   <DiscoveryLink icon="comparison" href={localizedPath(lang,"/packages")+"?from="+encodeURIComponent(localizedPath(lang,"/insights/"+page.slug))} title={lang==="ar"?"قارن الباقات والأتعاب":lang==="zh"?"比较套餐费用":"Compare service packages"}/>
   <ContextualFaq lang={lang} service={page.related_service} hint={page.title+' '+page.slug}/>

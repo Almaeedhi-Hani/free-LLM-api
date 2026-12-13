@@ -1,4 +1,5 @@
 import SourceReviewDate from "@/components/SourceReviewDate";
+import {concisePublicText} from '@/lib/concise-public-text';
 import FaqExplorer from '@/components/FaqExplorer';
 import {localizedPath} from "@/lib/site-language";
 import LegacyFaqAnchor from "@/components/LegacyFaqAnchor";
@@ -37,7 +38,7 @@ export default function SourcesSection({lang, t, content, faqItems, allFaqs}: Pi
       {lang === "ar" && content.goldenParagraph && (
         <section className="editorial-note section-wrap">
           <h2>{t.adminContent}</h2>
-          <p>{content.goldenParagraph}</p>
+          <p>{concisePublicText(content.goldenParagraph,lang)}</p>
         </section>
       )}
     </>

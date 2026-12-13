@@ -5,6 +5,7 @@ import {siteUrl} from '@/lib/site-seo';
 import {copy} from '@/lib/service-catalog';
 import {buildFaqEntries,faqLabels} from '@/lib/faq-center';
 import FaqExplorer from '@/components/FaqExplorer';
+import {conciseFaqAnswer} from '@/lib/concise-public-text';
 
 export const dynamic='force-dynamic';
 export async function generateMetadata():Promise<Metadata>{
@@ -14,7 +15,7 @@ export async function generateMetadata():Promise<Metadata>{
 export default async function FaqPage(){
  const lang=await getLocale(),content=await getPublicContent(),t=faqLabels[lang],siteCopy=copy[lang];
  const entries=buildFaqEntries(content.faqs,lang,{q:siteCopy.q,a:siteCopy.a});
- const schema={'@context':'https://schema.org','@type':'FAQPage','url':siteUrl+localizedPath(lang,'/faq'),inLanguage:lang==='zh'?'zh-Hans':lang,mainEntity:entries.map(e=>({'@type':'Question',name:e.q,acceptedAnswer:{'@type':'Answer',text:e.a}}))};
+ const schema={'@context':'https://schema.org','@type':'FAQPage','url':siteUrl+localizedPath(lang,'/faq'),inLanguage:lang==='zh'?'zh-Hans':lang,mainEntity:entries.map(e=>({'@type':'Question',name:e.q,acceptedAnswer:{'@type':'Answer',text:conciseFaqAnswer(e.q,e.a,lang)}}))};
  return <section className="section-wrap service-detail">
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,'\\u003c')}}/>
   <a className="breadcrumb" href={localizedPath(lang)}>{lang==='ar'?'الرئيسية':lang==='zh'?'首页':'Home'}</a>
