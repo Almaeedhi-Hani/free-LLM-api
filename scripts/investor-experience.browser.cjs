@@ -67,6 +67,17 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
     const dims=await page.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth,nav:performance.getEntriesByType('navigation').map(n=>({ttfb:n.responseStart-n.requestStart,domContentLoaded:n.domContentLoadedEventEnd,transferSize:n.transferSize}))[0]}));
     assert(dims.scroll<=width+1,route+' horizontal overflow '+JSON.stringify(dims));
     assert.equal(await page.locator('.site-footer .investor-footer-intro').count(),1,route+' existing service footer card preserved');
+    const phone=page.locator('.site-footer a[href^="tel:"]');
+    assert.equal(await phone.count(),1,route+' footer call link');
+    assert.match(await phone.getAttribute('href'),/^tel:\+[0-9().-]+$/,route+' valid dial URI, no display-only characters');
+    if(slug==='corporate-banking'&&width===390){
+     const preparation=hero.locator('a[href="#service-preparation"]');
+     assert.equal(await preparation.count(),1,route+' inline preparation CTA');
+     await preparation.click();
+     assert.equal(new URL(page.url()).pathname,route,route+' remains on the service');
+     assert.equal(new URL(page.url()).hash,'#service-preparation');
+     assert.equal(await page.locator('#service-preparation:visible').count(),1,route+' unique visible destination');
+    }
     if(slug==='premium-residency'){
      await page.locator('#assessment[data-ready="true"]').waitFor({state:'visible',timeout:30000});
      assert(await page.locator('#assessment button[type="submit"]').isEnabled(),route+' assessment hydrated');
