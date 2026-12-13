@@ -12,6 +12,7 @@ const summary = {
     docItems: ["اسم الشركة ونشاطها وعنوانها.", "بيانات الشركاء والإدارة وعقد التأسيس أو النظام الأساس.", "شهادة التسجيل الاستثماري وموافقات النشاط، حسب الحالة."],
     entity: "الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.",
     fees: "لا توجد تكلفة موحّدة. افصل الرسوم الحكومية والتراخيص عن رأس المال وأتعاب الخدمات.",
+    branchChecks: ["شهادة التسجيل الاستثماري: صلاحية 30 يومًا على الأقل لمسار التأسيس بهذه الشهادة.", "للفرع: قرار مصدّق يحدد المدير والنشاط والموقع، وموافقة المدير كتابةً.", "تحقق من ترخيص الجهة المختصة إذا كان النشاط يتطلبه."],
     more: "الشروط التفصيلية وحالات الفرع", feeDetails: "تفاصيل الرسوم", faq: "الأسئلة الشائعة", official: "دليل التسجيل الاستثماري", packages: "قارن الباقات", bank: "دليل فتح الحساب البنكي",
   },
   en: {
@@ -24,6 +25,7 @@ const summary = {
     docItems: ["Proposed company name, activity and address.", "Shareholder and management details and constitutional documents.", "Investment registration certificate and activity approvals, as applicable."],
     entity: "A subsidiary is a separate entity. A branch carries on the parent company’s business and requires an authenticated resolution and the manager’s consent.",
     fees: "There is no universal total. Separate government and licence fees, capital and professional fees.",
+    branchChecks: ["Certificate route: at least 30 days of remaining investment registration validity.", "Foreign branch: authenticated resolution naming the manager, activity and location, plus the manager’s written consent.", "Check whether the activity requires a sector licence."],
     more: "Detailed requirements and foreign branches", feeDetails: "Fee details", faq: "Frequently asked questions", official: "Investment registration guide", packages: "Compare packages", bank: "Corporate bank account guide",
   },
   zh: {
@@ -36,6 +38,7 @@ const summary = {
     docItems: ["拟用公司名称、业务和地址。", "股东和管理层资料、公司章程。", "适用时，提供投资登记证及行业批准。"],
     entity: "子公司是独立实体。分支机构开展母公司的业务，须提交经认证的决议和经理的同意。",
     fees: "没有统一总价。应区分政府及许可费用、资本金与专业服务费。",
+    branchChecks: ["凭证设立：投资登记证剩余有效期至少30天。", "外国公司分支机构：提交载明经理、业务和地点的经认证决议，以及经理的书面同意。", "核实所选业务是否需要监管许可。"],
     more: "详细要求与外国公司分支机构", feeDetails: "费用详情", faq: "常见问题", official: "投资登记指南", packages: "比较服务套餐", bank: "企业银行开户指南",
   },
 };
@@ -56,7 +59,7 @@ export default function CompactFormationGuide({ lang, guide, labels }: Pick<Serv
     <p>{c.entity}</p>
     <details id="service-decisions" className="service-decision-checklist">
       <summary>{c.more}</summary>
-      <ul className="list-disc ps-5">{guide.prepare.slice(1).map(step => <li key={step[lang]}>{step[lang]}</li>)}</ul>
+      <ul className="formation-branch-checks">{c.branchChecks.map(item => <li key={item}>{item}</li>)}</ul>
     </details>
     <div className="guide-budget">
       <h2 id="service-budget">{labels.budget}</h2>

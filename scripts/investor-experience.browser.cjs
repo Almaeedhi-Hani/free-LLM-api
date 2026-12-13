@@ -124,6 +124,13 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
      await more.locator('summary').click();
      assert.equal(await more.evaluate(e=>e.open),true,route+' requirements open on demand');
      assert.equal(await more.locator('ul').isVisible(),true,route+' optional requirements readable');
+     const checks=await more.locator('.formation-branch-checks > li').evaluateAll(items=>items.map(li=>{
+      const r=document.createRange();r.selectNodeContents(li);
+      const clips=[...r.getClientRects()];
+      return{display:getComputedStyle(li).display,width:li.getBoundingClientRect().width,lines:new Set(clips.map(x=>Math.round(x.top))).size};
+     }));
+     assert.equal(checks.length,3,route+' three readable branch checks');
+     assert(checks.every(c=>c.display==='list-item'&&c.width>=160&&c.lines<=5),route+' no narrow overflow in branch disclosure '+JSON.stringify(checks));
      await more.locator('summary').click();
      for(const target of await page.locator('.service-quick-nav a').all()){
       assert.equal(await page.locator(await target.getAttribute('href')).count(),1,route+' navigation anchor preserved');

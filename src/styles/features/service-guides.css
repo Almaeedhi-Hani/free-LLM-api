@@ -25,8 +25,11 @@
 .service-decision-checklist{scroll-margin-top:145px;background:#f9fafb;border:1px solid #d1d5db;padding:clamp(22px,3vw,38px);margin:42px 0}
 .service-decision-checklist h2{font-size:clamp(22px,2.6vw,32px);line-height:1.5;margin:12px 0 22px}
 .service-decision-checklist ol{list-style:none;margin:0;padding:0}
-.service-decision-checklist li{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:17px 0;border-top:1px solid #d1d5db}
-.service-decision-checklist li span{font-size:12px;color:#4b5563;font-weight:700}
-.service-decision-checklist li p{margin:0;line-height:1.9;font-size:14px}
+.service-decision-checklist ol > li{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:17px 0;border-top:1px solid #d1d5db}
+.service-decision-checklist ol > li span{font-size:12px;color:#4b5563;font-weight:700}
+.service-decision-checklist ol > li p{margin:0;line-height:1.9;font-size:14px}
 .service-decision-disclaimer{font-size:11px;line-height:1.8;color:#4b5563;margin:20px 0 0}
 
+/* The formation disclosure is a text list, not the two-column numbered checklist. */
+.formation-branch-checks{display:block;list-style:disc;padding-inline-start:1.25rem;margin-block:1rem 0}
+.formation-branch-checks>li{display:list-item;line-height:1.65;overflow-wrap:break-word;margin-block:.35rem}
