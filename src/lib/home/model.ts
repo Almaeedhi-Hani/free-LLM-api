@@ -12,22 +12,25 @@ export async function loadHomeModel() {
   const serviceList = services;
   const allFaqs = buildFaqEntries(content.faqs,lang,{q:t.q,a:t.a});
   const faqItems = featuredFaqs(allFaqs,6);
+  const websiteId = siteUrl + "/#website";
   const schema = {
     "@context": "https://schema.org",
     "@graph": [
-      {
+      // One site identity at the domain root; localized pages refer to it.
+      ...(lang === "ar" ? [{
         "@type": "WebSite",
-        "@id": siteUrl + "/#website",
+        "@id": websiteId,
         name: t.brand,
         url: siteUrl,
         inLanguage: ["ar", "en", "zh-Hans"],
-      },
+      }] : []),
       {
         "@type": "CollectionPage",
         url: siteUrl + localizedPath(lang),
         name: t.brand,
         description: t.intro,
-        inLanguage: lang,
+        inLanguage: lang === "zh" ? "zh-Hans" : lang,
+        isPartOf: { "@id": websiteId },
         mainEntity: {
           "@type": "ItemList",
           itemListElement: serviceList.map((s, i) => ({
