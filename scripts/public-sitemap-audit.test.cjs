@@ -110,10 +110,20 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert.equal(serviceGuideLabels('misa-license','ar').insight,'ماذا يحدث بعد التسجيل الاستثماري؟');
  assert.equal(serviceGuideLabels('misa-license','zh'),guideLabels.zh);
  assert.equal(serviceGuideLabels('corporate-banking','en').prepare,'Corporate bank account documents');
- assert.equal(serviceGuideLabels('company-formation','en'),guideLabels.en);
+ assert.equal(serviceGuideLabels('company-formation','en').insight,'Saudi subsidiary or foreign branch?');
+ assert.equal(serviceGuideLabels('company-formation','ar').prepare,'خطوات ومستندات تأسيس شركة للمستثمر الأجنبي');
+ assert.equal(serviceGuideLabels('company-formation','zh').insight,'选择沙特子公司还是外国公司分支机构？');
+ assert.equal(serviceGuideLabels('corporate-banking','ar').prepare,'مستندات فتح حساب بنكي للشركات');
+ assert.equal(serviceGuideLabels('corporate-banking','zh').prepare,'企业银行开户所需材料');
+ assert.equal(serviceGuideLabels('contract-drafting','en'),guideLabels.en);
+ const bank=guides['corporate-banking'];
+ for(const [lang,registered,project] of [['ar','الشركات المقيمة','عقد أو مشروع'],['en','resident-company','contract or project'],['zh','居民公司','合同或项目']]){
+  assert(bank.a[lang].includes(registered)&&bank.a[lang].includes(project));
+ }
+ assert(bank.references.some(r=>r.url==='https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons'));
  assert(guide.references.some(r=>r.url==='https://misa.gov.sa/sla/'));
  assert(guide.budget.ar.includes('ليست ضمانًا')&&guide.budget.en.includes('not a guarantee')&&guide.budget.zh.includes('并不保证'));
- console.log('PASS multilingual MISA registration scope and service-specific SLA, with existing official reference');
+ console.log('PASS multilingual service search headings, banking eligibility distinctions and existing MISA SLA');
 }
 
 // Extend coverage to malformed/nested content routes and published hubs.
