@@ -8,14 +8,31 @@ import {residencyContentReviewedAt} from "@/lib/premium-residency-content";
 export const dynamic = "force-dynamic";
 // The shared public HTML and localized knowledge copy were revised on this date.
 const copyRevision='2026-12-05';
-const latest=(values:(string|undefined)[])=>values.filter((x):x is string=>typeof x==='string'&&Number.isFinite(Date.parse(x))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]||copyRevision;
+// Significant public service copy shipped in #531 and #532, in all three locales.
+const serviceCopyRevisions: Record<string, string> = {
+  "/services/company-formation": "2026-12-13T02:07:26Z",
+  "/services/corporate-banking": "2026-12-13T02:33:03Z",
+};
+function latest(values: (string | undefined)[]): string {
+  let best: { value: string; epoch: number } | undefined;
+  for (const value of values) {
+    if (!value) continue;
+    const epoch = Date.parse(value);
+    if (Number.isFinite(epoch) && (!best || epoch > best.epoch)) best = { value, epoch };
+  }
+  if (!best) return copyRevision;
+  // Next renders strings as-is. Normalize database timestamps to sitemap W3C form.
+  return /^\d{4}-\d{2}-\d{2}$/.test(best.value)
+    ? best.value
+    : new Date(best.epoch).toISOString();
+}
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const content = await getContent();
   const paths = ["/", "/packages", "/faq", ...services.map((s) => `/services/${s.slug}`)];
   const baseEntries = paths.flatMap((path) =>
     (["ar", "en", "zh"] as const).map((lang) => ({
       url: siteUrl + localizedPath(lang, path),
-      lastModified: latest([copyRevision,path==='/'||path==='/faq'?content.updatedAt:undefined,path==='/services/premium-residency'?residencyContentReviewedAt:undefined,...approvedEditorial(content.editorialItems,lang).filter(e=>path==='/'?(e.kind==='home'||e.kind==='trust'):path==='/packages'?e.kind==='packages':path.startsWith('/services/')?e.kind==='service'&&e.target===path.slice(10):false).map(e=>e.updatedAt||e.reviewedAt)]),
+      lastModified: latest([copyRevision,serviceCopyRevisions[path],path==='/'||path==='/faq'?content.updatedAt:undefined,path==='/services/premium-residency'?residencyContentReviewedAt:undefined,...approvedEditorial(content.editorialItems,lang).filter(e=>path==='/'?(e.kind==='home'||e.kind==='trust'):path==='/packages'?e.kind==='packages':path.startsWith('/services/')?e.kind==='service'&&e.target===path.slice(10):false).map(e=>e.updatedAt||e.reviewedAt)]),
       changeFrequency: "weekly" as const,
       priority: path === "/" ? 1 : 0.8,
       alternates: {
@@ -33,6 +50,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   });
   const hubLocales = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison"));
   const hubLanguages=Object.fromEntries(hubLocales.map(lang=>[lang==="zh"?"zh-Hans":lang,siteUrl+localizedPath(lang,"/insights")]));
-  const hubEntries = hubLocales.map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:content.updatedAt,changeFrequency:"weekly" as const,priority:0.75,alternates:{languages:hubLanguages}}));
+  const hubEntries = hubLocales.map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:latest([content.updatedAt]),changeFrequency:"weekly" as const,priority:0.75,alternates:{languages:hubLanguages}}));
   return [...baseEntries,...hubEntries,...guideEntries];
 }
