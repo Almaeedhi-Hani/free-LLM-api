@@ -12,7 +12,7 @@ const summary = {
     docItems: ["اسم الشركة ونشاطها وعنوانها.", "بيانات الشركاء والإدارة وعقد التأسيس أو النظام الأساس.", "شهادة التسجيل الاستثماري وموافقات النشاط، حسب الحالة."],
     entity: "الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.",
     fees: "لا توجد تكلفة موحّدة. افصل الرسوم الحكومية والتراخيص عن رأس المال وأتعاب الخدمات.",
-    more: "الشروط التفصيلية وحالات الفرع", feeDetails: "تفاصيل الرسوم", faq: "الأسئلة الشائعة", official: "المزيد عن التسجيل الاستثماري",
+    more: "الشروط التفصيلية وحالات الفرع", feeDetails: "تفاصيل الرسوم", faq: "الأسئلة الشائعة", official: "دليل التسجيل الاستثماري", packages: "قارن الباقات", bank: "دليل فتح الحساب البنكي",
   },
   en: {
     steps: "How to start", docs: "Key documents", forms: "Company or branch?",
@@ -24,7 +24,7 @@ const summary = {
     docItems: ["Proposed company name, activity and address.", "Shareholder and management details and constitutional documents.", "Investment registration certificate and activity approvals, as applicable."],
     entity: "A subsidiary is a separate entity. A branch carries on the parent company’s business and requires an authenticated resolution and the manager’s consent.",
     fees: "There is no universal total. Separate government and licence fees, capital and professional fees.",
-    more: "Detailed requirements and foreign branches", feeDetails: "Fee details", faq: "Frequently asked questions", official: "More on investment registration",
+    more: "Detailed requirements and foreign branches", feeDetails: "Fee details", faq: "Frequently asked questions", official: "Investment registration guide", packages: "Compare packages", bank: "Corporate bank account guide",
   },
   zh: {
     steps: "如何开始？", docs: "主要文件", forms: "设立公司还是分支机构？",
@@ -36,7 +36,7 @@ const summary = {
     docItems: ["拟用公司名称、业务和地址。", "股东和管理层资料、公司章程。", "适用时，提供投资登记证及行业批准。"],
     entity: "子公司是独立实体。分支机构开展母公司的业务，须提交经认证的决议和经理的同意。",
     fees: "没有统一总价。应区分政府及许可费用、资本金与专业服务费。",
-    more: "详细要求与外国公司分支机构", feeDetails: "费用详情", faq: "常见问题", official: "了解投资登记",
+    more: "详细要求与外国公司分支机构", feeDetails: "费用详情", faq: "常见问题", official: "投资登记指南", packages: "比较服务套餐", bank: "企业银行开户指南",
   },
 };
 
@@ -47,7 +47,7 @@ export default function CompactFormationGuide({ lang, guide, labels }: Pick<Serv
     <ol className="investor-preparation-list">
       {c.stepsContent.map(([title, body], i) => <li className="detail-step" key={title}>
         <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-        <div><strong>{title}</strong><p>{body}</p></div>
+        <div><strong>{title}</strong><p>{body}{i===1 && <> <a data-service-context="prepare" href={localizedPath(lang, "/services/misa-license")}>{c.official}</a></>}</p></div>
       </li>)}
     </ol>
     <h2>{c.docs}</h2>
@@ -60,11 +60,11 @@ export default function CompactFormationGuide({ lang, guide, labels }: Pick<Serv
     </details>
     <div className="guide-budget">
       <h2 id="service-budget">{labels.budget}</h2>
-      <p>{c.fees}</p>
+      <p>{c.fees} <a data-service-context="budget" href={localizedPath(lang, "/packages")}>{c.packages}</a></p>
       <details><summary>{c.feeDetails}</summary><p>{guide.budget[lang]}</p></details>
     </div>
     <h2 id="service-question">{guide.q[lang]}</h2>
-    <p>{guide.a[lang]}</p>
-    <p><a href={localizedPath(lang, "/services/misa-license")}>{c.official}</a> · <a href={localizedPath(lang, "/faq")}>{c.faq}</a></p>
+    <p>{guide.a[lang]} <a data-service-context="answer" href={localizedPath(lang, "/services/corporate-banking")}>{c.bank}</a></p>
+    <p><a href={localizedPath(lang, "/faq")}>{c.faq}</a></p>
   </section>;
 }
