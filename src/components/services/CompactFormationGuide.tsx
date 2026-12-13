@@ -3,7 +3,14 @@ import type { ServiceModel } from "@/lib/services/model";
 
 const summary = {
   ar: {
-    steps: "كيف تبدأ؟", docs: "المستندات الأساسية", forms: "شركة أم فرع؟",
+    applicantHeading: "أي مستندات أجهّز حسب صفتي؟",
+    applicants: [
+      "شركة أجنبية قائمة: جهّز سجلها وقوائم آخر سنة مالية، مصدّقة من السفارة السعودية.",
+      "حامل إقامة مميزة: لا يلزم سجل شركة أجنبية ولا قوائمها المالية، وتظل شروط النشاط مطبقة.",
+      "رائد أعمال: تحقّق من مسار التسجيل الريادي قبل التقديم، وجهّز خطاب دعم من حاضنة معتمدة.",
+    ],
+    applicantSource: "متطلبات وزارة الاستثمار", applicantHelp: "اطلب تحديد المسار قبل تجهيز الملف",
+    steps: "كيف تبدأ؟", docs: "مستندات تأسيس شركة في السعودية", forms: "شركة أم فرع؟",
     stepsContent: [
       ["حدّد النشاط والشكل القانوني.", "اختر الكيان المناسب وتحقق من الموافقات الخاصة بالنشاط."],
       ["ابدأ بالتسجيل الاستثماري.", "سجّل لدى وزارة الاستثمار إذا كان هذا المسار ينطبق عليك."],
@@ -16,6 +23,13 @@ const summary = {
     more: "الشروط التفصيلية وحالات الفرع", feeDetails: "تفاصيل الرسوم", faq: "الأسئلة الشائعة", official: "دليل التسجيل الاستثماري", packages: "قارن الباقات", bank: "دليل فتح الحساب البنكي",
   },
   en: {
+    applicantHeading: "Which documents fit my investor type?",
+    applicants: [
+      "Existing foreign company: prepare its commercial registration and latest annual financial statements, authenticated by the Saudi embassy.",
+      "Premium Residency holder: foreign company registration and accounts are not required. Activity conditions still apply.",
+      "Entrepreneur: check eligibility for entrepreneurial registration and prepare a support letter from an accredited incubator.",
+    ],
+    applicantSource: "Ministry of Investment requirements", applicantHelp: "Ask which route fits before preparing your file",
     steps: "How to start", docs: "Key documents", forms: "Company or branch?",
     stepsContent: [
       ["Choose your activity and legal form.", "Check whether your activity needs extra approvals."],
@@ -29,6 +43,13 @@ const summary = {
     more: "Detailed requirements and foreign branches", feeDetails: "Fee details", faq: "Frequently asked questions", official: "Investment registration guide", packages: "Compare packages", bank: "Corporate bank account guide",
   },
   zh: {
+    applicantHeading: "不同投资者需要准备哪些文件？",
+    applicants: [
+      "已有境外公司：准备经沙特使馆认证的商业登记及最近一个财年的财务报表。",
+      "高级居留持有人：无需提交境外公司登记或财务报表，但仍须满足业务要求。",
+      "创业者：先核实创业投资登记资格，并准备获认可孵化器出具的支持函。",
+    ],
+    applicantSource: "沙特投资部要求（英文）", applicantHelp: "准备材料前，请先咨询适用途径",
     steps: "如何开始？", docs: "主要文件", forms: "设立公司还是分支机构？",
     stepsContent: [
       ["选定业务和法律形式。", "核实该业务是否需要额外审批。"],
@@ -55,6 +76,12 @@ export default function CompactFormationGuide({ lang, guide, labels }: Pick<Serv
     </ol>
     <h2>{c.docs}</h2>
     <ul className="list-disc ps-5">{c.docItems.map(item => <li key={item}>{item}</li>)}</ul>
+    <details id="formation-applicant-checklist" className="service-decision-checklist">
+      <summary>{c.applicantHeading}</summary>
+      <ul className="formation-branch-checks">{c.applicants.map(item => <li key={item}>{item}</li>)}</ul>
+      <p><a href={lang === "ar" ? "https://misa.gov.sa/ar/frequently-asked-questions/" : "https://misa.gov.sa/frequently-asked-questions/"}>{c.applicantSource}</a></p>
+      <p><a href="#service-consultation">{c.applicantHelp}</a></p>
+    </details>
     <h2 id="service-insight">{c.forms}</h2>
     <p>{c.entity}</p>
     <details id="service-decisions" className="service-decision-checklist">
