@@ -36,6 +36,13 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
    for(const slug of slugs){
     const route=prefix+'/services/'+slug;
     const response=await page.goto(base+route,{waitUntil:'networkidle',timeout:90000});assert.equal(response.status(),200,route);
+    if(slug==='corporate-banking'){
+     const serviceCanonical=new URL(await page.locator('head link[rel="canonical"]').getAttribute('href'));
+     const servicePath='/services/'+slug;
+     const htmlAlternates=await page.locator('head link[rel="alternate"][hreflang]').evaluateAll(links=>links.map(link=>[link.getAttribute('hreflang'),link.getAttribute('href')]).sort());
+     assert.deepEqual(htmlAlternates,[['ar',serviceCanonical.origin+servicePath],['en',serviceCanonical.origin+'/en'+servicePath],['x-default',serviceCanonical.origin+servicePath],['zh-Hans',serviceCanonical.origin+'/zh'+servicePath]],route+' HTML alternates must form one reciprocal set');
+     assert.equal(await page.locator('head link[rel="alternate"][type="text/plain"][href="/llms/'+lang.id+'.txt"]').count(),1,route+' retains its localized machine-readable feed');
+    }
     const reject=page.getByRole('button',{name:lang.reject,exact:true});if(await reject.isVisible()){
      const dialog=page.getByRole('dialog',{name:lang.id==='ar'?'خصوصيتك تهمنا':lang.id==='en'?'Your privacy matters':'您的隐私很重要'});
      assert.equal(await dialog.getByRole('button').count(),2);
