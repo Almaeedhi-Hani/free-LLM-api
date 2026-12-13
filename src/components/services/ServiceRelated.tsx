@@ -1,13 +1,10 @@
 import { DiscoveryContent, DiscoveryLink, serviceDiscoveryIcon } from "@/components/discovery/DiscoveryCard";
 import {localizedPath} from "@/lib/site-language";
 import {services} from "@/lib/service-catalog";
-import {EditorialBlock} from "@/components/EditorialBlock";
 import type {ServiceModel} from "@/lib/services/model";
-export default function ServiceRelated({lang,content,slug,relatedGuides}:Pick<ServiceModel,"lang"|"content"|"slug"|"relatedGuides">) {
-  const compact = slug === "company-formation";
-  const displayedGuides = compact ? relatedGuides.filter(guide => guide.verified_sources?.length).slice(0, 2) : relatedGuides;
+export default function ServiceRelated({lang,slug,relatedGuides}:Pick<ServiceModel,"lang"|"slug"|"relatedGuides">) {
+  const displayedGuides = relatedGuides.filter(guide => guide.verified_sources?.length).slice(0, 2);
   return <>
-      {!compact && <EditorialBlock items={content.editorialItems} lang={lang} kind="service" target={slug} inside/>}
       {displayedGuides.length>0&&
         <section className="service-related">
           <h2>{lang==='ar'?'محتوى معرفي ذو صلة':lang==='zh'?'更多实用指南':'Further investor resources'}</h2>
