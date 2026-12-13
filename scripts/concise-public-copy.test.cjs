@@ -12,6 +12,10 @@ assert.equal(concisePublicText('具体要求因情况而异。','zh'),'具体要
 const legacy='Get an investment license from SAGIA first. Then apply for a commercial registration.';
 assert.match(conciseFaqAnswer('How do I establish a foreign company?',legacy,'en'),/register with MISA first/);
 assert.doesNotMatch(conciseFaqAnswer('How do I establish a foreign company?',legacy,'en'),/SAGIA|investment license/);
+assert.match(conciseFaqAnswer('هل يشترط حضور المستثمر الأجنبي لفتح الحساب؟','تشترط معظم البنوك حضور المفوض.','ar'),/سياسة البنك/);
+assert.match(conciseFaqAnswer('ما المستندات لتأسيس شركة؟','الحصول على رخصة الاستثمار من الهيئة العامة للاستثمار شرط للتأسيس.','ar'),/عقد التأسيس/);
+assert.match(conciseFaqAnswer('How do I renew a Saudi investment license?','Get an investment license from SAGIA first.','en'),/annual-update/);
+assert.match(conciseFaqAnswer('What should I do after MISA application rejection?','Contact SAGIA immediately.','en'),/authority’s note/);
 const longBank='Opening is guaranteed. '+('Additional information is shown in the original article. '.repeat(5))+'Approval depends on the bank.';
 assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/approval is not guaranteed/);
 const longNoCondition='Prepare your company profile. '+('The available supporting background information goes into more detail about the subject. '.repeat(5));
