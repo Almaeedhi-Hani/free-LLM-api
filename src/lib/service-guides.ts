@@ -107,8 +107,12 @@ export const guides: Record<
         url: "https://misa.gov.sa/frequently-asked-questions/",
       },
       {
-        label: "MISA · Investor Guide 2026, edition 13-04, sections 3.1.1 and 7.3",
+        label: "MISA · Investor Guide 2026, edition 13-04, sections 3.1.1 and 7.3 (Arabic PDF)",
         url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_AR.pdf#page=6",
+      },
+      {
+        label: "MISA · Investor Guide 2026, edition 13-04, sections 3.1.1 and 7.3 (English PDF)",
+        url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf#page=6",
       },
       {
         label: "MISA · Investment Law",
