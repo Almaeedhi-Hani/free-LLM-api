@@ -1,16 +1,18 @@
+import {publicServiceBrief} from "@/lib/public-service-brief";
 import CompactFormationGuide from "./CompactFormationGuide";
 import {contextualServiceParts} from '@/lib/service-context-links';
 import {localizedPath} from '@/lib/site-language';
 import {decisionPrompts} from "@/lib/service-guides";
 import type {ServiceModel} from "@/lib/services/model";
-export default function ServicePreparation({lang,labels,guide,slug,contextualGuideSlugs}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug"|"contextualGuideSlugs">) {
+export default function ServicePreparation({lang,labels,guide,slug,contextualGuideSlugs,publicAnswer}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug"|"contextualGuideSlugs"|"publicAnswer">) {
   if (slug === "company-formation") return <CompactFormationGuide lang={lang} guide={guide} labels={labels} />;
+  const brief = publicServiceBrief[slug];
   const linked=(field:Parameters<typeof contextualServiceParts>[2],copy:string)=>contextualServiceParts(slug,lang,field,copy,contextualGuideSlugs).map((part,i)=>part.route?<a key={i} data-service-context={field} href={localizedPath(lang,part.route)}>{part.text}</a>:part.text);
   return <>
-        <section className="investor-guide-body">
+        <section className="investor-guide-body" data-brief-service>
           <h2 id="service-preparation">{labels.prepare}</h2>
           <p>{labels.checklist}</p>
-          <div className="investor-preparation-list">{guide.prepare.map((step, i) => (
+          <div className="investor-preparation-list">{(brief?.prepare ?? guide.prepare).map((step, i) => (
             <div className="detail-step" key={i}>
               <span>0{i + 1}</span>
               <div>
@@ -19,10 +21,10 @@ export default function ServicePreparation({lang,labels,guide,slug,contextualGui
             </div>
           ))}</div>
           <h2 id="service-insight">{labels.insight}</h2>
-          <p>{linked('insight',guide.insight[lang])}</p>
+          {(brief?.insight ?? [guide.insight]).map((block,i) => <p key={i}>{linked('insight',block[lang])}</p>)}
           <div className="guide-budget">
             <h2 id="service-budget">{labels.budget}</h2>
-            <p>{linked('budget',guide.budget[lang])}</p>
+            {(brief?.budget ?? [guide.budget]).map((block,i) => <p key={i}>{linked('budget',block[lang])}</p>)}
           </div>
           <section id="service-decisions" className="service-decision-checklist">
             <p className="eyebrow">{lang === "ar" ? "راجع قبل التقديم" : lang === "zh" ? "申请前核对" : "CHECK BEFORE APPLYING"}</p>
@@ -32,7 +34,8 @@ export default function ServicePreparation({lang,labels,guide,slug,contextualGui
           </section>
           <h2 id="service-question">{labels.question}</h2>
           <h3>{guide.q[lang]}</h3>
-          <p>{linked('answer',guide.a[lang])}</p>
+          <p data-service-answer>{linked('answer',publicAnswer)}</p>
+          <a href="#service-consultation">{lang === "ar" ? "تحتاج جوابًا لحالتك؟ اطلب استشارة" : lang === "zh" ? "想了解您的具体情况？咨询我们" : "Need an answer for your situation? Ask for a consultation"}</a>
         </section>
   </>;
 }

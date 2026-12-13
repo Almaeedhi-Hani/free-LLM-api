@@ -296,3 +296,25 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(smoke.includes('assert.equal(metadataFindings.length,0'));
  console.log('PASS public metadata integrity: exactly one nonempty title and description, unique per locale, one correct canonical, public index directives, ignore serialized script/comments');
 }
+
+{
+ const ts=require('typescript'),vm=require('node:vm');
+ const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});return exports;};
+ const {publicServiceBrief}=load('src/lib/public-service-brief.ts');
+ const {contextualServiceParts}=load('src/lib/service-context-links.ts');
+ for(const lang of ['ar','en','zh']){
+  for(const value of Object.values(publicServiceBrief)){
+   for(const copy of [...value.prepare,...value.insight,...value.budget,...(value.answer?[value.answer]:[])]){
+    assert(copy[lang].trim().length>0);
+    assert(lang==='zh' ? copy[lang].length<=100 : copy[lang].split(/\s+/).length<=34,lang+' concise public service copy');
+   }
+  }
+  const misa=publicServiceBrief['misa-license'];
+  const routes=['insight','budget'].flatMap(field=>misa[field].flatMap(item=>contextualServiceParts('misa-license',lang,field,item[lang]).filter(part=>part.route).map(part=>part.route))).sort();
+  assert.deepEqual(routes,['/services/company-formation','/services/corporate-banking','/services/premium-residency']);
+  assert.match(publicServiceBrief['corporate-banking'].answer[lang],/300\.2\.2/);
+ }
+ assert(fs.readFileSync('src/lib/services/model.ts','utf8').includes('text: publicAnswer'));
+ assert(fs.readFileSync('src/components/services/ServicePreparation.tsx','utf8').includes("linked('answer',publicAnswer)"));
+ console.log('PASS concise service text, regulated banking caveat and visible/structured answer parity');
+}

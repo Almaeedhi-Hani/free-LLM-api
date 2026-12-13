@@ -26,9 +26,9 @@ export default function ServiceNextStep({lang,t,contact,slug}:Pick<ServiceModel,
   const service=services.find(entry=>entry.slug===slug);
   const brief=prepareForInquiry[slug];
   const whatsapp=whatsAppServiceInquiry(contact,lang,service?.title[lang]||"");
-  const channelLabel=lang==="ar"?"استفسر عن الخدمة عبر واتساب":lang==="zh"?"通过 WhatsApp 咨询此服务":"Ask about this service on WhatsApp";
+  const channelLabel=lang==="ar"?"اطلب استشارة عبر واتساب":lang==="zh"?"通过 WhatsApp 申请咨询":"Request a consultation on WhatsApp";
   return <>
-      <div className="service-next-step">
+      <div id="service-consultation" className="service-next-step">
         <div>
           <span>{lang === "ar" ? "الخطوة التالية" : lang === "zh" ? "下一步" : "NEXT STEP"}</span>
           <h2>{brief ? (lang==="ar"?"ماذا تذكر في أول استفسار؟":lang==="zh"?"首次咨询需要说明什么？":"What to include in your first inquiry") : lang === "ar" ? "حوّل الأسئلة إلى خطة واضحة." : lang === "zh" ? "将问题转化为清晰的计划。" : "Turn questions into a clear plan."}</h2>

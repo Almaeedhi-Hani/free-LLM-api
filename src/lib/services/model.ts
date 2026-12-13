@@ -4,6 +4,7 @@ import {getPublicContent as getContent} from "@/lib/public-content";
 import { approvedEditorial,publicGuide } from "@/lib/editorial-workflow";
 import {contextualGuideTargets} from "@/lib/service-context-links";
 import { guides, serviceGuideLabels } from "@/lib/service-guides";
+import { publicServiceBrief } from "@/lib/public-service-brief";
 import { siteUrl } from "@/lib/site-seo";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable} from "@/lib/source-policy";
@@ -16,6 +17,7 @@ export async function loadServiceModel(slug:string) {
   const s = serviceList.find((x) => x.slug === slug)!;
   const { contact } = content;
   const guide = guides[slug];
+  const publicAnswer = publicServiceBrief[slug]?.answer?.[lang] ?? guide.a[lang];
   const labels = serviceGuideLabels(slug,lang);
   // Prioritize existing published guides for the two highest-volume task
   // families. Do not create URLs for planned or unavailable translations.
@@ -67,7 +69,7 @@ export async function loadServiceModel(slug:string) {
           {
             "@type": "Question",
             name: guide.q[lang],
-            acceptedAnswer: { "@type": "Answer", text: guide.a[lang] },
+            acceptedAnswer: { "@type": "Answer", text: publicAnswer },
           },
         ],
       },
@@ -90,6 +92,6 @@ export async function loadServiceModel(slug:string) {
       },
     ],
   };
-  return {slug,lang,content,t,s,contact,guide,labels,relatedGuides,contextualGuideSlugs,schema};
+  return {slug,lang,content,t,s,contact,guide,publicAnswer,labels,relatedGuides,contextualGuideSlugs,schema};
 }
 export type ServiceModel=Awaited<ReturnType<typeof loadServiceModel>>;
