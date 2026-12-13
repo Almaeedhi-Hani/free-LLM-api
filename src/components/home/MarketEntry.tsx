@@ -2,7 +2,7 @@ import { DiscoveryContent, serviceDiscoveryIcon } from "@/components/discovery/D
 import { localizedPath } from "@/lib/site-language";
 import type { HomeModel } from "@/lib/home/model";
 
-export default function MarketEntry({lang, t}: Pick<HomeModel, "lang" | "t">) {
+export default function MarketEntry({lang}: Pick<HomeModel, "lang" | "t">) {
   return (
     <>
       <section className="entry-intro section-wrap" aria-labelledby="entry-title">
@@ -29,23 +29,26 @@ export default function MarketEntry({lang, t}: Pick<HomeModel, "lang" | "t">) {
               num:"01", tag:{ar:"لديك شركة خارج السعودية",en:"EXISTING FOREIGN BUSINESS",zh:"已有境外企业"},
               title:{ar:"توسّع إلى المملكة",en:"Expand into Saudi Arabia",zh:"拓展沙特业务"},
               desc:{ar:"افهم خيارات وجود الشركة الأجنبية، ومتطلبات التسجيل الاستثماري، والشكل القانوني المناسب لنشاطك.",en:"Understand foreign-company entry options, investment registration and the legal structure that fits your activity.",zh:"了解外国企业进入市场的方式、投资登记及适合业务的法律形式。"},
+              action:{ar:"راجع خطوات التسجيل",en:"Review investment registration",zh:"查看投资登记步骤"},
               slug:"misa-license"
             },
             {
               num:"02", tag:{ar:"تبدأ مشروعًا جديدًا",en:"NEW BUSINESS VENTURE",zh:"创办新企业"},
               title:{ar:"أسّس على أساس واضح",en:"Build the right foundation",zh:"建立合适的基础"},
               desc:{ar:"حدّد النشاط والشركاء والكيان النظامي، ثم راجع المستندات والموافقات اللازمة قبل التقديم.",en:"Define the activity, partners and entity type, then review documents and approvals before applying.",zh:"明确业务、股东及实体类型，在申请前核实材料与许可。"},
+              action:{ar:"راجع وثائق التأسيس",en:"Review incorporation documents",zh:"查看公司设立材料"},
               slug:"company-formation"
             },
             {
               num:"03", tag:{ar:"تستعد لبدء التشغيل",en:"READY TO OPERATE",zh:"准备开始运营"},
               title:{ar:"انتقل من التأسيس إلى التشغيل",en:"Move from setup to operation",zh:"从设立走向运营"},
               desc:{ar:"رتّب متطلبات الحساب البنكي والمفوّضين والامتثال، مع مراعاة إجراءات كل بنك وجهة.",en:"Plan banking, authorised signatories and compliance, subject to each bank and regulator's requirements.",zh:"规划银行账户、授权签字人及合规事项，遵循银行与监管要求。"},
+              action:{ar:"راجع مستندات الحساب البنكي",en:"Review bank account documents",zh:"查看企业银行开户材料"},
               slug:"corporate-banking"
             }
           ].map((route) => (
-            <a className="entry-route-card discovery-card" key={route.num} href={localizedPath(lang, `/services/${route.slug}`)}>
-              <DiscoveryContent icon={serviceDiscoveryIcon(route.slug)} number={Number(route.num)} eyebrow={route.tag[lang]} title={route.title[lang]} description={route.desc[lang]} action={t.detail} heading/>
+            <a className="entry-route-card discovery-card" key={route.num} href={localizedPath(lang, `/services/${route.slug}`) + "#service-preparation"}>
+              <DiscoveryContent icon={serviceDiscoveryIcon(route.slug)} number={Number(route.num)} eyebrow={route.tag[lang]} title={route.title[lang]} description={route.desc[lang]} action={route.action[lang]} heading/>
             </a>
           ))}
         </div>

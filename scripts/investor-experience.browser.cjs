@@ -15,6 +15,10 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
   await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   const page=await ctx.newPage(),prefix=lang.id==='ar'?'':'/'+lang.id;
   try{
+   const home=await page.goto(base+(prefix||'/'),{waitUntil:'domcontentloaded',timeout:90000});
+   assert.equal(home.status(),200,prefix||'/');
+   const journeyCards=await page.locator('.entry-route-card').evaluateAll(cards=>cards.map(a=>a.getAttribute('href')));
+   assert.deepEqual(journeyCards,['misa-license','company-formation','corporate-banking'].map(slug=>prefix+'/services/'+slug+'#service-preparation'));
    for(const slug of slugs){
     const route=prefix+'/services/'+slug;
     const response=await page.goto(base+route,{waitUntil:'networkidle',timeout:90000});assert.equal(response.status(),200,route);
@@ -31,6 +35,14 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
     const hero=page.locator(slug==='premium-residency'?'#main article > header':'#main .investor-service-hero');
     await hero.waitFor();
     assert(await hero.locator('a.action-primary').count(),route+' consultation action');
+    if(slug!=='premium-residency'){
+     const topChat=new URL(await hero.locator('a.action-primary').first().getAttribute('href'));
+     const bottomChat=new URL(await page.locator('.investor-next-actions>a.action-primary').getAttribute('href'));
+     assert.equal(topChat.origin,'https://wa.me',route+' approved chat origin');
+     assert.equal(topChat.href,bottomChat.href,route+' same contextual inquiry and advisor');
+     assert.deepEqual([...topChat.searchParams.keys()],['text'],route+' draft has only static copy');
+     assert(topChat.searchParams.get('text').length>30,route+' usable inquiry draft');
+    }
     const dims=await page.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth,nav:performance.getEntriesByType('navigation').map(n=>({ttfb:n.responseStart-n.requestStart,domContentLoaded:n.domContentLoadedEventEnd,transferSize:n.transferSize}))[0]}));
     assert(dims.scroll<=width+1,route+' horizontal overflow '+JSON.stringify(dims));
     assert.equal(await page.locator('.site-footer .investor-footer-intro').count(),1,route+' existing service footer card preserved');
