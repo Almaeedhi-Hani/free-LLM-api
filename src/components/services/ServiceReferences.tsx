@@ -1,3 +1,4 @@
+import SourceReviewDate from "@/components/SourceReviewDate";
 import ArrowUpRight from "@/components/ArrowUpRight";
 import {whatsAppUrlForLanguage} from "@/lib/whatsapp-contacts";
 import type {ServiceModel} from "@/lib/services/model";
@@ -20,7 +21,7 @@ export default function ServiceReferences({lang,t,s,guide,contact}:Pick<ServiceM
               {ref.label} <ArrowUpRight />
             </a>
           ))}
-          <small>{t.verified}</small>
+          <SourceReviewDate lang={lang} scope={s.slug} />
           {whatsapp&&<a
             className="action-primary"
             href={whatsapp}
