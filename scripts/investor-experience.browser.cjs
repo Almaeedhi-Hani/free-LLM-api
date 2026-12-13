@@ -67,7 +67,18 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
      assert(await page.locator('.investor-preparation-list .detail-step').count(),route+' preparation');
      const link=page.locator('.investor-next-actions .discovery-compact');
      const href=await link.getAttribute('href');
-     assert.equal(new URL(href,origin).searchParams.get('from'),route);
+     if(slug==='corporate-banking'){
+      const expected={ar:'ما الرسوم التي تسأل عنها البنك؟',en:'What account fees should you ask about?',zh:'需要向银行确认哪些账户费用？'};
+      assert.equal(href,'#service-budget',route+' account fees link');
+      assert.equal(await link.textContent(),expected[lang.id]);
+      assert.equal(await page.locator(href+':visible').count(),1,route+' visible, unique destination');
+      await link.click();
+      assert.equal(new URL(page.url()).hash,href,route+' normal in-page navigation');
+     }else{
+      const destination=new URL(href,origin);
+      assert.equal(destination.pathname,prefix+'/packages');
+      assert.equal(destination.searchParams.get('from'),route);
+     }
     }
     if(slug==='company-formation'||slug==='premium-residency')await page.screenshot({path:'cinematic-screenshots/'+lang.id+'-'+width+'-experience-'+slug+'.png',fullPage:true,animations:'disabled'});
     results.push({route,width,...dims});
