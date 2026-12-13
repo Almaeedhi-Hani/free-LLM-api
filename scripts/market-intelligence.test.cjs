@@ -174,7 +174,7 @@ async function atest(name, fn) {
       confidence: 'medium',
     });
     const o2 = await mi.createOpportunity({
-      title: 'Address competitor gap: alpha.com',
+      title: '  ADDRESS   competitor gap: alpha.com  ',
       type: 'content_gap',
       evidence: [{ source: 'test2' }],
       languages: ['en'],
@@ -203,7 +203,7 @@ async function atest(name, fn) {
       related_opportunity_id: opp.id,
     });
     const g2 = await mi.createGoal({
-      title: 'Close content gap vs alpha.com',
+      title: '  CLOSE   content gap vs alpha.com ',
       evidence: [{ source: 'test2' }],
       success_metrics: [{ metric: 'x', target: '1', measurement: 'y' }],
       related_opportunity_id: opp.id,
@@ -313,6 +313,28 @@ async function atest(name, fn) {
       if (prevKey) process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey; else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
       delete process.env.NEXT_PHASE;
     }
+  });
+
+  await atest('Supabase normalized identity reuses old row, preserves scope and fails closed on incomplete readback', async () => {
+    const prevUrl=process.env.SUPABASE_URL,prevKey=process.env.SUPABASE_SERVICE_ROLE_KEY,originalFetch=global.fetch;
+    process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_SERVICE_ROLE_KEY='fixture';
+    let missing=false,posts=0,reads=0;
+    const existing={id:'old-1',title:'Create   Detailed MISA Guide',type:'content_gap',evidence:[{source:'old'}]};
+    global.fetch=async(url,init)=>{
+      const u=new URL(String(url)),q=u.searchParams;reads++;
+      if(init?.method==='POST'){posts++;throw Error('unexpected insert');}
+      assert.equal(q.get('type')||q.get('related_opportunity_id'),u.pathname.endsWith('/opportunities')?'eq.content_gap':'is.null');
+      if(q.get('id'))return {ok:true,json:async()=>missing?[]:[existing]};
+      assert.equal(q.get('select'),'id,title');assert.equal(q.get('order'),'created_at.asc,id.asc');
+      const offset=Number(q.get('offset'));return {ok:true,json:async()=>offset===0?[{id:'other',title:'different'}]:offset===1?[{id:existing.id,title:existing.title}]:[]};
+    };
+    try{
+      assert.equal((await mi.createOpportunity({title:'CREATE detailed MISA guide',type:'content_gap',evidence:[]})).id,'old-1');
+      assert.equal((await mi.createGoal({title:'CREATE detailed MISA guide',evidence:[],success_metrics:[]})).id,'old-1');
+      missing=true;
+      await assert.rejects(()=>mi.createOpportunity({title:'CREATE detailed MISA guide',type:'content_gap',evidence:[]}),/changed during readback/);
+      assert.equal(posts,0);assert.equal(reads,9);
+    }finally{global.fetch=originalFetch;if(prevUrl)process.env.SUPABASE_URL=prevUrl;else delete process.env.SUPABASE_URL;if(prevKey)process.env.SUPABASE_SERVICE_ROLE_KEY=prevKey;else delete process.env.SUPABASE_SERVICE_ROLE_KEY;}
   });
 
   // ---- Phase 2B: sources, discovery, radar ----

@@ -1,5 +1,5 @@
 import type { Priority, GoalStatus, AgentGoal, CreateGoalInput } from './types';
-import { withFileLock, readFile, writeFile, sbFetch, sbJson, isSupabase, nowIso } from './storage';
+import { withFileLock, readFile, writeFile, sbFetch, sbJson, isSupabase, nowIso, normalizedMarketTitle, findNormalizedMarketTitle } from './storage';
 import { randomUUID } from 'crypto';
 
 export async function createGoal(input: CreateGoalInput): Promise<AgentGoal> {
@@ -7,13 +7,8 @@ export async function createGoal(input: CreateGoalInput): Promise<AgentGoal> {
   if (!title) throw new Error('Goal title is required');
 
   if (isSupabase()) {
-    const existingRes = await sbFetch(
-      `agent_goals?title=eq.${encodeURIComponent(title)}` +
-        `&related_opportunity_id=${input.related_opportunity_id ? `eq.${encodeURIComponent(input.related_opportunity_id)}` : 'is.null'}` +
-        '&select=*&limit=1'
-    );
-    const existingRows = await sbJson<AgentGoal[]>(existingRes, 'createGoal');
-    if (existingRows.length) return existingRows[0];
+    const existing=await findNormalizedMarketTitle<AgentGoal>('agent_goals',input.related_opportunity_id ? 'related_opportunity_id=eq.'+encodeURIComponent(input.related_opportunity_id) : 'related_opportunity_id=is.null',title);
+    if(existing)return existing;
 
     const res = await sbFetch('agent_goals', {
       method: 'POST',
@@ -36,7 +31,7 @@ export async function createGoal(input: CreateGoalInput): Promise<AgentGoal> {
     const rows = readFile<AgentGoal>('agent_goals.json');
     const dup = rows.find(
       (g) =>
-        g.title === title &&
+        normalizedMarketTitle(g.title) === normalizedMarketTitle(title) &&
         (g.related_opportunity_id ?? null) === (input.related_opportunity_id ?? null)
     );
     if (dup) return dup;
