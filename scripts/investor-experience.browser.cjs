@@ -112,6 +112,24 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
       assert.equal(destination.searchParams.get('from'),route);
      }
     }
+    if(slug==='company-formation'){
+     const compact=page.locator('[data-compact-formation]');
+     assert.equal(await compact.count(),1,route+' compact guide');
+     assert.equal(await compact.locator('.detail-step').count(),3,route+' exactly three steps');
+     assert.equal(await compact.locator(':scope > ul > li').count(),3,route+' visible document list');
+     assert.equal(await page.locator('main [id^="editorial-"]').count(),0,route+' legacy editorial blocks not injected');
+     const more=compact.locator('#service-decisions');
+     assert.equal(await more.evaluate(e=>e.open),false,route+' optional requirements collapsed');
+     assert.equal(await more.locator('ul').isVisible(),false,route+' optional requirements initially hidden');
+     await more.locator('summary').click();
+     assert.equal(await more.evaluate(e=>e.open),true,route+' requirements open on demand');
+     assert.equal(await more.locator('ul').isVisible(),true,route+' optional requirements readable');
+     await more.locator('summary').click();
+     for(const target of await page.locator('.service-quick-nav a').all()){
+      assert.equal(await page.locator(await target.getAttribute('href')).count(),1,route+' navigation anchor preserved');
+     }
+     if(lang.id==='ar') assert((await compact.innerText()).trim().split(/\s+/u).length<190,route+' visible Arabic guide stays short');
+    }
     if(slug==='company-formation'||slug==='premium-residency')await page.screenshot({path:'cinematic-screenshots/'+lang.id+'-'+width+'-experience-'+slug+'.png',fullPage:true,animations:'disabled'});
     results.push({route,width,...dims});
    }
