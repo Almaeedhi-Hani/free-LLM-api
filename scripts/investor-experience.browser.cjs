@@ -118,6 +118,22 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
      assert.equal(await compact.locator('.detail-step').count(),3,route+' exactly three steps');
      assert.equal(await compact.locator(':scope > ul > li').count(),3,route+' visible document list');
      assert.equal(await page.locator('main [id^="editorial-"]').count(),0,route+' legacy editorial blocks not injected');
+     const applicant=compact.locator('#formation-applicant-checklist');
+     assert.equal(await applicant.evaluate(e=>e.open),false,route+' applicant checks initially collapsed');
+     await applicant.locator('summary').click();
+     assert.equal(await applicant.evaluate(e=>e.open),true,route+' applicant checks open on demand');
+     assert.equal(await applicant.locator('li:visible').count(),3,route+' three applicant routes');
+     const applicantLengths=await applicant.locator('li').evaluateAll(items=>items.map(li=>{
+      const r=document.createRange();r.selectNodeContents(li);
+      return new Set([...r.getClientRects()].map(rect=>Math.round(rect.top))).size;
+     }));
+     assert(applicantLengths.every(lines=>lines>=1&&lines<=5),route+' short applicant checks '+JSON.stringify(applicantLengths));
+     const officialSource=await applicant.locator('a').first().getAttribute('href');
+     assert.equal(new URL(officialSource).hostname,'misa.gov.sa',route+' official source');
+     const consult=applicant.locator('a[href="#service-consultation"]');
+     assert.equal(await consult.isVisible(),true,route+' applicant consultation link');
+     assert.equal(await page.locator('#service-consultation:visible').count(),1,route+' consultation destination');
+     await applicant.locator('summary').click();
      const more=compact.locator('#service-decisions');
      assert.equal(await more.evaluate(e=>e.open),false,route+' optional requirements collapsed');
      assert.equal(await more.locator('ul').isVisible(),false,route+' optional requirements initially hidden');
