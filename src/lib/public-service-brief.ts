@@ -15,7 +15,7 @@ export const publicServiceBrief: Record<string, Brief> = {
     ],
     budget:[
       {ar:"تحدد الوزارة رسوم التسجيل عند الموافقة. افصلها عن تكلفة تأسيس الكيان والترجمة والتراخيص.",en:"MISA determines registration fees upon approval. Budget separately for incorporation, translation and sector licences.",zh:"投资部在批准时确定登记费用。公司设立、翻译及行业许可费用应另计。"},
-      {ar:"للأنشطة المتاحة: 10 أيام عمل بعد اكتمال المتطلبات لإشعار التسجيل، و5 أيام لنتيجة التحديث السنوي من تقديمه. هذه ليست مدة التأسيس.",en:"For eligible activities: 10 working days after requirements are complete, and five from annual update submission. These are not incorporation timelines.",zh:"可开放业务：材料齐备后10个工作日通知登记结果，提交年度更新后5个工作日通知结果，并非设立时限。"},
+      {ar:"للأنشطة المتاحة: 10 أيام عمل بعد اكتمال المتطلبات لإشعار التسجيل، و5 أيام لنتيجة التحديث السنوي من تقديمه. هذه ليست مدة التأسيس.",en:"For eligible activities: 10 working days after requirements are complete, and five from annual update submission. These are not overall setup timelines.",zh:"可开放业务：材料齐备后10个工作日通知登记结果，提交年度更新后5个工作日通知结果，并非整体办理时限。"},
     ],
   },
   "corporate-banking": {
