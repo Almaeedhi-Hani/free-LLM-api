@@ -4,22 +4,14 @@ import {services} from "@/lib/service-catalog";
 import {EditorialBlock} from "@/components/EditorialBlock";
 import type {ServiceModel} from "@/lib/services/model";
 export default function ServiceRelated({lang,content,slug,relatedGuides}:Pick<ServiceModel,"lang"|"content"|"slug"|"relatedGuides">) {
-  // Keep unpublished or legacy editorial copy out of the quick service guide.
-  // The original records and standalone insight pages are unchanged.
-  if (slug === "company-formation") {
-    const sourced = relatedGuides.filter(guide => guide.verified_sources?.length).slice(0, 2);
-    if (!sourced.length) return null;
-    return <section className="service-related" data-formation-related-guides>
-      <h2>{lang==="ar"?"للتفاصيل":lang==="zh"?"进一步了解":"Further reading"}</h2>
-      {sourced.map(e=><DiscoveryLink key={e.id} href={localizedPath(lang,'/insights/'+e.slug)} title={e.title} icon={e.kind==="comparison"?"comparison":"guide"}/>)}
-    </section>;
-  }
+  const compact = slug === "company-formation";
+  const displayedGuides = compact ? relatedGuides.filter(guide => guide.verified_sources?.length).slice(0, 2) : relatedGuides;
   return <>
-      <EditorialBlock items={content.editorialItems} lang={lang} kind="service" target={slug} inside/>
-      {relatedGuides.length>0&&
+      {!compact && <EditorialBlock items={content.editorialItems} lang={lang} kind="service" target={slug} inside/>}
+      {displayedGuides.length>0&&
         <section className="service-related">
           <h2>{lang==='ar'?'محتوى معرفي ذو صلة':lang==='zh'?'更多实用指南':'Further investor resources'}</h2>
-          {relatedGuides.map(e=>
+          {displayedGuides.map(e=>
             <DiscoveryLink key={e.id} href={localizedPath(lang,'/insights/'+e.slug)} title={e.title} icon={e.kind==="comparison"?"comparison":"guide"}/>)}
         </section>}
       <section className="service-related" aria-labelledby="service-related-heading">
