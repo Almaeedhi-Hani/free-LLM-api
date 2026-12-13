@@ -5,7 +5,7 @@ import { siteUrl } from "@/lib/site-seo";
 import { packageOffers, packageFeeNote, packageUpdatedAt, packageOfferBySlug, packageOfferUrl } from "@/lib/package-offers";
 import type { PackageLocale } from "@/lib/package-offers";
 import PackageRequest from "@/components/packages/PackageRequest";
-import { EditorialBlock } from "@/components/EditorialBlock";
+import { PackageDecisionNote } from "@/components/packages/PackageDecisionNote";
 
 export default async function PackagesLanding({lang,initialOffer}:{lang:PackageLocale;initialOffer?:string|string[]}) {
   const content = await getContent();
@@ -51,7 +51,7 @@ export default async function PackagesLanding({lang,initialOffer}:{lang:PackageL
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
       <PackageRequest key={selected?.slug||'all'} lang={lang} initialOffer={selected?.slug}/>
-      <EditorialBlock items={content.editorialItems} lang={lang} kind="packages" target="/packages"/>
+      <PackageDecisionNote lang={lang} items={content.editorialItems} contact={content.contact}/>
       <ContextualFaq lang={lang} service="packages" wrap/>
     </>
   );

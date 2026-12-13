@@ -179,9 +179,14 @@ export const documents = [
     "zh": "按详细规定，申请人及随行家属护照在提交时至少剩余180天有效期，并提供近期银行对账单等财务证明。"
   },
   {
-    "ar": "تشمل الشروط العامة بلوغ 21 سنة وفق النظام، وسجلًا جنائيًا خاليًا من السوابق وتقريرًا صحيًا يثبت الخلو من الأمراض المعدية لم يمض عليه أكثر من 6 أشهر، وإقامة نظامية للمتقدم من داخل المملكة. ولكل منتج شروط إضافية.",
-    "en": "General conditions include age 21 under the law, a clean criminal record, a medical report confirming freedom from communicable diseases issued within 6 months, and lawful residence for applicants inside Saudi Arabia. Additional product-specific conditions apply.",
-    "zh": "通用条件包括依法年满21岁、无犯罪记录、6个月内出具的无传染病健康报告，以及境内申请人的合法居留证明。各产品另有专属条件。"
+    "ar": "الشروط العامة: 21 سنة على الأقل، وسجل جنائي خالٍ من السوابق، وإقامة نظامية لمن يتقدم من داخل المملكة.",
+    "en": "General conditions: age 21 or older, a clean criminal record and lawful residency if applying from Saudi Arabia.",
+    "zh": "通用条件：年满21岁、无犯罪记录；在沙特境内申请须有合法居留。"
+  },
+  {
+    "ar": "تقرير طبي يثبت الخلو من الأمراض المعدية، صادر خلال 6 أشهر. لكل منتج شروط إضافية.",
+    "en": "A medical report from the past six months confirming no communicable diseases. Each product has additional conditions.",
+    "zh": "提供近6个月出具的无传染病医疗报告。各产品还有附加条件。"
   },
   {
     "ar": "مستندات خاصة بالمنتج: إثبات الاستثمار أو الملكية أو التمويل أو العمل أو الموهبة بحسب الحالة.",
