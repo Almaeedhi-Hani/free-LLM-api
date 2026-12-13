@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {normalizeWhatsAppNumber,defaultWhatsAppNumber,whatsAppNumberForLanguage,whatsAppUrlForLanguage,validWhatsAppAdvisorField}=
+const {normalizeWhatsAppNumber,defaultWhatsAppNumber,whatsAppNumberForLanguage,whatsAppUrlForLanguage,whatsAppServiceInquiry,validWhatsAppAdvisorField}=
   require('../.whatsapp-test-build/whatsapp-contacts.js');
 const contact={
  whatsapp:'https://wa.me/966545059528',
@@ -24,6 +24,15 @@ assert.equal(whatsAppUrlForLanguage(contact,'en'),'https://wa.me/966502222222');
 assert.equal(whatsAppUrlForLanguage(contact,'zh'),'https://wa.me/966503333333');
 assert.equal(whatsAppNumberForLanguage({...contact,whatsappNumbers:{ar:'',en:'',zh:''}},'zh'),'966545059528');
 assert.equal(whatsAppUrlForLanguage({whatsapp:'https://evil.test/?phone=1'},'en'),null);
+for(const [locale,title] of [['ar','التسجيل الاستثماري'],['en','Corporate bank account opening'],['zh','企业银行开户']]){
+ const u=new URL(whatsAppServiceInquiry(contact,locale,title));
+ assert.equal(u.origin,'https://wa.me');
+ assert.equal(u.pathname,'/'+whatsAppNumberForLanguage(contact,locale));
+ assert.deepEqual([...u.searchParams.keys()],['text']);
+ assert(u.searchParams.get('text').includes(title));
+}
+assert.equal(whatsAppServiceInquiry({whatsapp:'https://evil.test/'},'en','Registration'),null);
+assert.equal(whatsAppServiceInquiry(contact,'en','Bad\nvalue'),'https://wa.me/966502222222');
 const content=fs.readFileSync('src/lib/content-store.ts','utf8');
 assert(content.includes('whatsappNumbers?:'));
 assert(content.includes('whatsappAdvisors?:'),'advisor profiles persisted in contact');

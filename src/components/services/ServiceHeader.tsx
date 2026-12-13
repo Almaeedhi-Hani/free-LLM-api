@@ -1,10 +1,10 @@
 import {localizedPath} from "@/lib/site-language";
 import ArrowUpRight from "@/components/ArrowUpRight";
 import {DiscoveryIcon,serviceDiscoveryIcon} from "@/components/discovery/DiscoveryCard";
-import {whatsAppUrlForLanguage} from "@/lib/whatsapp-contacts";
+import {whatsAppServiceInquiry} from "@/lib/whatsapp-contacts";
 import type {ServiceModel} from "@/lib/services/model";
 export default function ServiceHeader({lang,t,s,labels,contact}:Pick<ServiceModel,"lang"|"t"|"s"|"labels"|"contact">) {
-  const whatsapp=whatsAppUrlForLanguage(contact,lang);
+  const whatsapp=whatsAppServiceInquiry(contact,lang,s.title[lang]);
   return <>
       <a className="breadcrumb" href={localizedPath(lang) + "#services"}>
         {t.back} / {s.authority}

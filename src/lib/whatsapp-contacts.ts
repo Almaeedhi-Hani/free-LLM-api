@@ -33,3 +33,22 @@ export function whatsAppUrlForLanguage(contact:WhatsAppContact,language:WhatsApp
  const number=whatsAppNumberForLanguage(contact,language);
  return number?'https://wa.me/'+number:null;
 }
+
+
+/** Adds a static service label only. Opening the link does not send a message. */
+export function whatsAppServiceInquiry(
+ contact:WhatsAppContact, language:WhatsAppLanguage, serviceName:string
+):string|null{
+ const href=whatsAppUrlForLanguage(contact,language);
+ if(!href)return null;
+ const title=serviceName.trim();
+ if(!title||!validWhatsAppAdvisorField(title,100))return href;
+ const message={
+  ar:`مرحبًا، أود الاستفسار عن خدمة «${title}». ما نطاق المساعدة والأتعاب والخطوة التالية؟`,
+  en:`Hello, I'd like to ask about ${title}. What is included, what are the professional fees, and how do I get started?`,
+  zh:`您好，我想咨询「${title}」：服务包含哪些内容、专业服务费如何计算，以及下一步怎么开始？`,
+ }[language];
+ const url=new URL(href);
+ url.searchParams.set('text',message);
+ return url.toString();
+}
