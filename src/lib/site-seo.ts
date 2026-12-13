@@ -9,8 +9,9 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const service = services.find((s) => s.slug === slug);
   const path = service ? `/services/${service.slug}` : "/";
   const intentTitle = service?.slug === "misa-license"
-    ? (lang === "ar" ? "التسجيل الاستثماري للمستثمر الأجنبي في السعودية | الخطوات والمستندات"
-      : lang === "en" ? "MISA Investment Registration in Saudi Arabia | Steps & Documents" : undefined)
+    ? { ar: "التسجيل الاستثماري للمستثمر الأجنبي في السعودية | الخطوات والمستندات",
+        en: "MISA Investment Registration in Saudi Arabia | Steps & Documents",
+        zh: "沙特投资部（MISA）投资登记｜外国投资者办理流程与材料" }[lang]
     : service?.slug === "corporate-banking"
       ? { ar: "فتح حساب بنكي للشركات في السعودية | المتطلبات والمستندات",
           en: "Open a Corporate Bank Account in Saudi Arabia | Requirements",
@@ -28,8 +29,9 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
         zh: "沙特公司设立与投资者服务｜投资登记与企业银行开户",
       }[lang]);
   const intentDescription = service?.slug === "misa-license"
-    ? (lang === "ar" ? "التسجيل الاستثماري لدى وزارة الاستثمار حل محل الترخيص السابق. تعرّف على خطوات التسجيل والمستندات والموافقات اللازمة بحسب نشاطك."
-      : lang === "en" ? "Prepare for MISA investment registration in Saudi Arabia: steps, documents by investor type, and activity-specific approvals." : undefined)
+    ? { ar: "التسجيل الاستثماري لدى وزارة الاستثمار حل محل الترخيص السابق. تعرّف على خطوات التسجيل والمستندات والموافقات اللازمة بحسب نشاطك.",
+        en: "Prepare for MISA investment registration in Saudi Arabia: steps, documents by investor type, and activity-specific approvals.",
+        zh: "了解外国投资者向沙特投资部（MISA）办理投资登记的流程、不同投资者所需材料，以及因业务活动而异的审批要求。" }[lang]
     : service?.slug === "company-formation"
       ? { ar: "خطوات تأسيس شركة في السعودية للمستثمر الأجنبي: اختر بين شركة محلية وفرع أجنبي، وجهّز مستندات التأسيس، وتعرّف على ما بعد إصدار السجل.",
           en: "Compare a Saudi subsidiary and a foreign branch, prepare incorporation documents, and see what to do after commercial registration.",
