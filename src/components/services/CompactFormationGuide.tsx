@@ -1,0 +1,70 @@
+import { localizedPath } from "@/lib/site-language";
+import type { ServiceModel } from "@/lib/services/model";
+
+const summary = {
+  ar: {
+    steps: "كيف تبدأ؟", docs: "المستندات الأساسية", forms: "شركة أم فرع؟",
+    stepsContent: [
+      ["حدّد النشاط والشكل القانوني.", "اختر الكيان المناسب وتحقق من الموافقات الخاصة بالنشاط."],
+      ["ابدأ بالتسجيل الاستثماري.", "سجّل لدى وزارة الاستثمار إذا كان هذا المسار ينطبق عليك."],
+      ["قدّم طلب التأسيس.", "استخدم المركز السعودي للأعمال، ثم تابع الاعتمادات والفاتورة وإصدار السجل."],
+    ],
+    docItems: ["اسم الشركة ونشاطها وعنوانها.", "بيانات الشركاء والإدارة وعقد التأسيس أو النظام الأساس.", "شهادة التسجيل الاستثماري وموافقات النشاط، حسب الحالة."],
+    entity: "الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.",
+    fees: "لا توجد تكلفة موحّدة. افصل الرسوم الحكومية والتراخيص عن رأس المال وأتعاب الخدمات.",
+    more: "الشروط التفصيلية وحالات الفرع", feeDetails: "تفاصيل الرسوم", faq: "الأسئلة الشائعة", official: "دليل التسجيل الاستثماري", packages: "قارن الباقات", bank: "دليل فتح الحساب البنكي",
+  },
+  en: {
+    steps: "How to start", docs: "Key documents", forms: "Company or branch?",
+    stepsContent: [
+      ["Choose your activity and legal form.", "Check whether your activity needs extra approvals."],
+      ["Start with investment registration.", "Register with the Ministry of Investment if this route applies."],
+      ["Apply to incorporate.", "Use the Saudi Business Center, then follow approvals, the invoice and commercial registration."],
+    ],
+    docItems: ["Proposed company name, activity and address.", "Shareholder and management details and constitutional documents.", "Investment registration certificate and activity approvals, as applicable."],
+    entity: "A subsidiary is a separate entity. A branch carries on the parent company’s business and requires an authenticated resolution and the manager’s consent.",
+    fees: "There is no universal total. Separate government and licence fees, capital and professional fees.",
+    more: "Detailed requirements and foreign branches", feeDetails: "Fee details", faq: "Frequently asked questions", official: "Investment registration guide", packages: "Compare packages", bank: "Corporate bank account guide",
+  },
+  zh: {
+    steps: "如何开始？", docs: "主要文件", forms: "设立公司还是分支机构？",
+    stepsContent: [
+      ["选定业务和法律形式。", "核实该业务是否需要额外审批。"],
+      ["先办理投资登记。", "如适用，先向沙特投资部登记。"],
+      ["提交设立申请。", "通过沙特商务中心提交，并跟进审批、账单和商业登记。"],
+    ],
+    docItems: ["拟用公司名称、业务和地址。", "股东和管理层资料、公司章程。", "适用时，提供投资登记证及行业批准。"],
+    entity: "子公司是独立实体。分支机构开展母公司的业务，须提交经认证的决议和经理的同意。",
+    fees: "没有统一总价。应区分政府及许可费用、资本金与专业服务费。",
+    more: "详细要求与外国公司分支机构", feeDetails: "费用详情", faq: "常见问题", official: "投资登记指南", packages: "比较服务套餐", bank: "企业银行开户指南",
+  },
+};
+
+export default function CompactFormationGuide({ lang, guide, labels }: Pick<ServiceModel, "lang" | "guide" | "labels">) {
+  const c = summary[lang];
+  return <section className="investor-guide-body" data-compact-formation>
+    <h2 id="service-preparation">{c.steps}</h2>
+    <ol className="investor-preparation-list">
+      {c.stepsContent.map(([title, body], i) => <li className="detail-step" key={title}>
+        <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+        <div><strong>{title}</strong><p>{body}{i===1 && <> <a data-service-context="prepare" href={localizedPath(lang, "/services/misa-license")}>{c.official}</a></>}</p></div>
+      </li>)}
+    </ol>
+    <h2>{c.docs}</h2>
+    <ul className="list-disc ps-5">{c.docItems.map(item => <li key={item}>{item}</li>)}</ul>
+    <h2 id="service-insight">{c.forms}</h2>
+    <p>{c.entity}</p>
+    <details id="service-decisions" className="service-decision-checklist">
+      <summary>{c.more}</summary>
+      <ul className="list-disc ps-5">{guide.prepare.slice(1).map(step => <li key={step[lang]}>{step[lang]}</li>)}</ul>
+    </details>
+    <div className="guide-budget">
+      <h2 id="service-budget">{labels.budget}</h2>
+      <p>{c.fees} <a data-service-context="budget" href={localizedPath(lang, "/packages")}>{c.packages}</a></p>
+      <details><summary>{c.feeDetails}</summary><p>{guide.budget[lang]}</p></details>
+    </div>
+    <h2 id="service-question">{guide.q[lang]}</h2>
+    <p>{guide.a[lang]} <a data-service-context="answer" href={localizedPath(lang, "/services/corporate-banking")}>{c.bank}</a></p>
+    <p><a href={localizedPath(lang, "/faq")}>{c.faq}</a></p>
+  </section>;
+}
