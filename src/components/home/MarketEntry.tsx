@@ -12,7 +12,7 @@ export default function MarketEntry({lang}: Pick<HomeModel, "lang" | "t">) {
         </div>
         <div className="entry-intro-side">
           <span className="entry-index">01 / MARKET ENTRY</span>
-          <p>{lang === "ar" ? "تأسيس شركة جديدة، التوسع من الخارج، أو ترتيب المتطلبات التشغيلية: القرار الصحيح يبدأ بتحديد النشاط، صفة المستثمر، والجهات المختصة — قبل الالتزام بأي عرض أو جدول زمني." : lang === "zh" ? "无论是新设公司、跨境扩张还是运营准备，都应先明确业务活动、投资者身份及主管机构，再决定预算和时间安排。" : "Whether you are forming a new company, expanding from abroad or preparing to operate, first establish your activity, investor profile and regulatory route — before committing to a quote or timeline."}</p>
+          <p>{lang === "ar" ? "حدّد النشاط وصفة المستثمر والجهة المختصة قبل الالتزام بأي عرض أو مدة." : lang === "zh" ? "接受报价或确定时间前，先明确业务、投资者身份和主管机构。" : "Identify the activity, investor status and regulator before committing to a quote or timeline."}</p>
         </div>
       </section>
       <section className="entry-routes section-wrap" aria-labelledby="routes-title">

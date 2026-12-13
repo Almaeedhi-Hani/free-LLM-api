@@ -11,7 +11,7 @@ export default function EditorialPromise({lang, t}: Pick<HomeModel, "lang" | "t"
             <h2 id="promise-title">{lang === "ar" ? "المعلومة الجيدة لا تبيعك وعدًا.\nبل تمنحك وضوحًا." : lang === "zh" ? "可靠的信息不承诺结果。\n它带来清晰判断。" : "Good guidance makes no promises.\nIt gives you clarity."}</h2>
           </div>
           <div className="editorial-promise-copy">
-            <p>{lang === "ar" ? "لا نفترض أن كل نشاط متاح للتملك الكامل، أو أن جميع الطلبات تتبع المدة نفسها. نوضح ما يمكن التحقق منه، وما يحتاج مراجعة لدى الجهة المختصة، وما يعتمد على ظروف ملفك." : lang === "zh" ? "我们不会假设所有行业都允许外资全资持有，也不会承诺统一审批时限。我们区分可核实的信息、主管部门的要求和个案情况。" : "We do not assume every sector allows full foreign ownership or that every application follows the same timeline. We distinguish verifiable guidance from regulator-specific and case-specific decisions."}</p>
+            <p>{lang === "ar" ? "التملك الكامل والمدة يختلفان حسب النشاط والطلب. نفصل المعلومات الموثّقة عما تقرره الجهة المختصة لحالتك." : lang === "zh" ? "持股政策和审批时间因情况而异。我们区分可核实信息和主管部门的个案决定。" : "Ownership rules and timelines vary. We separate verified guidance from decisions the regulator makes on your case."}</p>
             <a href="#sources">{t.sources} <span aria-hidden="true"><ArrowUpRight /></span></a>
           </div>
         </div>
