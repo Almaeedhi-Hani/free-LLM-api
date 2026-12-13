@@ -1,0 +1,148 @@
+export type PublicCopyLocale = 'ar' | 'en' | 'zh';
+const fallback = {
+ ar: 'تختلف المتطلبات حسب الحالة. ابدأ بتحديد نشاطك والمرحلة التي وصلت إليها.',
+ en: 'Requirements vary by case. Start with your activity and current stage.',
+ zh: '具体要求因情况而异。请先确认拟开展的业务和当前办理阶段。',
+} as const;
+export const consultationLabel = {
+ ar: 'اطلب استشارة تناسب حالتك',
+ en: 'Ask an adviser about your next step',
+ zh: '咨询适合您的下一步',
+} as const;
+export const consultationPath = {ar: '/#contact', en: '/en#contact', zh: '/zh#contact'} as const;
+
+// A conservative text budget for narrow screens; word wrapping still respects font and language.
+const limit = {ar: 140, en: 144, zh: 59} as const;
+const lengths = (value: string) => Array.from(value).length;
+const clean = (value: string) => value.trim().replace(/\s+/g, ' ');
+const condition = /\d|[%٪]|\b(?:except|unless|only|if|not|cannot|without|varies|depends|approval|subject to|may|however|eligib)\b|(?:إلا|حسب|بحسب|باستثناء|شريطة|بشرط|عند|تختلف|لا |قد |يعتمد|الموافقات)|(?:除外|但|如果|须|视|不|审批|批准|可能|取决于)/i;
+const sensitiveOldCopy = /\bSAGIA\b|الهيئة العامة للاستثمار|沙特投资总局|沙特商业注册局/i;
+const registrationRenewal = /(?:تجديد|تحديث سنوي|renew|annual update|续期|续办|年度更新)/i;
+const registrationRejection = /(?:رفض|مرفوض|أخطاء|أخطاء|rejection|reject|mistakes|被拒|拒绝|常见错误)/i;
+const registrationDifference = /(?:الفرق|بدل|مقابل|different|difference|instead of|区别|差异|取代)/i;
+const registrationWhen = /(?:متى|هل يجب|هل يحتاج|لماذا|when does|do foreign investors need|why does|何时|是否需要|为什么)/i;
+const officialSite = /(?:المصدر الرسمي|موقع رسمي|تحقق.{0,22}موقع|official (?:website|source|government)|verify.{0,20}website|官方来源|政府网站)/i;
+const fee = /(?:رسوم|التكلفة|الأتعاب|الأسعار|price|fees?|cost|capital|费用|价格|资本)/i;
+const bank = /(?:حساب.{0,12}بن|فتح الحساب|مصرف|حساب.{0,12}شرك|bank|开户|银行)/i;
+const entity = /(?:ت[أا]سيس|شركة|شركات|سجل تجاري|compan|incorporat|设立|公司|商业登记)/i;
+const registration = /(?:misa|sagia|وزارة الاستثمار|تسجيل الاستثماري|ترخيص الاستثمار|رخصة الاستثمار|investment (?:registration|licen[cs])|投资登记|投资许可|投资部)/i;
+const formation = {
+ ar: 'إذا انطبق مسار التسجيل الاستثماري، سجّل لدى وزارة الاستثمار أولًا، ثم قدّم طلب التأسيس عبر المركز السعودي للأعمال. الموافقات حسب النشاط.',
+ en: 'If investment registration applies, register with MISA first, then apply through the Saudi Business Center. Approvals vary by activity.',
+ zh: '适用投资登记时，先向沙特投资部登记，再通过沙特商务中心申请设立公司。所需审批因业务而异。',
+} as const;
+const registrationAnswer = {
+ ar: 'راجع مسار التسجيل الاستثماري لدى وزارة الاستثمار. المستندات والموافقات الإضافية تعتمد على النشاط وصفة المستثمر.',
+ en: 'Check the Ministry of Investment’s registration route. Documents and any extra approvals depend on your activity and investor profile.',
+ zh: '请查阅沙特投资部的投资登记流程。所需文件和额外审批取决于业务和投资者身份。',
+} as const;
+const banking = {
+ ar: 'جهّز وثائق الشركة والمفوّضين والمستفيد الحقيقي. تختلف المتطلبات حسب وضع الشركة وسياسة البنك، ولا يُضمن فتح الحساب.',
+ en: 'Prepare company, signatory and beneficial ownership records. Requirements depend on company status and the bank; approval is not guaranteed.',
+ zh: '准备公司、授权签字人和实际受益人资料。要求取决于公司情况和银行政策，开户不保证获批。',
+} as const;
+const fees = {
+ ar: 'الأتعاب المهنية منفصلة عن الرسوم الحكومية والضرائب ورأس المال. يعتمد الإجمالي على النشاط ونطاق العمل والمستندات المطلوبة.',
+ en: 'Professional fees are separate from government fees, taxes and capital. The total depends on activity, scope and required documents.',
+ zh: '专业费用与政府规费、税费和资本金分开。总额取决于业务、服务范围和所需文件。',
+} as const;
+
+/** Keep complete statements only: never chop a sentence or present a lead without its conditions. */
+export function concisePublicText(value: string, lang: PublicCopyLocale): string {
+ const text = clean(value);
+ if (!text) return '';
+ if (sensitiveOldCopy.test(text)) return fallback[lang];
+ if (lengths(text) <= limit[lang]) return text;
+ // Use identical splitting during server rendering and hydration, including older mobile clients.
+ const sentences = text.replace(/([!?؟。！？]|\.(?=\s|$))\s*/g, '$1\n').split('\n').map(s => s.trim()).filter(Boolean);
+ const first = sentences[0];
+ if (!first || lengths(first) > limit[lang] || !/[.!?؟。！？]$/.test(first)) return fallback[lang];
+ let kept = first;
+ for (const next of sentences.slice(1)) {
+  if (lengths(kept + ' ' + next) <= limit[lang]) {
+   if (/[.!?؟。！？]$/.test(next)) kept += ' ' + next;
+   else if (condition.test(next)) return fallback[lang];
+  } else if (condition.test(next)) return fallback[lang];
+  else break;
+ }
+ if (sentences.some(s => !kept.includes(s) && condition.test(s))) return fallback[lang];
+ return kept;
+}
+
+
+const documentQuestion = /(?:مستند|وثائق|وثيقة|عقد التأسيس|document|paperwork|articles of association|资料|文件|章程)/i;
+const timingQuestion = /(?:كم يستغرق|كم تستغرق|المدة|مدة |معالجة|how long|timeline|processing time|多久|多长时间|时长)/i;
+const chooseProvider = /(?:كيف يقارن|كيف أختار|مقدّم.?الخدم|مقدمي الخدم|choose.{0,20}(?:provider|adviser)|compar.{0,35}(?:services|providers)|选择.{0,15}(?:服务|机构)|比较.{0,10}服务)/i;
+const prepareQuestion = /(?:الاستعداد|قبل التقديم|قبل الت[أا]سيس|ما الذي يجب|planning|prepare|before apply|before forming|前.{0,8}(?:确认|准备)|提前)/i;
+const typeQuestion = /(?:الشكل القانوني|أنواع الشركات|فرع|شركة تابعة|entity type|legal structure|subsidiary|branch|法律形式|分支|子公司|公司类型)/i;
+const ownershipQuestion = /(?:تملك|ملكية|ملكيه|شريك سعودي|ownership|foreign shareholder|local partner|外资持股|所有权|外资全资|沙特合伙人)/i;
+const inPerson = /(?:حضور|عن بعد|remotely|in.person|attend|presence|到场|远程|亲自)/i;
+const nonResident = /(?:غير مقيم|غير مقيمة|دون سجل|بدون سجل|non.residen|without.{0,18}(?:commercial registration|saudi registration)|非居民|没有.{0,8}(?:商业登记|商登记))/i;
+const residency = /(?:إقامة مميزة|الإقامة المميزة|premium residenc|高级居留)/i;
+const contract = /(?:عقود|تصديق|توثيق|contract|notari|合同|公证|认证)/i;
+const fund = /(?:صندوق استثماري|صناديق الاستثمار|investment fund|投资基金)/i;
+const briefs = {
+ formationDocs: {ar:'جهّز بيانات النشاط والشركاء والإدارة والعنوان وعقد التأسيس، وشهادة التسجيل والموافقات عند انطباقها.',en:'Prepare activity, shareholder, management and address details, constitutional documents, and applicable registration and approvals.',zh:'准备业务、股东、管理层及地址资料和公司章程，并按适用要求提供投资登记证及审批文件。'},
+ formationPlan: {ar:'حدّد النشاط والشكل القانوني والملكية قبل تجهيز المستندات. تحقّق من مسار التسجيل والموافقات الخاصة بالنشاط.',en:'Choose the activity, entity and ownership before preparing paperwork. Confirm the registration route and activity-specific approvals.',zh:'先确定业务、实体形式和所有权，再准备文件，并核实投资登记流程及行业审批要求。'},
+ entity: {ar:'الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.',en:'A subsidiary is a separate entity. A branch operates the parent’s business and needs an authenticated resolution and manager consent.',zh:'子公司是独立实体。分支机构开展母公司的业务，须有经认证的决议及经理同意。'},
+ ownership: {ar:'قد يُتاح التملك الأجنبي الكامل حسب النشاط. بعض الأنشطة مستثناة أو مقيّدة ولها موافقات خاصة.',en:'Full foreign ownership can be available by activity. Excluded or restricted activities and sector requirements still apply.',zh:'是否可由外资全资持有取决于具体业务。部分业务受限制、排除或须经行业审批。'},
+ compare: {ar:'قارن نطاق العمل المكتوب ومسؤولية التقديم. اطلب تفصيل الأتعاب والرسوم الحكومية والتوثيق والترجمة قبل الاتفاق.',en:'Compare written scope, who files the application, and what’s excluded. Ask for itemized professional and third-party costs.',zh:'比较书面服务范围、申请提交责任及不包含的事项；签约前索取专业费用和第三方支出的明细。'},
+ registrationDocs: {ar:'ابدأ بتحديد نشاطك وصفة المستثمر، ثم راجع قائمة المستندات والموافقات لمسارك في منصة وزارة الاستثمار.',en:'Identify the activity and investor profile, then match your documents and any extra approvals to the MISA registration route.',zh:'先确认业务及投资者身份，再按投资部适用的登记流程核对文件和额外审批。'},
+ registrationSteps: {ar:'حدّد النشاط وصفة المستثمر، ثم قدّم طلب التسجيل عبر وزارة الاستثمار. بعده تابع التأسيس والموافقات اللازمة حسب النشاط.',en:'Choose the activity and investor profile, then apply through MISA. Incorporation and any sector approvals follow separately.',zh:'确认业务及投资者身份后，向沙特投资部提交登记。设立公司及行业审批需另行办理。'},
+ registrationWhy: {ar:'التسجيل الاستثماري يسبق مزاولة الاستثمار عند انطباقه. الأوراق المالية الخاضعة لنظام السوق المالية مستثناة.',en:'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.',zh:'适用时须在开展投资前办理登记。受《资本市场法》管辖的证券投资除外。'},
+ registrationDifference: {ar:'التسجيل الاستثماري لدى وزارة الاستثمار خطوة مستقلة عن السجل التجاري، الذي يصدر بعد إجراءات تأسيس الشركة.',en:'MISA investment registration is separate from commercial registration, which follows the incorporation process.',zh:'投资部的投资登记与商业登记不同；商业登记在完成公司设立手续后取得。'},
+ registrationRenewal: {ar:'راجع حالة تسجيلك ومسار التحديث السنوي لدى وزارة الاستثمار. حدّث بيانات المنشأة وجهّز المستندات التي تطلبها المنصة.',en:'Check your registration and annual-update route with MISA. Update company details and prepare documents requested by the portal.',zh:'向投资部核实登记状态及年度更新流程，更新企业资料并按平台提示准备文件。'},
+ registrationRejection: {ar:'طابق بيانات النشاط والملكية مع المستندات، وتحقّق من المطلوب لكل مسار. للطلب المرفوض، ابدأ بملاحظة الجهة في المنصة.',en:'Check that activity and ownership match the supporting documents. If rejected, start with the authority’s note in the portal.',zh:'核对业务和所有权信息是否与支持文件一致。申请被拒时，先查看主管部门在平台中的说明。'},
+ officialSite: {ar:'ابدأ من موقع وزارة الاستثمار الرسمي وقارن الرابط والمستندات بالمنشور هناك، لا بملخصات الأطراف الأخرى.',en:'Start from the Ministry of Investment’s official website. Verify links and requirements there rather than relying on third-party summaries.',zh:'从沙特投资部官方网站进入，并在那里确认链接和要求，不要仅依赖第三方摘要。'},
+ registrationCheck: {ar:'راجع متطلبات وزارة الاستثمار قبل التقديم. تحقّق من قائمة النشاط والموافقات الإضافية وحدّث مستنداتك وفق المسار المعتمد.',en:'Check the Ministry of Investment’s current activity requirements before applying, including the document list and any extra approvals.',zh:'提交前查阅沙特投资部的最新业务要求，核对文件清单和适用的额外审批。'},
+ inPerson: {ar:'يعتمد الحضور على سياسة البنك والتحقق من المفوّضين. اسأل البنك عن خيارات التحقق قبل تحديد موعدك.',en:'Whether you must attend depends on the bank’s signatory checks. Ask the bank how it verifies identities before booking.',zh:'是否需要到场取决于银行对授权签字人的核验要求。预约前向银行确认可用的核验方式。'},
+ nonResident: {ar:'قد ينطبق مسار خاص على شركة غير مقيمة لديها عقد أو مشروع سعودي. راجع البنك لمتطلبات الأهلية والمستندات.',en:'A non-resident company with a Saudi contract or project may have a specific route. Confirm eligibility and documents with the bank.',zh:'持有沙特合同或项目的非居民公司可能有特定开户路径。请向银行确认资格及文件。'},
+ timing: {ar:'المدة تختلف حسب الجهة والنشاط واكتمال الملف. تحقّق من المدة الرسمية لمسارك قبل الالتزام بموعد.',en:'Timing depends on the authority, activity and completeness of the application. Check the official timeframe for your route.',zh:'办理时间取决于主管部门、业务和申请材料是否齐全。请核对适用流程的官方办理时间。'},
+ residency: {ar:'للإقامة المميزة منتجات بشروط مختلفة. راجع شروط المنتج المناسب لك؛ الاستثمار أو تأسيس الشركة لا يضمن الأهلية.',en:'Premium Residency has several products with different conditions. Investing or forming a company does not guarantee eligibility.',zh:'高级居留有多类产品，条件各异。投资或设立公司不保证符合资格，请核实适用产品的要求。'},
+ contracts: {ar:'حدّد الوثيقة والأطراف والغرض منها. راجع الحاجة إلى الترجمة أو التصديق مع مختص مؤهل قبل التقديم.',en:'Identify the document, signers and purpose. Confirm translation or authentication needs with a qualified adviser before submission.',zh:'明确文件、签署人和用途。提交前请合格顾问核查是否需要翻译或认证。'},
+ funds: {ar:'حدّد نوع الصندوق ومن سيديره أولًا. تختلف المتطلبات حسب الهيكل والنشاط والجهة المختصة.',en:'Start with the type of fund and who will manage it. Requirements depend on the structure, activity and relevant authority.',zh:'先确定基金类型和管理人。具体要求取决于基金结构、业务和主管部门。'},
+} as const;
+
+/** Use a conservative, verified route-specific answer if the stored prose cannot be safely shortened. */
+export function conciseFaqAnswer(question: string, value: string, lang: PublicCopyLocale): string {
+ const text = clean(value);
+ const unsafeRegistration = sensitiveOldCopy.test(text) || (registration.test(question + ' ' + text) && /(?:الحصول على|استخراج|تقديم طلب.{0,22})(?:\s+رخصة|\s+ترخيص)|\b(?:obtain|secure|apply for|must get)\b.{0,42}\b(?:misa|investment) licen[cs]|(?:办理|获得|申请).{0,9}投资许可/i.test(text));
+ const concise = unsafeRegistration ? fallback[lang] : concisePublicText(value, lang);
+ if (bank.test(question) && inPerson.test(question)) return briefs.inPerson[lang];
+ if (concise !== fallback[lang] && !(fee.test(question) && concise !== text)) return concise;
+ if (chooseProvider.test(question)) return briefs.compare[lang];
+ if (fee.test(question)) return fees[lang];
+ if (timingQuestion.test(question)) return briefs.timing[lang];
+ if (bank.test(question)) return nonResident.test(question) ? briefs.nonResident[lang] : banking[lang];
+ if (residency.test(question)) return briefs.residency[lang];
+ if (fund.test(question)) return briefs.funds[lang];
+ if (registration.test(question)) {
+  if (officialSite.test(question)) return briefs.officialSite[lang];
+  if (registrationRejection.test(question)) return briefs.registrationRejection[lang];
+  if (registrationRenewal.test(question)) return briefs.registrationRenewal[lang];
+  if (registrationDifference.test(question) && entity.test(question)) return briefs.registrationDifference[lang];
+  if (registrationWhen.test(question)) return briefs.registrationWhy[lang];
+  if (documentQuestion.test(question)) return briefs.registrationDocs[lang];
+  if (prepareQuestion.test(question)) return briefs.registrationCheck[lang];
+  if (/(?:خطوات|إجراءات|كيف|steps?|process|how|流程|步骤|如何)/i.test(question)) return briefs.registrationSteps[lang];
+  return registrationAnswer[lang];
+ }
+ if (entity.test(question)) {
+  if (documentQuestion.test(question)) return briefs.formationDocs[lang];
+  if (ownershipQuestion.test(question)) return briefs.ownership[lang];
+  if (typeQuestion.test(question)) return briefs.entity[lang];
+  if (prepareQuestion.test(question)) return briefs.formationPlan[lang];
+  return formation[lang];
+ }
+ if (contract.test(question)) return briefs.contracts[lang];
+ return fallback[lang];
+}
+
+/** A short public guide section keeps its own wording; a risky/oversized block uses the closest checked topic summary. */
+export function conciseInsightText(value: string, articleTitle: string, sectionTitle: string, lang: PublicCopyLocale): string {
+ const compact = concisePublicText(value,lang);
+ if (compact && compact !== fallback[lang]) return compact;
+ // The section heading is the narrower intent, but the article title identifies the service.
+ const context = sectionTitle + ' ' + articleTitle;
+ return conciseFaqAnswer(context, value, lang);
+}
