@@ -1,3 +1,4 @@
+import SourceReviewDate from "@/components/SourceReviewDate";
 import FaqExplorer from '@/components/FaqExplorer';
 import {localizedPath} from "@/lib/site-language";
 import LegacyFaqAnchor from "@/components/LegacyFaqAnchor";
@@ -30,7 +31,7 @@ export default function SourcesSection({lang, t, content, faqItems, allFaqs}: Pi
               <span><ArrowUpRight /></span>
             </a>
           ))}
-          <small>{t.verified}</small>
+          <SourceReviewDate lang={lang} scope="home" />
         </aside>
       </section>
       {lang === "ar" && content.goldenParagraph && (
