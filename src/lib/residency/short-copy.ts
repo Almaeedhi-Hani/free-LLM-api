@@ -17,8 +17,18 @@ const eligibility:Record<string,LocalizedLines>={
   },
   property:{
     ar:["عقار سكني قائم بقيمة 4 ملايين ريال على الأقل: ملكية أو انتفاع دون رهن.","أو وحدة على الخارطة بالقيمة نفسها من مطوّر معتمد. ادفع مليون ريال أو 10%، أيهما أعلى، دون تمويل عقاري أو رهن.","تستمر الإقامة ما دامت شروط العقار مستوفاة."],
-    en:["Existing home: ownership or usufruct worth at least SAR 4 million, with no mortgage.","Or an off-plan home of that value from an approved developer. Pay SAR 1 million or 10%, whichever is higher, without mortgage financing or a pledge.","Continued property eligibility is required."],
+    en:["Existing home: ownership or usufruct worth at least SAR 4 million, with no mortgage.","Or an off-plan home of that value from an approved developer.","Pay SAR 1 million or 10%, whichever is higher, without mortgage financing or a pledge.","Continued property eligibility is required."],
     zh:["现房住宅价值至少400万里亚尔，有所有权或用益权且无抵押。","或购买同价位的认可开发商期房；已支付至少100万里亚尔或10%（取较高者），无按揭融资或抵押。","须持续符合房产资格条件。"],
+  },
+  exceptional:{
+    ar:["للباحثين والكفاءات الصحية والعلمية والتنفيذيين.","تختلف شروط عقد العمل والأجر والخبرة والمؤهلات والتوصية بحسب المسار."],
+    en:["For researchers, healthcare and science specialists, and executives.","Check employment, pay, experience, qualifications and recommendation criteria for your track."],
+    zh:["面向研究人员、医疗和科研专业人士及高管。","劳动合同、薪酬、经验、资质和推荐条件因类别而异。"],
+  },
+  gifted:{
+    ar:["موهبة أو إنجاز مؤهل في الثقافة أو الرياضة.","يلزم إثبات القدرة المالية وتوصية الجهة المختصة وفق المسار."],
+    en:["Qualifying talent or achievement in culture or sport.","Show financial capacity and the relevant authority’s recommendation for your track."],
+    zh:["具备符合条件的文化或体育才能或成就。","须证明财务能力，并提供相应主管机构的推荐。"],
   },
 };
 export function residencyEligibilityLines(product:Product,lang:Locale):readonly string[] {
