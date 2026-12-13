@@ -5,7 +5,7 @@ const ts=require('typescript');
 const source=fs.readFileSync('src/lib/concise-public-text.ts','utf8');
 const mod={exports:{}};
 new Function('exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod.exports);
-const {concisePublicText,conciseFaqAnswer,consultationPath}=mod.exports;
+const {concisePublicText,conciseFaqAnswer,conciseInsightText,consultationPath}=mod.exports;
 assert.equal(concisePublicText('تختلف الشروط بحسب النشاط.','ar'),'تختلف الشروط بحسب النشاط.');
 assert.equal(concisePublicText('Requirements depend on your activity.','en'),'Requirements depend on your activity.');
 assert.equal(concisePublicText('具体要求因情况而异。','zh'),'具体要求因情况而异。');
@@ -25,4 +25,10 @@ for(const file of ['src/app/faq/page.tsx','src/components/FaqExplorer.tsx']){
  const text=fs.readFileSync(file,'utf8');
  assert(text.includes('conciseFaqAnswer(e.q,e.a,lang)'),'FAQ view and structured answers share the formatter: '+file);
 }
+assert.match(conciseInsightText('Start your application at SAGIA.','Saudi foreign investor company documents','', 'en'),/constitutional documents/);
+const insight=fs.readFileSync('src/app/insights/[slug]/page.tsx','utf8');
+assert(insight.indexOf('data-insight-brief') < insight.indexOf('data-insight-consult'));
+assert(insight.indexOf('data-insight-consult') < insight.indexOf('data-insight-details'));
+assert(insight.includes('fullGuide?<details data-insight-details><summary>'));
+assert(!insight.includes('<ContextualFaq'));
 console.log('PASS concise AR/EN/ZH paragraphs, safety-critical caveats, FAQ parity and consultation paths');

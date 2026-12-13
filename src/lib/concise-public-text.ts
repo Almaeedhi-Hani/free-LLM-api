@@ -137,3 +137,12 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
  if (contract.test(question)) return briefs.contracts[lang];
  return fallback[lang];
 }
+
+/** A short public guide section keeps its own wording; a risky/oversized block uses the closest checked topic summary. */
+export function conciseInsightText(value: string, articleTitle: string, sectionTitle: string, lang: PublicCopyLocale): string {
+ const compact = concisePublicText(value,lang);
+ if (compact && compact !== fallback[lang]) return compact;
+ // The section heading is the narrower intent, but the article title identifies the service.
+ const context = sectionTitle + ' ' + articleTitle;
+ return conciseFaqAnswer(context, value, lang);
+}
