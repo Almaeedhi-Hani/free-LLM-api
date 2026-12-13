@@ -17,6 +17,20 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
   try{
    const home=await page.goto(base+(prefix||'/'),{waitUntil:'domcontentloaded',timeout:90000});
    assert.equal(home.status(),200,prefix||'/');
+   const homeSchema=(await page.locator('script[type="application/ld+json"]').allTextContents())
+    .flatMap(json=>{const data=JSON.parse(json);return data['@graph']||[data]});
+   const website=homeSchema.filter(node=>node['@type']==='WebSite');
+   const collection=homeSchema.find(node=>node['@type']==='CollectionPage');
+   const canonical=new URL(await page.locator('link[rel="canonical"]').getAttribute('href'));
+   const rootId=canonical.origin+'/#website';
+   assert.equal(website.length,lang.id==='ar'?1:0,'one root site identity, no competing locale declaration');
+   assert.equal(collection.isPartOf['@id'],rootId);
+   assert.equal(collection.inLanguage,lang.id==='zh'?'zh-Hans':lang.id);
+   if(lang.id==='ar'){
+    assert.equal(website[0]['@id'],rootId);
+    assert.equal(website[0].url,canonical.origin);
+    assert.equal(website[0].name,collection.name);
+   }
    const journeyCards=await page.locator('.entry-route-card').evaluateAll(cards=>cards.map(a=>a.getAttribute('href')));
    assert.deepEqual(journeyCards,['misa-license','company-formation','corporate-banking'].map(slug=>prefix+'/services/'+slug+'#service-preparation'));
    for(const slug of slugs){
