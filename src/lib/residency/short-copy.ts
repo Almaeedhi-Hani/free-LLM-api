@@ -1,4 +1,4 @@
-import {products} from "@/lib/premium-residency-content";
+import type {products} from "../premium-residency-content";
 
 type Locale="ar"|"en"|"zh";
 type Product=(typeof products)[number];
@@ -45,3 +45,31 @@ export const residencySupportSummary:LocalizedLines={
   en:["Ask an adviser about your route, documents and the support available before you commit.","Professional fees are separate. We are not the Center and cannot guarantee approval."],
   zh:["签约前与顾问讨论适合的路径、文件准备和可提供的支持。","专业服务另收费。我们不是高级居留中心，也不保证获批。"],
 };
+
+/** Keep mandated conditions intact, but present detailed checklist clauses in small groups. */
+export function residencyDetailParts(value:string,lang:Locale):string[] {
+  const max=lang==="zh"?37:lang==="ar"?89:94;
+  const parts:string[]=[];
+  let rest=value.trim();
+  while(rest.length>max){
+    let sentence=0,clause=0,word=0;
+    for(let i=1;i<=max;i++){
+      const c=rest[i-1];
+      const usable=i>=Math.floor(max*.49);
+      if(!usable) continue;
+      if(/[.!?。！？]/.test(c)&&!(c==="."&&/\d/.test(rest[i-2]??"")&&/\d/.test(rest[i]??""))) sentence=i;
+      if(/[,;:،؛，、；：]/.test(c)&&!(/\d/.test(rest[i-2]??"")&&/\d/.test(rest[i]??""))) clause=i;
+      if(/\s/.test(c)) word=i;
+    }
+    let cut=sentence||clause||word||(lang==="zh"?max:rest.indexOf(" ",max));
+    // Keep an amount such as 4,000,000 or 10% together at an unspaced CJK boundary.
+    if(lang==="zh"&&!sentence&&!clause&&!word){
+      while(cut>0&&/[0-9,.%]/.test(rest[cut-1])&&/[0-9,.%]/.test(rest[cut]))cut--;
+    }
+    if(cut<=0)break;
+    parts.push(rest.slice(0,cut).trim());
+    rest=rest.slice(cut).trim();
+  }
+  if(rest)parts.push(rest);
+  return parts;
+}
