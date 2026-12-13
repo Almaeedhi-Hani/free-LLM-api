@@ -32,8 +32,15 @@ export function serviceGuideLabels(slug: string, lang: keyof Text) {
   if (slug === "misa-license" && lang === "en") return {
     ...base, prepare: "Documents by investor type", insight: "What happens after registration?",
   };
-  if (slug === "corporate-banking" && lang === "en") return {
-    ...base, prepare: "Corporate bank account documents", insight: "Account opening by company type",
+  if (slug === "corporate-banking") return {
+    ...base,
+    prepare: { ar: "مستندات فتح حساب بنكي للشركات", en: "Corporate bank account documents", zh: "企业银行开户所需材料" }[lang],
+    insight: { ar: "فتح الحساب للشركات المقيمة وغير المقيمة", en: "Account opening for resident and non-resident companies", zh: "居民公司与非居民公司开户的区别" }[lang],
+  };
+  if (slug === "company-formation") return {
+    ...base,
+    prepare: { ar: "خطوات ومستندات تأسيس شركة للمستثمر الأجنبي", en: "Company formation steps and documents for foreign investors", zh: "外国投资者设立公司的步骤与材料" }[lang],
+    insight: { ar: "شركة سعودية تابعة أم فرع لشركة أجنبية؟", en: "Saudi subsidiary or foreign branch?", zh: "选择沙特子公司还是外国公司分支机构？" }[lang],
   };
   return base;
 }
@@ -227,14 +234,14 @@ export const guides: Record<
       zh: "向银行核实最低余额、账户、转账及数字服务费用。银行费用及任何适用的政府收费与咨询和材料准备服务费分开。材料齐全不能替代合规审查；最终由银行决定，不保证批准或开户时间。",
     },
     q: {
-      ar: "هل يمكن ضمان فتح الحساب عن بُعد؟",
-      en: "Can remote account opening be guaranteed?",
-      zh: "能否保证远程开户？",
+      ar: "هل يمكن فتح حساب لشركة أجنبية دون سجل تجاري سعودي؟",
+      en: "Can a foreign company open a Saudi bank account without a Saudi commercial registration?",
+      zh: "外国公司没有沙特商业登记，能否在沙特开户？",
     },
     a: {
-      ar: "لا؛ التحقق من المفوضين والحضور أو القنوات الإلكترونية يخضع لنوع الكيان ومتطلبات البنك.",
-      en: "No. Signatory verification, attendance and digital options depend on the entity and the bank’s requirements.",
-      zh: "不能。签字人核验、到场及线上渠道取决于实体类型和银行要求。",
+      ar: "لا تفترض أن السجل الأجنبي يكفي. إذا كانت الشركة قائمة في السعودية، ابدأ بقائمة مستندات الشركات المقيمة. وإذا لم يكن لها كيان مسجل في المملكة لكن لديها عقد أو مشروع فيها، اسأل البنك عن المسار الخاص بالعقد ومدته. وبدون عقد أو مشروع، تخضع الشركات غير الخليجية وغير المصرفية غير المقيمة لقيود واستثناءات محددة. تحقق من الأهلية ومتطلبات الحضور قبل إرسال أي مستندات.",
+      en: "Do not assume a foreign registration is enough. For a company established in Saudi Arabia, start with the resident-company checklist. If the company has no Saudi establishment but has a contract or project in the Kingdom, ask the bank about the project route and its duration. Without a Saudi contract or project, non-GCC non-bank companies face specific restrictions and exceptions. Confirm eligibility and attendance requirements before sending documents.",
+      zh: "境外登记文件不一定足够。已在沙特设立的公司，可先查看居民公司材料清单。未在沙特设立实体、但在当地有合同或项目的公司，应向银行咨询项目开户途径及期限。在沙特无合同或项目的非海合会、非银行公司受专门限制及例外条款约束。提交文件前，请向银行确认资格及到场要求。",
     },
     references: [
       {
