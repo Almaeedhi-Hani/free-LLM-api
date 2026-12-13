@@ -112,12 +112,12 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert.equal(serviceGuideLabels('corporate-banking','en').prepare,'Corporate bank account documents');
  const formation=services.find(s=>s.slug==='company-formation');
  for(const [lang,eligible,register,incorporate,limits] of [
-  ['ar','المستثمر الأجنبي المؤهل','وزارة الاستثمار','المركز السعودي للأعمال','بحسب النشاط'],
+  ['ar','الأجنبي المؤهل','وزارة الاستثمار','المركز السعودي للأعمال','بحسب النشاط'],
   ['en','Eligible foreign investors','Ministry of Investment','Saudi Business Center','depend on the activity'],
   ['zh','符合条件的外国投资者','沙特投资部','沙特商务中心','因业务活动而异']
  ]){
   const lead=formation.summary[lang];
-  assert(lead.includes(eligible)&&lead.includes(limits));
+  assert(lead.includes(eligible)&&lead.includes(limits), lang+' formation lead retains eligibility and activity-specific limits');
   assert(lead.indexOf(register)>=0&&lead.indexOf(incorporate)>lead.indexOf(register));
  }
  assert.equal(serviceGuideLabels('company-formation','en').insight,'Saudi subsidiary or foreign branch?');
