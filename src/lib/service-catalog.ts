@@ -36,9 +36,9 @@ export const services: {
     source: sources.company,
     title: { ar: "تأسيس الشركات", en: "Company formation", zh: "公司设立" },
     summary: {
-      ar: "اختر الشكل القانوني المناسب، ثم استكمل التأسيس عبر المركز السعودي للأعمال. التسجيل الاستثماري والموافقات القطاعية يرتبطان بالنشاط وصفة المستثمر.",
-      en: "Choose an appropriate legal form and complete incorporation through the Saudi Business Center. Investment registration and sector approvals depend on the activity and investor category.",
-      zh: "选择合适的法律形式，通过沙特商务中心办理公司设立。投资登记及行业批准取决于业务活动和投资者类别。",
+      ar: "يمكن للمستثمر الأجنبي المؤهل تأسيس شركة في السعودية. في مسار التأسيس بشهادة تسجيل الاستثمار، ابدأ بالتسجيل لدى وزارة الاستثمار، ثم قدّم طلب التأسيس عبر المركز السعودي للأعمال. شروط التملك والموافقات اللازمة تختلف بحسب النشاط.",
+      en: "Eligible foreign investors can form a company in Saudi Arabia. For the investment registration certificate route, first register with the Ministry of Investment (MISA), then apply for incorporation through the Saudi Business Center. Ownership conditions and required approvals depend on the activity.",
+      zh: "符合条件的外国投资者可以在沙特设立公司。若通过投资登记证办理设立，请先向沙特投资部办理投资登记，再通过沙特商务中心提交公司设立申请。持股条件及所需批准因业务活动而异。",
     },
   },
   {
