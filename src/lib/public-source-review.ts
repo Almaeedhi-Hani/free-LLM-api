@@ -73,7 +73,7 @@ export function createPublicSourceReviewer(
     const start = now();
     const day = riyadhReviewDay(start);
     const refs = scope === "home"
-      ? Object.values(publicReviewReferences)
+      ? [publicReviewReferences['misa-license'], publicReviewReferences['corporate-banking']]
       : Object.prototype.hasOwnProperty.call(publicReviewReferences, scope) ? [publicReviewReferences[scope as ReviewScope]] : [];
     if (!refs.length) return originalReview;
     const old = states.get(scope);
