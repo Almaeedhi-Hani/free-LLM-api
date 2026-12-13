@@ -8,10 +8,11 @@ import {residencyContentReviewedAt} from "@/lib/premium-residency-content";
 export const dynamic = "force-dynamic";
 // The shared public HTML and localized knowledge copy were revised on this date.
 const copyRevision='2026-12-05';
-// Significant public service copy shipped in #531 and #532, in all three locales.
+// Verified production publication times for material, shared service revisions.
 const serviceCopyRevisions: Record<string, string> = {
-  "/services/company-formation": "2026-12-13T02:07:26Z",
-  "/services/corporate-banking": "2026-12-13T02:33:03Z",
+  "/services/misa-license": "2026-12-13T03:36:09.085Z", // #536: official registration checklist source
+  "/services/company-formation": "2026-12-13T02:07:26Z", // #531
+  "/services/corporate-banking": "2026-12-13T07:04:41.677Z", // #541: scoped SAMA 300.2.2 answer
 };
 function latest(values: (string | undefined)[]): string {
   let best: { value: string; epoch: number } | undefined;
