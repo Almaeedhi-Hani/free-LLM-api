@@ -131,6 +131,11 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
   assert(bank.a[lang].includes(registered)&&bank.a[lang].includes(project));
  }
  assert(bank.references.some(r=>r.url==='https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons'));
+ for(const [lang,account,exception] of [['ar','حساب أعمال عادي','الحسابات الوسيطة'],['en','ordinary business account','intermediary accounts'],['zh','普通企业账户','中介账户']]){
+  assert(bank.a[lang].includes('300.2.2')&&bank.a[lang].includes(account)&&bank.a[lang].includes(exception),lang+' has the scoped no-project answer');
+ }
+ assert(bank.references.some(r=>r.url==='https://rulebook.sama.gov.sa/en/30022-non-resident-non-banking-non-gcc-companies-and-businesses-no-contracts-or-projects-saudi'));
+ assert(bank.references.some(r=>r.url==='https://rulebook.sama.gov.sa/en/30023-non-resident-and-non-banking-companies-and-businesses-contracts-or-projects-saudi-arabia'));
  assert(guide.references.some(r=>r.url==='https://misa.gov.sa/sla/'));
  assert(guide.budget.ar.includes('ليست ضمانًا')&&guide.budget.en.includes('not a guarantee')&&guide.budget.zh.includes('并不保证'));
  console.log('PASS multilingual service search headings, banking eligibility distinctions and existing MISA SLA');
