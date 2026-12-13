@@ -35,7 +35,10 @@ export default function ServiceNextStep({lang,t,contact,slug}:Pick<ServiceModel,
           <p>{brief?.[lang] ?? (lang === "ar" ? "شاركنا نشاطك وجنسية المستثمر والمرحلة الحالية لتحديد نقاط التحقق قبل بدء الإجراءات." : lang === "zh" ? "提供业务活动、投资者国籍及当前阶段，明确申请前需核实的事项。" : "Share your activity, investor nationality and current stage to identify the checks needed before you proceed.")}</p>
         </div>
         <div className="investor-next-actions">{whatsapp&&<a className="action-primary" href={whatsapp} target="_blank" rel="noopener noreferrer">{service ? channelLabel : t.contact} <ArrowUpRight /></a>}
-        <DiscoveryLink icon="comparison" href={localizedPath(lang, "/packages")+"?from="+encodeURIComponent(localizedPath(lang,"/services/"+slug))} title={lang==="ar"?"قارن باقات التأسيس والأسعار":lang==="zh"?"比较设立套餐与费用":"Compare formation packages and fees"}/></div>
+        {slug==="corporate-banking"
+          ? <DiscoveryLink icon="bank" href="#service-budget" title={lang==="ar"?"ما الرسوم التي تسأل عنها البنك؟":lang==="zh"?"需要向银行确认哪些账户费用？":"What account fees should you ask about?"}/>
+          : <DiscoveryLink icon="comparison" href={localizedPath(lang, "/packages")+"?from="+encodeURIComponent(localizedPath(lang,"/services/"+slug))} title={lang==="ar"?"قارن باقات التأسيس والأسعار":lang==="zh"?"比较设立套餐与费用":"Compare formation packages and fees"}/>}
+        </div>
       </div>
   </>;
 }
