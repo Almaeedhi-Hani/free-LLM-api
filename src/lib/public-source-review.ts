@@ -12,9 +12,9 @@ type Reference = {url: string; marker: RegExp; pdf?: true};
 
 export const publicReviewReferences = {
   "misa-license": {url: "https://misa.gov.sa/activities/laws-regulations-copy/", marker: /Updated Investment Law/i},
-  "company-formation": {url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf", marker: /^%PDF-/u, pdf: true},
+  "company-formation": {url: "https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf", marker: /^%PDF-/, pdf: true},
   "corporate-banking": {url: "https://rulebook.sama.gov.sa/en/account-opening-rules", marker: /Account Opening Rules/i},
-  "contract-drafting": {url: "https://www.moj.gov.sa/ar/eServices/Pages/10abd1a2-a4c2-4951-a464-ac926eb24417.aspx", marker: /دليل المحامين الممارسين/u},
+  "contract-drafting": {url: "https://www.moj.gov.sa/ar/eServices/Pages/10abd1a2-a4c2-4951-a464-ac926eb24417.aspx", marker: /دليل المحامين الممارسين/},
   "investment-funds": {url: "https://cma.gov.sa/en/RulesRegulations/Regulations/Pages/default.aspx", marker: /Implementing Regulations/i},
 } satisfies Record<string, Reference>;
 type ReviewScope = keyof typeof publicReviewReferences;
