@@ -1,6 +1,6 @@
 import type { OpportunityType, Priority, OpportunityStatus, Opportunity, CreateOpportunityInput } from './types';
 import { scoreOpportunity, priorityFromScore } from './scoring';
-import { withFileLock, readFile, writeFile, sbFetch, sbJson, isSupabase, nowIso } from './storage';
+import { withFileLock, readFile, writeFile, sbFetch, sbJson, isSupabase, nowIso, normalizedMarketTitle, findNormalizedMarketTitle } from './storage';
 import { randomUUID } from 'crypto';
 
 export async function createOpportunity(input: CreateOpportunityInput): Promise<Opportunity> {
@@ -8,11 +8,8 @@ export async function createOpportunity(input: CreateOpportunityInput): Promise<
   if (!title) throw new Error('Opportunity title is required');
 
   if (isSupabase()) {
-    const existingRes = await sbFetch(
-      `opportunities?title=eq.${encodeURIComponent(title)}&type=eq.${encodeURIComponent(input.type)}&select=*&limit=1`
-    );
-    const existingRows = await sbJson<Opportunity[]>(existingRes, 'createOpportunity');
-    if (existingRows.length) return existingRows[0];
+    const existing=await findNormalizedMarketTitle<Opportunity>('opportunities','type=eq.'+encodeURIComponent(input.type),title);
+    if(existing)return existing;
 
     const score = input.score ?? scoreOpportunity({
       evidenceCount: input.evidence.length,
@@ -42,7 +39,7 @@ export async function createOpportunity(input: CreateOpportunityInput): Promise<
 
   return withFileLock(() => {
     const rows = readFile<Opportunity>('opportunities.json');
-    const dup = rows.find((o) => o.title === title && o.type === input.type);
+    const dup = rows.find((o) => normalizedMarketTitle(o.title) === normalizedMarketTitle(title) && o.type === input.type);
     if (dup) return dup;
     const now = nowIso();
     const score = input.score ?? scoreOpportunity({

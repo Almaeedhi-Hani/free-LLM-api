@@ -18,7 +18,7 @@ function links(html,from){
  }
  return [...result].sort();
 }
-async function read(fetchImpl,path,xml=false){
+async function readOnce(fetchImpl,path,xml=false){
  try{
   const r=await fetchImpl(SITE+path,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(13000),headers:{Accept:xml?'application/xml,text/xml':'text/html'}});
   if(r.status===404||r.status===410)return {status:'missing'};
@@ -30,8 +30,19 @@ async function read(fetchImpl,path,xml=false){
   return {status:'ok',text};
  }catch{return {status:'unavailable'}}
 }
-async function run({fetchImpl=fetch}={}){
- const result={status:'incomplete',expected:SERVICES.length,verified:0,distinct_links:0,sitemap_routes:0,unavailable:[],missing:[],not_in_sitemap:[],unchecked_targets:0};
+async function run({fetchImpl=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+ const result={status:'incomplete',expected:SERVICES.length,verified:0,distinct_links:0,sitemap_routes:0,unavailable:[],missing:[],not_in_sitemap:[],unchecked_targets:0,retry_attempts:0,recovered:[]};
+ // One retry per unavailable URL; a shared cap of three prevents a failing
+ // deployment from amplifying traffic. A 404/410 is never retried or hidden.
+ async function read(fetchImpl,path,xml=false){
+  const first=await readOnce(fetchImpl,path,xml);
+  if(first.status!=='unavailable'||result.retry_attempts>=3)return first;
+  result.retry_attempts++;
+  await wait(500);
+  const second=await readOnce(fetchImpl,path,xml);
+  if(second.status==='ok')result.recovered.push(path);
+  return second;
+ }
  const sitemap=await read(fetchImpl,'/sitemap.xml',true);
  if(sitemap.status!=='ok'){result.unavailable.push('/sitemap.xml');return result}
  let inventory;
@@ -66,7 +77,7 @@ async function run({fetchImpl=fetch}={}){
   if(status==='unavailable'&&!result.unavailable.includes(path))result.unavailable.push(path);
   if(status==='ok'&&!listed.has(path))result.not_in_sitemap.push(path);
  }
- result.missing.sort((a,b)=>a.path.localeCompare(b.path));result.unavailable.sort();result.not_in_sitemap.sort();
+ result.recovered.sort();result.missing.sort((a,b)=>a.path.localeCompare(b.path));result.unavailable.sort();result.not_in_sitemap.sort();
  result.status=result.missing.length?'findings':result.unavailable.length||result.unchecked_targets?'incomplete':'verified_clean';
  return result;
 }
