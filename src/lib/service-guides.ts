@@ -248,9 +248,9 @@ export const guides: Record<
       zh: "外国公司没有沙特商业登记，能否在沙特开户？",
     },
     a: {
-      ar: "لا تفترض أن السجل الأجنبي يكفي. إذا كانت الشركة قائمة في السعودية، ابدأ بقائمة مستندات الشركات المقيمة. وإذا لم يكن لها كيان مسجل في المملكة لكن لديها عقد أو مشروع فيها، اسأل البنك عن المسار الخاص بالعقد ومدته. وبدون عقد أو مشروع، تخضع الشركات غير الخليجية وغير المصرفية غير المقيمة لقيود واستثناءات محددة. تحقق من الأهلية ومتطلبات الحضور قبل إرسال أي مستندات.",
-      en: "Do not assume a foreign registration is enough. For a company established in Saudi Arabia, start with the resident-company checklist. If the company has no Saudi establishment but has a contract or project in the Kingdom, ask the bank about the project route and its duration. Without a Saudi contract or project, non-GCC non-bank companies face specific restrictions and exceptions. Confirm eligibility and attendance requirements before sending documents.",
-      zh: "境外登记文件不一定足够。已在沙特设立的公司，可先查看居民公司材料清单。未在沙特设立实体、但在当地有合同或项目的公司，应向银行咨询项目开户途径及期限。在沙特无合同或项目的非海合会、非银行公司受专门限制及例外条款约束。提交文件前，请向银行确认资格及到场要求。",
+      ar: "لا تفترض أن السجل الأجنبي يكفي. إذا كانت الشركة قائمة في السعودية، ابدأ بقائمة مستندات الشركات المقيمة. وإذا لم يكن لها كيان مسجل في المملكة لكن لديها عقد أو مشروع فيها، اسأل البنك عن المسار الخاص بالعقد ومدته. أما الشركة غير المصرفية من خارج دول مجلس التعاون، إذا كانت غير مقيمة ولا عقد أو مشروع لها في السعودية، فلا يُفتح لها حساب أعمال عادي بموجب قاعدة البنك المركزي السعودي 300.2.2؛ والاستثناءات تقتصر على أنواع محددة من الحسابات الوسيطة. تحقق من الأهلية ومتطلبات الحضور قبل إرسال أي مستندات.",
+      en: "Do not assume a foreign registration is enough. For a company established in Saudi Arabia, start with the resident-company checklist. If the company has no Saudi establishment but has a contract or project in the Kingdom, ask the bank about the project route and its duration. Under Saudi Central Bank Rule 300.2.2, a non-resident, non-bank company from outside the GCC without a Saudi contract or project cannot open an ordinary business account. The exceptions are limited to specific intermediary accounts. Confirm eligibility and attendance requirements before sending documents.",
+      zh: "境外登记文件不一定足够。已在沙特设立的公司，可先查看居民公司材料清单。未在沙特设立实体、但在当地有合同或项目的公司，应向银行咨询项目开户途径及期限。根据沙特中央银行规则 300.2.2，在沙特没有合同或项目的非海合会籍非居民、非银行公司不得开立普通企业账户，例外仅限特定的中介账户。提交文件前，请向银行确认资格及到场要求。",
     },
     references: [
       {
@@ -260,6 +260,10 @@ export const guides: Record<
       {
         label: "SAMA · Non-resident entities (300.2)",
         url: "https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons",
+      },
+      {
+        label: "SAMA · Non-resident non-GCC companies without local projects (300.2.2)",
+        url: "https://rulebook.sama.gov.sa/en/30022-non-resident-non-banking-non-gcc-companies-and-businesses-no-contracts-or-projects-saudi",
       },
       {
         label: "SAMA · Non-resident contracts and projects (300.2.3)",
