@@ -42,17 +42,45 @@ async function rest(origins,env,suffix,options={}){
  if(!r.ok)throw Error('worker_storage_http_'+r.status);
  return r.status===204?null:r.json();
 }
+// Retry at most one known transient read, never writes, inference, or a new slot.
+const transientReadCodes=new Set(['EAI_AGAIN','ECONNRESET','ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','UND_ERR_SOCKET']);
+function transientPreflightRead(error){
+ return error?.name==='TimeoutError'||error?.name==='AbortError'||
+  transientReadCodes.has(error?.cause?.code??error?.code)||
+  /^(worker_storage_http_|worker_monitor_http_)(408|502|503|504)$/.test(error?.message??'');
+}
+async function readPreflightCheck(read,valid){
+ let retried=false;
+ for(;;){
+  try{return {ok:valid(await read()),retried};}
+  catch(error){
+   if(retried||!transientPreflightRead(error))return {ok:false,retried};
+   retried=true;
+   await new Promise(resolve=>setTimeout(resolve,350));
+  }
+ }
+}
 async function preflight(env,workers){
  const missing=readyCredentials(env);
  if(missing.length)return {status:'not_ready',missing};
- try{
-  const origins=getOrigins(env);
-  const [content,feedback,ledger,monitor]=await Promise.all([workers.getContent(),workers.getGeoFeedbackIndex(),rest(origins,env,'audit_logs?select=id&limit=1'),fetch(origins.site+'/api/geo/provider-usage?provider=groq',{headers:{'x-geo-api-key':env.GEO_API_KEY},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})]);
-  if(!monitor.ok)throw Error('monitor_unverified');
-  const quota=await monitor.json();
-  if(!Array.isArray(content.editorialItems)||!Array.isArray(content.drafts)||!(feedback instanceof Map)||!Array.isArray(ledger)||ledger.length!==1||quota?.provider!=='groq'||typeof quota.blocked!=='boolean')throw Error('readback_unverified');
-  return {status:'ready',storage_readback:true,provider_inference_requests:0};
- }catch{return {status:'not_ready',reason:'production_storage_readback_unverified'};}
+ let origins;
+ try{origins=getOrigins(env);}catch{return {status:'not_ready',reason:'production_storage_readback_unverified',failed_checks:['origin']};}
+ const checks={
+  content:[()=>workers.getContent(),value=>Array.isArray(value?.editorialItems)&&Array.isArray(value?.drafts)],
+  feedback:[()=>workers.getGeoFeedbackIndex(),value=>value instanceof Map],
+  ledger:[()=>rest(origins,env,'audit_logs?select=id&limit=1'),value=>Array.isArray(value)&&value.length===1],
+  provider_usage:[async()=>{
+   const r=await fetch(origins.site+'/api/geo/provider-usage?provider=groq',{headers:{'x-geo-api-key':env.GEO_API_KEY},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+   if(!r.ok)throw Error('worker_monitor_http_'+r.status);
+   return r.json();
+  },value=>value?.provider==='groq'&&typeof value.blocked==='boolean'],
+ };
+ const results=await Promise.all(Object.entries(checks).map(async ([name,[read,valid]])=>[name,await readPreflightCheck(read,valid)]));
+ const failed=results.filter(([,value])=>!value.ok).map(([name])=>name);
+ const retried=results.filter(([,value])=>value.retried).map(([name])=>name);
+ const evidence=retried.length?{retried_checks:retried}:{};
+ if(failed.length)return {status:'not_ready',reason:'production_storage_readback_unverified',failed_checks:failed,...evidence};
+ return {status:'ready',storage_readback:true,provider_inference_requests:0,...evidence};
 }
 async function insertReceipt(origins,env,slot,kind,metadata){
  const id=receiptId(slot,kind);
