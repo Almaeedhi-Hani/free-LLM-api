@@ -63,8 +63,13 @@ function residencyText(l:KnowledgeLocale,siteUrl:string){
  ...residencySources.map(s=>s.title[l]+': '+s.url),
  'Service URL: '+siteUrl+localPath(l,'/services/premium-residency'),'Public page: '+siteUrl+localPath(l,'/services/premium-residency')].join('\n');
 }
+function priorityServicePreparation(slug:string,l:KnowledgeLocale):string[]{
+ if(!['misa-license','corporate-banking','company-formation'].includes(slug))return [];
+ const labels=serviceGuideLabels(slug,l);
+ return ['#### '+labels.prepare,...guides[slug].prepare.map(step=>'- '+step[l]),'#### '+labels.insight];
+}
 function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
- return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],...(['misa-license','corporate-banking','company-formation'].includes(s.slug)?['#### '+serviceGuideLabels(s.slug,l).prepare,...guides[s.slug].prepare.map(step=>'- '+step[l]),'#### '+serviceGuideLabels(s.slug,l).insight]:[]),guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
+ return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],...priorityServicePreparation(s.slug,l),guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
  ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(u=>'Authority reference: '+u),
  'Public page: '+siteUrl+localPath(l,'/services/'+s.slug)].join('\n'));
 }
@@ -98,7 +103,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
   const languages = LOCALES;
   const serviceGuides = languages.map(lang => services.map(s => s.slug==='premium-residency'?residencyText(lang,siteUrl):[
       "## " + s.title[lang],
-      s.summary[lang], guides[s.slug].insight[lang], guides[s.slug].budget[lang],
+      s.summary[lang], ...priorityServicePreparation(s.slug,lang), guides[s.slug].insight[lang], guides[s.slug].budget[lang],
       guides[s.slug].q[lang], guides[s.slug].a[lang],
       ...Array.from(new Set([s.source,...guides[s.slug].references.map(ref=>ref.url)])).map(url=>"Authority source URL: "+url),
       "Service URL: " + siteUrl + (lang==="ar"?"":"/"+lang) + "/services/" + s.slug,
