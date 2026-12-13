@@ -11,8 +11,15 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const intentTitle = service?.slug === "misa-license"
     ? (lang === "ar" ? "التسجيل الاستثماري للمستثمر الأجنبي في السعودية | الخطوات والمستندات"
       : lang === "en" ? "MISA Investment Registration in Saudi Arabia | Steps & Documents" : undefined)
-    : service?.slug === "corporate-banking" && lang === "en"
-      ? "Open a Corporate Bank Account in Saudi Arabia | Requirements" : undefined;
+    : service?.slug === "corporate-banking"
+      ? { ar: "فتح حساب بنكي للشركات في السعودية | المتطلبات والمستندات",
+          en: "Open a Corporate Bank Account in Saudi Arabia | Requirements",
+          zh: "沙特企业银行开户｜条件与所需材料" }[lang]
+    : service?.slug === "company-formation"
+      ? { ar: "تأسيس شركة في السعودية للأجانب | الخطوات والمستندات",
+          en: "Company Formation in Saudi Arabia for Foreign Investors | Steps",
+          zh: "外国投资者在沙特设立公司｜流程与材料" }[lang]
+    : undefined;
   const title = intentTitle ?? (service
     ? `${service.title[lang]} ${lang === "ar" ? "في السعودية" : lang === "zh" ? "｜沙特阿拉伯" : "in Saudi Arabia"} | ${copy[lang].brand}`
     : {
@@ -23,6 +30,10 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const intentDescription = service?.slug === "misa-license"
     ? (lang === "ar" ? "التسجيل الاستثماري لدى وزارة الاستثمار حل محل الترخيص السابق. تعرّف على خطوات التسجيل والمستندات والموافقات اللازمة بحسب نشاطك."
       : lang === "en" ? "Prepare for MISA investment registration in Saudi Arabia: steps, documents by investor type, and activity-specific approvals." : undefined)
+    : service?.slug === "company-formation"
+      ? { ar: "خطوات تأسيس شركة في السعودية للمستثمر الأجنبي: اختر بين شركة محلية وفرع أجنبي، وجهّز مستندات التأسيس، وتعرّف على ما بعد إصدار السجل.",
+          en: "Compare a Saudi subsidiary and a foreign branch, prepare incorporation documents, and see what to do after commercial registration.",
+          zh: "比较沙特本地子公司与外国公司分支机构，了解设立材料及取得商业登记后的事项。" }[lang]
     : undefined;
   const description =
     intentDescription || service?.summary[lang] ||
