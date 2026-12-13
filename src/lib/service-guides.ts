@@ -222,6 +222,11 @@ export const guides: Record<
         en: "Prepare the ownership chain to the natural-person beneficial owner, purpose of the account, source of funds and expected transactions according to risk. The bank verifies identity and authority rather than relying solely on a customer declaration.",
         zh: "按风险评估准备直至自然人实际受益人的股权结构、开户目的、资金来源及预期交易资料。银行须核验身份和权限，不能仅依赖客户声明。",
       },
+      {
+        ar: "للشركة غير المقيمة وغير المصرفية التي لديها عقد أو مشروع في السعودية: اسأل البنك عن مسار القاعدة 300.2.3، ولا تبدأ بقائمة الشركة المقيمة. يستمر الحساب عادة بمدة العقد أو المشروع وفق شروط القاعدة. راجع مع البنك الموافقات المطلوبة، ووثائق تأسيس الشركة، وتفويض الموقّعين من المقر الرئيس المصدّق من السفارة السعودية قبل إرسال مستنداتك.",
+        en: "For a non-resident, non-bank company with a contract or project in Saudi Arabia, ask the bank about Rule 300.2.3 rather than starting with the resident-company checklist. The account is tied to the contract or project term under that rule. Confirm the approvals, constitutional documents and Saudi embassy-certified head-office authorisation for signatories with the bank before sharing documents.",
+        zh: "在沙特拥有合同或项目的非居民、非银行公司，应先向银行咨询规则300.2.3，不宜直接套用居民公司清单。该规则下的账户与合同或项目期限有关。提交材料之前，请向银行核实所需批准文件、公司章程及经沙特使馆认证的总部签字授权。",
+      },
     ],
     insight: {
       ar: "ملف مصرفي واضح يبدأ بتطابق اسم الكيان ونشاطه والملاك والمفوضين. تميز قواعد البنك المركزي بين الشركات المقيمة (300.1.3) والكيانات غير المقيمة (300.2). للشركات غير الخليجية وغير المصرفية التي لا تملك عقودًا أو مشاريع في المملكة قيود واستثناءات محددة؛ أما المسار المرتبط بعقد أو مشروع فيخضع لشروطه ومدته. لا تُعمم وثائق الشركة المقيمة على هذه المسارات.",
@@ -251,6 +256,10 @@ export const guides: Record<
       {
         label: "SAMA · Non-resident entities (300.2)",
         url: "https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons",
+      },
+      {
+        label: "SAMA · Non-resident contracts and projects (300.2.3)",
+        url: "https://rulebook.sama.gov.sa/en/30023-non-resident-and-non-banking-companies-and-businesses-contracts-or-projects-saudi-arabia",
       },
       {
         label: "SAMA · Risk-based due diligence and beneficial owner identification",
