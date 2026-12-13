@@ -57,7 +57,7 @@ export default async function RootLayout({
               : "Skip to content"}
         </a>
         <SiteHeader lang={lang} hasGuides={hasGuides} guideLocales={guideLocales} />
-        <main id="main">{children}</main>
+        <main id="main" tabIndex={-1}>{children}</main>
         <SiteFooter lang={lang} contact={contact} whatsappHref={whatsappHref} />
         <WhatsAppFloat locale={lang} contact={contact}/>
         <CookieConsent locale={lang} policy={content.cookiePolicy} />
