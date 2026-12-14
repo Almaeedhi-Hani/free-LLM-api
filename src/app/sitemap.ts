@@ -11,7 +11,7 @@ const copyRevision='2026-12-05';
 // Verified production publication times for material, shared service revisions.
 const serviceCopyRevisions: Record<string, string> = {
   "/services/misa-license": "2026-12-13T03:36:09.085Z", // #536: official registration checklist source
-  "/services/company-formation": "2026-12-13T02:07:26Z", // #531
+  "/services/company-formation": "2026-12-13T21:48:09.825Z", // #555: applicant-specific checklist across all three languages
   "/services/corporate-banking": "2026-12-13T07:04:41.677Z", // #541: scoped SAMA 300.2.2 answer
 };
 function latest(values: (string | undefined)[]): string {
