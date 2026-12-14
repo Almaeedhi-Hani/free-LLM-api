@@ -16,9 +16,9 @@ const prepareForInquiry:Record<string,Text>={
     zh:"说明拟开展的业务、股东人数及目前阶段；尚未确定公司形式也可以咨询。",
   },
   "corporate-banking": {
-    ar:"اذكر هل للشركة سجل تجاري سعودي وهل يوجد مفوّض للتوقيع. لا ترسل أرقام الهوية أو المستندات في أول رسالة.",
-    en:"Tell us whether the company has a Saudi commercial registration and an authorised signatory. Do not send IDs or documents in the first message.",
-    zh:"说明公司是否已有沙特商业登记及授权签字人。首次联系无需发送证件或文件。",
+    ar:"إذا كان لشركتك سجل تجاري سعودي، اذكر ما إذا كان لديها مفوّض للتوقيع. وإذا لم يكن لديها سجل سعودي، اذكر ما إذا كان لديها عقد أو مشروع في المملكة. لا ترسل أرقام الهوية أو المستندات في أول رسالة.",
+    en:"If your company has a Saudi commercial registration, say whether you have an authorised signatory. If it does not, tell us whether the company has a contract or project in Saudi Arabia. Do not send IDs or documents in the first message.",
+    zh:"若公司已有沙特商业登记，请说明是否已有授权签字人；若没有，请说明公司在沙特是否有合同或项目。首次联系请勿发送身份证件号码或文件。",
   },
 };
 
