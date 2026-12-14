@@ -9,7 +9,7 @@ import {getPublicContent as getContent} from "@/lib/public-content";
 import {publicGuide,approvedEditorial} from "@/lib/editorial-workflow";
 import {siteUrl} from "@/lib/site-seo";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
-import {isDisplayable} from "@/lib/source-policy";
+import {isDisplayable,isWhitelistedOfficial} from "@/lib/source-policy";
 import {misaStatusInquiry} from "@/lib/misa-status-inquiry";
 import {topicRelatedLiveNodes,siteTopicPath} from "@/lib/content-tree";
 export const dynamic="force-dynamic";
