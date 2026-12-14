@@ -9,7 +9,8 @@ import {getPublicContent as getContent} from "@/lib/public-content";
 import {publicGuide,approvedEditorial} from "@/lib/editorial-workflow";
 import {siteUrl} from "@/lib/site-seo";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
-import {isDisplayable,isWhitelistedOfficial} from "@/lib/source-policy";
+import {isDisplayable} from "@/lib/source-policy";
+import {misaStatusInquiry} from "@/lib/misa-status-inquiry";
 import {topicRelatedLiveNodes,siteTopicPath} from "@/lib/content-tree";
 export const dynamic="force-dynamic";
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
@@ -28,8 +29,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  // Fail closed: if live competitor data is unavailable, no external references render.
  const loadedDomains=await getCompetitorDomains().catch(()=>null);
  const competitorDomains=loadedDomains||[];
- const statusInquiryUrl="https://my.gov.sa/en/services/969688";
- const showStatusInquiry=lang==="en"&&page.slug==="misa-license-verification-guide"&&loadedDomains!==null&&isWhitelistedOfficial(statusInquiryUrl,competitorDomains);
+ const statusInquiry=misaStatusInquiry(lang,page.slug,loadedDomains);
  const referenceCandidates=page.approval_method==='automated'?(page.cited_sources||[]):(page.verified_sources||[]);
  const visibleReferences=loadedDomains===null?[]:referenceCandidates.filter(source=>isDisplayable(source,competitorDomains));
  // Only cite reviewed sources actually displayed to visitors. Automated
@@ -60,10 +60,10 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
   <a className="breadcrumb" href={localizedPath(lang,"/insights")}>{lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides"} <ArrowUpRight /></a>
   <p className="eyebrow">{page.kind==="comparison"?(lang==="ar"?"مقارنة عملية":lang==="zh"?"实用对比":"PRACTICAL COMPARISON"):(lang==="ar"?"دليل المستثمر":lang==="zh"?"投资者指南":"INVESTOR GUIDE")}</p>
   <h1>{page.title}</h1><p className="detail-lead" data-insight-brief>{lead}</p>
-  {showStatusInquiry&&<section className="source-panel service-reference-panel" aria-labelledby="misa-status-inquiry">
-   <h2 id="misa-status-inquiry">Check your MISA registration status</h2>
-   <p>Already registered? Use the Ministry’s official inquiry to check your status and registered activities. The service asks you to sign in.</p>
-   <a href={statusInquiryUrl}>Open the official MISA registration inquiry <ArrowUpRight /></a>
+  {statusInquiry&&<section className="source-panel service-reference-panel" aria-labelledby="misa-status-inquiry">
+   <h2 id="misa-status-inquiry">{statusInquiry.heading}</h2>
+   <p>{statusInquiry.description}</p>
+   <a href={statusInquiry.url}>{statusInquiry.label} <ArrowUpRight /></a>
   </section>}
   <p><a className="action-primary" data-insight-consult href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}>{consultationLabel[lang]} <ArrowUpRight /></a></p>
   <div className="detail-columns"><section className="investor-guide-body">
