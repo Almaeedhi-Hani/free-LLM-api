@@ -2,14 +2,19 @@ import {publicServiceBrief} from "@/lib/public-service-brief";
 import CompactFormationGuide from "./CompactFormationGuide";
 import {contextualServiceParts} from '@/lib/service-context-links';
 import {localizedPath} from '@/lib/site-language';
-import {decisionPrompts} from "@/lib/service-guides";
+import {decisionPrompts,investmentAuthorityNoteFor} from "@/lib/service-guides";
 import type {ServiceModel} from "@/lib/services/model";
 export default function ServicePreparation({lang,labels,guide,slug,contextualGuideSlugs,publicAnswer}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug"|"contextualGuideSlugs"|"publicAnswer">) {
   if (slug === "company-formation") return <CompactFormationGuide lang={lang} guide={guide} labels={labels} />;
   const brief = publicServiceBrief[slug];
+  const authorityNote=investmentAuthorityNoteFor(slug,lang);
   const linked=(field:Parameters<typeof contextualServiceParts>[2],copy:string)=>contextualServiceParts(slug,lang,field,copy,contextualGuideSlugs).map((part,i)=>part.route?<a key={i} data-service-context={field} href={localizedPath(lang,part.route)}>{part.text}</a>:part.text);
   return <>
         <section className="investor-guide-body" data-brief-service>
+          {authorityNote&&<div data-investment-authority-note>
+            <p>{authorityNote.text}</p>
+            <p><a href={authorityNote.registration.url}>{authorityNote.registration.label}</a>{" · "}<a href={authorityNote.history.url}>{authorityNote.history.label}</a></p>
+          </div>}
           <h2 id="service-preparation">{labels.prepare}</h2>
           <p>{labels.checklist}</p>
           <div className="investor-preparation-list">{(brief?.prepare ?? guide.prepare).map((step, i) => (
