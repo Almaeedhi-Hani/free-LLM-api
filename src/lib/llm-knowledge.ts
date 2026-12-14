@@ -9,6 +9,7 @@ import {services} from './service-catalog';
 import {guides,serviceGuideLabels} from './service-guides';
 import {packageOffers,packageDisclosure,packageUpdatedAt} from './package-offers';
 import {isDisplayable} from './source-policy';
+import {misaStatusInquiry} from './misa-status-inquiry';
 import {editorialPath} from './content-impact';
 import {products as residencyProducts, productReadiness, readinessLabels, documents as residencyDocuments, benefits as residencyBenefits, steps as residencySteps, faqs as residencyFaqs, labels as residencyLabels, sources as residencySources, residencyContentReviewedAt} from './premium-residency-content';
 export const LOCALES=['ar','en','zh'] as const;
@@ -46,9 +47,14 @@ export function parseKnowledgePath(parts:readonly string[]):KnowledgeSelection|n
 export const feedPaths=['/llms.txt','/llms-full.txt','/api/llm-version',...LOCALES.map(l=>'/llms/'+l+'.txt'),...TOPICS.map(t=>'/llms/'+t+'.txt')];
 function mdPath(lang:KnowledgeLocale,path:string){return '/llms/'+lang+(path==='/'?'/home':path)+'.md'}
 function localPath(lang:KnowledgeLocale,path:string){return prefix(lang)+path}
+function inquiryLines(e:EditorialItem,domains:string[]|null):string[]{
+ if(e.kind!=='guide'&&e.kind!=='comparison')return [];
+ const usage=misaStatusInquiry(e.lang,e.slug,domains);
+ return usage?['','#### '+usage.heading,usage.description,'['+usage.label+']('+usage.url+')','']:[];
+}
 function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
  return ['### '+e.title,'Language: '+e.lang,
- 'Public page: '+siteUrl+editorialPath(e),'Machine-readable page: '+siteUrl+mdPath(e.lang,(editorialPath(e)||'/').replace(/^\/(en|zh)(?=\/|$)/,'')||'/'),'Published/updated: '+(dateOf(e)||'unknown'),e.summary,e.body,
+ 'Public page: '+siteUrl+editorialPath(e),'Machine-readable page: '+siteUrl+mdPath(e.lang,(editorialPath(e)||'/').replace(/^\/(en|zh)(?=\/|$)/,'')||'/'),'Published/updated: '+(dateOf(e)||'unknown'),e.summary,...inquiryLines(e,domains),e.body,
  ...(e.sections||[]).flatMap(s=>['#### '+s.h2,s.body,...(s.subsections||[]).flatMap(h=>['##### '+h.h3,h.body])]),
  ...(e.related_service&&services.some(s=>s.slug===e.related_service)?['Related service: '+siteUrl+localPath(e.lang,'/services/'+e.related_service)]:[]),
  'Source URLs: '+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join('; ')].join('\n');
@@ -151,7 +157,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "5. Request a written scope and fee breakdown before commencing work.",
     "## Published editorial content",
     ...languages.flatMap(lang=>publicItems(content,lang).map(e=>[
-      "### "+e.title,"Language: "+lang,"Summary: "+e.summary,e.body,...(e.sections||[]).flatMap(s=>["#### "+s.h2,s.body,...(s.subsections||[]).flatMap(h=>["##### "+h.h3,h.body])]),
+      "### "+e.title,"Language: "+lang,"Summary: "+e.summary,...inquiryLines(e,domains),e.body,...(e.sections||[]).flatMap(s=>["#### "+s.h2,s.body,...(s.subsections||[]).flatMap(h=>["##### "+h.h3,h.body])]),
       "Source URLs: "+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join("; "),
       "Public page: "+siteUrl+(lang==="ar"?"":"/"+lang)+(e.kind==="service"?"/services/"+e.target:e.kind==="packages"?"/packages":e.kind==="guide"||e.kind==="comparison"?"/insights/"+e.slug:"/")
     ].join("\n"))),
