@@ -23,6 +23,7 @@ export default function ResidencyProducts({lang,l,copy,fee,whatsapp,routeContact
           </div>
         </details>}
         {whatsapp&&<div className={styles.actions}><a className="action-primary" href={routeContact(p.name[lang])!} target="_blank" rel="noopener noreferrer">{copy.consult} <ArrowUpRight/></a></div>}
+        {p.publicService&&<p><a href={p.publicService} data-residency-official-service={p.id} target="_blank" rel="noopener noreferrer">{lang==="ar"?"الخدمة على المنصة الوطنية":lang==="zh"?"沙特国家门户服务说明":"Service on the National Platform"} <ArrowUpRight/></a></p>}
         <a href={p.source} target="_blank" rel="noopener noreferrer">{l.source[lang]} <ArrowUpRight/></a>
       </article>)}</div>
     </section>

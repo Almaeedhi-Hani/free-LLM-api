@@ -1,7 +1,7 @@
 // Curated visitor-facing content. Source snapshots reviewed 2026-12-01; official portal requires JS for direct browsing.
 // Product-specific links are kept alongside the claims. No AI editorial drafts are used.
 type Localized = { ar: string; en: string; zh: string };
-type ResidencyProduct = { id: string; name: Localized; fee: number | null; period: Localized; annual?: boolean; eligibility: Localized; source: string };
+type ResidencyProduct = { id: string; name: Localized; fee: number | null; period: Localized; annual?: boolean; eligibility: Localized; source: string; publicService?: string };
 export const products: ResidencyProduct[] = [
   {
     "id": "unlimited",
@@ -62,7 +62,8 @@ export const products: ResidencyProduct[] = [
       "en": "Qualifying investment of at least SAR 7 million attributable to the applicant, ownership and investment licence evidence, and compliance with the ten-employee and investment/employment maintenance conditions.",
       "zh": "申请人所占合资格投资不少于700万沙特里亚尔，提供股权及投资许可证明，并按中心规定满足10名员工及持续投资和雇佣条件。"
     },
-    "source": "https://pr.gov.sa/product-details-investor-residency"
+    "source": "https://pr.gov.sa/product-details-investor-residency",
+    "publicService": "https://my.gov.sa/en/services/2868969"
   },
   {
     "id": "entrepreneur",
@@ -82,7 +83,8 @@ export const products: ResidencyProduct[] = [
       "en": "Category 1: approved funding from SAR 400,000 and at least 20% ownership. Category 2: SAR 15 million and at least 10% ownership, with ten jobs in year one and ten additional jobs in year two. An entrepreneurial licence and investor recommendation are required.",
       "zh": "第一类：获认可的融资不少于40万里亚尔，持股至少20%。第二类：融资1500万里亚尔，持股至少10%，第一年新增10个岗位，第二年再新增10个。须具备创业许可及投资方推荐。"
     },
-    "source": "https://pr.gov.sa/product-details-entrepreneur-residency"
+    "source": "https://pr.gov.sa/product-details-entrepreneur-residency",
+    "publicService": "https://my.gov.sa/en/services/2849676"
   },
   {
     "id": "property",
