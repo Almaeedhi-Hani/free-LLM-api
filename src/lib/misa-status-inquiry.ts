@@ -7,6 +7,6 @@ const statusInquiry={
  label:'Open the official MISA registration inquiry',
 } as const;
 
-export function misaStatusInquiry(lang:string,slug:string,domains:string[]|null){
+export function misaStatusInquiry(lang:string,slug:string|undefined,domains:string[]|null){
  return lang==='en'&&slug==='misa-license-verification-guide'&&domains!==null&&isWhitelistedOfficial(statusInquiry.url,domains)?statusInquiry:null;
 }
