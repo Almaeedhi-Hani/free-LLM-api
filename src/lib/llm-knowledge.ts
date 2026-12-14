@@ -6,7 +6,7 @@ import {copy} from './service-catalog';
 import type {EditorialItem} from './editorial-types';
 import {approvedEditorial} from './editorial-workflow';
 import {services} from './service-catalog';
-import {guides,serviceGuideLabels} from './service-guides';
+import {guides,serviceGuideLabels,investmentAuthorityNoteFor} from './service-guides';
 import {packageOffers,packageDisclosure,packageUpdatedAt} from './package-offers';
 import {isDisplayable} from './source-policy';
 import {misaStatusInquiry} from './misa-status-inquiry';
@@ -69,10 +69,14 @@ function residencyText(l:KnowledgeLocale,siteUrl:string){
  ...residencySources.map(s=>s.title[l]+': '+s.url),
  'Service URL: '+siteUrl+localPath(l,'/services/premium-residency'),'Public page: '+siteUrl+localPath(l,'/services/premium-residency')].join('\n');
 }
+function authorityNoteLines(slug:string,l:KnowledgeLocale):string[]{
+ const note=investmentAuthorityNoteFor(slug,l);
+ return note?[note.text,...[note.registration,note.history].map(r=>r.label+': '+r.url)]:[];
+}
 function priorityServicePreparation(slug:string,l:KnowledgeLocale):string[]{
  if(!['misa-license','corporate-banking','company-formation'].includes(slug))return [];
  const labels=serviceGuideLabels(slug,l);
- return ['#### '+labels.prepare,...guides[slug].prepare.map(step=>'- '+step[l]),'#### '+labels.insight];
+ return [...authorityNoteLines(slug,l),'#### '+labels.prepare,...guides[slug].prepare.map(step=>'- '+step[l]),'#### '+labels.insight];
 }
 function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
  return services.filter(s=>!slug||s.slug===slug).map(s=>s.slug==='premium-residency'?residencyText(l,siteUrl):['### '+s.title[l],s.summary[l],...priorityServicePreparation(s.slug,l),guides[s.slug].insight[l],guides[s.slug].budget[l],guides[s.slug].q[l],guides[s.slug].a[l],
