@@ -61,7 +61,7 @@ function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
 }
 function residencyText(l:KnowledgeLocale,siteUrl:string){
  return ['## '+residencyLabels.title[l],residencyLabels.lead[l],'Source snapshots reviewed: '+residencyContentReviewedAt,residencyLabels.notice[l],residencyLabels.feeNote[l],
- ...residencyProducts.flatMap(p=>['### '+p.name[l],p.period[l],...(p.fee===null?[]:[residencyLabels.fee[l]+': '+p.fee+' SAR'+(p.annual?' / '+residencyLabels.annual[l]:'')]),p.eligibility[l],...productReadiness[p.id].criteria.map(x=>x[l]),readinessLabels[l].prepare,...productReadiness[p.id].prepare.map(x=>x[l]),readinessLabels[l].check,productReadiness[p.id].check[l],'Authority reference: '+p.source]),
+ ...residencyProducts.flatMap(p=>['### '+p.name[l],p.period[l],...(p.fee===null?[]:[residencyLabels.fee[l]+': '+p.fee+' SAR'+(p.annual?' / '+residencyLabels.annual[l]:'')]),p.eligibility[l],...productReadiness[p.id].criteria.map(x=>x[l]),readinessLabels[l].prepare,...productReadiness[p.id].prepare.map(x=>x[l]),readinessLabels[l].check,productReadiness[p.id].check[l],'Authority reference: '+p.source,...(p.publicService?['Official service listing: '+p.publicService]:[])]),
  '## '+residencyLabels.documents[l],...residencyDocuments.map(x=>x[l]),
  '## '+residencyLabels.benefits[l],...residencyBenefits.map(x=>x[l]),
  '## '+residencyLabels.steps[l],...residencySteps.map(x=>x[l]),
