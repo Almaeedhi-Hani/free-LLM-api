@@ -1,4 +1,13 @@
 import type { Text } from "./service-catalog";
+
+// Curated sources for readers using the former authority's name.
+export const arabicInvestmentAuthorityNote={
+  text:"الهيئة العامة للاستثمار هي الجهة التي تحولت إلى وزارة الاستثمار. إذا كنت تبحث عن إجراء اليوم، فخدمة التسجيل للاستثمار لدى الوزارة هي نقطة البداية.",
+  history:{label:"قرار تحويل الهيئة إلى وزارة",url:"https://www.uqn.gov.sa/details?p=17726"},
+  registration:{label:"خدمة التسجيل للاستثمار على المنصة الوطنية",url:"https://my.gov.sa/ar/services/966343"},
+} as const;
+export const investmentAuthorityNoteFor=(slug:string,lang:keyof Text)=>slug==="misa-license"&&lang==="ar"?arabicInvestmentAuthorityNote:null;
+
 export const guideLabels = {
   ar: {
     prepare: "ما الذي تجهّزه قبل البداية؟",
