@@ -4,7 +4,7 @@
 const {skillVersion,SKILLS}=require('./geo-skill-learning.cjs');
 const {kinds}=require('./geo-audit-outcomes.cjs');
 const SLOT=10800000, locales=['ar','en','zh'], name='evidence-verification';
-const topicRevisions=['claim-topic-source-v2','claim-topic-source-v3'];
+const topicRevisions=['claim-topic-source-v2','claim-topic-source-v3','claim-topic-source-v4'];
 const hash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const nat=(n,max=64)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
 function slotMs(s){const t=Date.parse(s);return typeof s==='string'&&Number.isFinite(t)&&t%SLOT===0&&new Date(t).toISOString().replace('.000Z','Z')===s?t:NaN;}

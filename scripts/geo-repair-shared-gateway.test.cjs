@@ -602,7 +602,7 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const ar=auditCandidates({targets:['misa-license'],copy:'خطوات التسجيل والمستندات والمدة',lang:'ar',prior:generic[0],discovered:generic,base:generic,safeUrl});
  assert.deepEqual(ar,['https://misa.gov.sa/ar/frequently-asked-questions/','https://misa.gov.sa/ar/activities/laws-regulations-copy/','https://misa.gov.sa/ar/sla/']);
  const zh=auditCandidates({targets:['company-formation'],copy:'投资登记所需文件和费用',lang:'zh',prior:generic[1],discovered:['https://mc.gov.sa/en/Pages/Start-your-project.aspx','https://competitor.example/'],base:generic,safeUrl});
- assert.equal(zh.length,3);assert(zh.includes('https://misa.gov.sa/frequently-asked-questions/'));assert(zh.includes('https://mc.gov.sa/en/Pages/Start-your-project.aspx'));assert(zh.every(u=>safeUrl(u)===u));
+ assert.equal(zh.length,3);assert(zh.includes('https://misa.gov.sa/frequently-asked-questions/'));assert(zh.includes('https://mc.gov.sa/en/eservices/Pages/ServiceDetails.aspx?sid=99'));assert(zh.every(u=>safeUrl(u)===u));
  const mixedCases=[
   {lang:'ar',copy:'المستندات والرسوم والمدة',prefix:'ar/'},
   {lang:'en',copy:'Required documents, official fees and processing time',prefix:''},
@@ -619,6 +619,26 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  const unrelated=auditCandidates({targets:['corporate-banking'],copy:'bank account',lang:'en',prior:generic[1],discovered:[],base:[generic[1]],safeUrl});
  assert.deepEqual(unrelated,[generic[1]]);
  console.log('PASS topic-specific official sources retain fixed three-URL cap, reject unrelated hosts and preserve other topics');
+ const terms='https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration';
+ assert.equal(safeUrl(terms),terms);assert.equal(safeUrl('https://eservices.misa.gov.sa/unreviewed'),null);
+ const law='https://laws.boe.gov.sa/BoeLaws/Laws/LawDetails/a8376aea-1bc3-49d4-9027-aed900b555af/1';
+ const fee='https://mc.gov.sa/en/eservices/Pages/ServiceDetails.aspx?sid=99';
+ for(const [lang,copy] of [['ar','الفرع الأجنبي والشركة ذات المسؤولية المحدودة'],['en','Foreign branch and LLC legal structure'],['zh','有限责任公司与外国公司分支机构']]){
+  const specific=auditCandidates({targets:['company-formation'],copy,lang,prior:generic[0],discovered:['https://example.invalid/'],base:generic,safeUrl});
+  assert.equal(specific[0],law);assert.equal(specific[1],fee);assert.equal(specific.length,3);
+ }
+ for(const [lang,copy] of [['ar','رسوم التسجيل ومدة الإجراءات'],['en','registration fees and processing time'],['zh','投资登记官方费用和办理时间']]){
+  const specific=auditCandidates({targets:['misa-license'],copy,lang,discovered:[],base:generic,safeUrl});
+  assert.equal(specific[0],terms);assert(specific.includes('https://misa.gov.sa/'+(lang==='ar'?'ar/':'')+'sla/'));assert.equal(specific.length,3);
+ }
+ const bank=auditCandidates({targets:['corporate-banking'],copy:'Non-resident non-GCC companies with or without Saudi contracts or projects need bank accounts',lang:'en',discovered:[],base:generic,safeUrl});
+ assert.equal(bank[0],'https://rulebook.sama.gov.sa/en/30022-non-resident-non-banking-non-gcc-companies-and-businesses-no-contracts-or-projects-saudi');
+ assert.equal(bank[1],'https://rulebook.sama.gov.sa/en/30023-non-resident-and-non-banking-companies-and-businesses-contracts-or-projects-saudi-arabia');assert.equal(bank.length,3);
+ const {buildAuditPrompt}=require('../src/lib/geo-repair-model-provider.cjs');
+ const packet=JSON.parse(buildAuditPrompt([{slot:0,kind:'faq',locale:'en',text:'Check the registration requirements.',excerpts:[{url:terms,text:'Official registration terms are available.'},{url:law,text:'Companies Law contains multiple articles.'}]}],()=> 'fixture skill'));
+ assert.equal(packet.entries[0].excerpts[0].evidence_id,'slot-0-excerpt-0');assert.equal(packet.entries[0].excerpts[1].evidence_id,'slot-0-excerpt-1');
+ assert.equal(packet.entries[0].excerpts[0].text,'Official registration terms are available.');
+ console.log('PASS claim-specific official sources and explicit excerpt IDs, fixed three-fetch cap and no arbitrary host expansion');
  console.log('PASS claim-facet retrieval preserves verbatim evidence, multilingual relevance and fixed excerpt budget');
 }
 

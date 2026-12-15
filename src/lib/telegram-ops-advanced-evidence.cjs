@@ -3,11 +3,14 @@ const {createHash}=require('node:crypto');
 const manifest=require('../data/content-tree.json');
 const configured=Array.from(new Set(manifest.nodes.flatMap(n=>n.official_sources||[])));
 const hosts=new Set(configured.map(u=>new URL(u).hostname));
+// Exact official terms URL already referenced by the deployed service guide.
+// Do not allow the entire subdomain or any arbitrary path.
+const exactOfficialUrls=new Set(['https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration']);
 const norm=s=>String(s||'').normalize('NFC').replace(/\s+/gu,' ').trim();
 const parts=fields=>Array.from(new Set(fields.flatMap(s=>String(s||'').split(/[.!?]+(?:\s+|$)|[。！？؟]+\s*|\n+/)).map(norm).filter(Boolean)));
 const digest=(kind,fields)=>createHash('sha256').update(JSON.stringify([kind,fields])).digest('hex');
 function safeUrl(raw){
- try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&hosts.has(u.hostname)?u.href:null}catch{return null}
+ try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&(hosts.has(u.hostname)||exactOfficialUrls.has(u.href))?u.href:null}catch{return null}
 }
 function topicUrls(target){
  const relevant=manifest.nodes.filter(n=>n.route==='/services/'+target||n.id===target);
