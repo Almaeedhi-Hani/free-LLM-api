@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/weekly-report-core.cjs'
       - 'scripts/weekly-report-core.test.cjs'
+      - 'scripts/weekly-report-presentation.test.cjs'
       - 'src/app/api/admin/weekly-report/route.ts'
       - 'src/app/admin/weekly-report/page.tsx'
       - '.github/workflows/phase8-weekly-report.yml'
@@ -23,4 +24,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/weekly-report-core.test.cjs
+      - name: Render the actual weekly-report UI with isolated verified and unavailable receipts
+        run: node scripts/weekly-report-presentation.test.cjs
       - run: npm run build
+      - name: Authorized read-only proof of live preview and saved weekly report
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'verify/weekly-report-live-preview'
+        env:
+          REPORT_SECRET: ${{ secrets.PHASE8_REPORT_SECRET }}
+        run: node scripts/weekly-report-presentation.test.cjs --live-read-only
