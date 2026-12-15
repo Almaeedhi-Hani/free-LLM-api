@@ -10,7 +10,7 @@ import {publicGuide,approvedEditorial} from "@/lib/editorial-workflow";
 import {siteUrl} from "@/lib/site-seo";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable,isWhitelistedOfficial} from "@/lib/source-policy";
-import {misaStatusInquiry} from "@/lib/misa-status-inquiry";
+import {misaRegistrationCheck,misaStatusInquiry} from "@/lib/misa-status-inquiry";
 import {topicRelatedLiveNodes,siteTopicPath} from "@/lib/content-tree";
 export const dynamic="force-dynamic";
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
@@ -29,6 +29,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  // Fail closed: if live competitor data is unavailable, no external references render.
  const loadedDomains=await getCompetitorDomains().catch(()=>null);
  const competitorDomains=loadedDomains||[];
+ const registrationCheck=misaRegistrationCheck(lang,page.slug,loadedDomains);
  const statusInquiry=misaStatusInquiry(lang,page.slug,loadedDomains);
  const referenceCandidates=page.approval_method==='automated'?(page.cited_sources||[]):(page.verified_sources||[]);
  const visibleReferences=loadedDomains===null?[]:referenceCandidates.filter(source=>isDisplayable(source,competitorDomains));
@@ -60,6 +61,11 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
   <a className="breadcrumb" href={localizedPath(lang,"/insights")}>{lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides"} <ArrowUpRight /></a>
   <p className="eyebrow">{page.kind==="comparison"?(lang==="ar"?"مقارنة عملية":lang==="zh"?"实用对比":"PRACTICAL COMPARISON"):(lang==="ar"?"دليل المستثمر":lang==="zh"?"投资者指南":"INVESTOR GUIDE")}</p>
   <h1>{page.title}</h1><p className="detail-lead" data-insight-brief>{lead}</p>
+  {registrationCheck&&<section className="source-panel service-reference-panel" aria-labelledby="misa-registration-check">
+   <h2 id="misa-registration-check">{registrationCheck.heading}</h2>
+   <p>{registrationCheck.description}</p>
+   <a href={registrationCheck.url}>{registrationCheck.label} <ArrowUpRight /></a>
+  </section>}
   {statusInquiry&&<section className="source-panel service-reference-panel" aria-labelledby="misa-status-inquiry">
    <h2 id="misa-status-inquiry">{statusInquiry.heading}</h2>
    <p>{statusInquiry.description}</p>
