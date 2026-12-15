@@ -15,6 +15,11 @@ const prepareForInquiry:Record<string,Text>={
     en:"Share the proposed activity, number of shareholders and current stage. It is fine if you have not chosen a legal structure.",
     zh:"说明拟开展的业务、股东人数及目前阶段；尚未确定公司形式也可以咨询。",
   },
+  "contract-drafting": {
+    ar:"اذكر نوع العقد أو مسألة الحوكمة، وهل تحتاج صياغة جديدة أم مراجعة مسودة. لا ترسل الوثائق السرية في أول رسالة.",
+    en:"Tell us the contract type or governance question, and whether you need a new draft or a review. Leave confidential documents out of your first message.",
+    zh:"请说明合同类型或公司治理问题，以及您需要起草新合同还是审阅现有草稿。首次联系请勿发送保密文件。",
+  },
   "corporate-banking": {
     ar:"إذا كان لشركتك سجل تجاري سعودي، اذكر ما إذا كان لديها مفوّض للتوقيع. وإذا لم يكن لديها سجل سعودي، اذكر ما إذا كان لديها عقد أو مشروع في المملكة. لا ترسل أرقام الهوية أو المستندات في أول رسالة.",
     en:"If your company has a Saudi commercial registration, say whether you have an authorised signatory. If it does not, tell us whether the company has a contract or project in Saudi Arabia. Do not send IDs or documents in the first message.",
@@ -37,6 +42,7 @@ export default function ServiceNextStep({lang,t,contact,slug}:Pick<ServiceModel,
         <div className="investor-next-actions">{whatsapp&&<a className="action-primary" href={whatsapp} target="_blank" rel="noopener noreferrer">{service ? channelLabel : t.contact} <ArrowUpRight /></a>}
         {slug==="corporate-banking"
           ? <DiscoveryLink icon="bank" href="#service-budget" title={lang==="ar"?"ما الرسوم التي تسأل عنها البنك؟":lang==="zh"?"需要向银行确认哪些账户费用？":"What account fees should you ask about?"}/>
+          : slug==="contract-drafting" ? null
           : <DiscoveryLink icon="comparison" href={localizedPath(lang, "/packages")+"?from="+encodeURIComponent(localizedPath(lang,"/services/"+slug))} title={lang==="ar"?"قارن باقات التأسيس والأسعار":lang==="zh"?"比较设立套餐与费用":"Compare formation packages and fees"}/>}
         </div>
       </div>
