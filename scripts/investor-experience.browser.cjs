@@ -98,8 +98,18 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
     if(slug!=='premium-residency'){
      assert(await page.locator('.investor-preparation-list .detail-step').count(),route+' preparation');
      const link=page.locator('.investor-next-actions .discovery-compact');
-     const href=await link.getAttribute('href');
-     if(slug==='corporate-banking'){
+     if(slug==='contract-drafting'){
+      const expected={ar:'نوع العقد أو مسألة الحوكمة',en:'contract type or governance question',zh:'合同类型或公司治理问题'};
+      const consultation=page.locator('#service-consultation');
+      assert((await consultation.locator('p').innerText()).includes(expected[lang.id]),route+' localized contracts inquiry instructions');
+      assert.equal(await link.count(),0,route+' no unrelated packages CTA');
+      const primary=consultation.locator('.investor-next-actions a.action-primary');
+      assert.equal(await primary.count(),1,route+' one primary consultation CTA');
+      const chat=new URL(await primary.getAttribute('href'));
+      assert.equal(chat.origin,'https://wa.me',route+' approved chat origin');
+      assert(chat.searchParams.get('text'),route+' consultation draft is present');
+     }else if(slug==='corporate-banking'){
+      const href=await link.getAttribute('href');
       const expected={ar:'ما الرسوم التي تسأل عنها البنك؟',en:'What account fees should you ask about?',zh:'需要向银行确认哪些账户费用？'};
       assert.equal(href,'#service-budget',route+' account fees link');
       assert.equal(await link.textContent(),expected[lang.id]);
@@ -107,7 +117,7 @@ const langs=[{id:'ar',locale:'ar-SA',reject:'رفض الاختيارية',accept
       await link.click();
       assert.equal(new URL(page.url()).hash,href,route+' normal in-page navigation');
      }else{
-      const destination=new URL(href,origin);
+      const destination=new URL(await link.getAttribute('href'),origin);
       assert.equal(destination.pathname,prefix+'/packages');
       assert.equal(destination.searchParams.get('from'),route);
      }
