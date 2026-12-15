@@ -64,7 +64,7 @@ const summary = {
   },
 };
 
-export default function CompactFormationGuide({ lang, guide, labels }: Pick<ServiceModel, "lang" | "guide" | "labels">) {
+export default function CompactFormationGuide({ lang, guide, labels, contextualGuideSlugs }: Pick<ServiceModel, "lang" | "guide" | "labels" | "contextualGuideSlugs">) {
   const c = summary[lang];
   return <section className="investor-guide-body" data-compact-formation>
     <h2 id="service-preparation">{c.steps}</h2>
@@ -83,7 +83,7 @@ export default function CompactFormationGuide({ lang, guide, labels }: Pick<Serv
       <p><a href="#service-consultation">{c.applicantHelp}</a></p>
     </details>
     <h2 id="service-insight">{c.forms}</h2>
-    <p>{c.entity}</p>
+    <p>{c.entity}{contextualGuideSlugs.includes("saudi-company-legal-structure") && <> <a data-service-context="insight" href={localizedPath(lang, "/insights/saudi-company-legal-structure")}>{lang === "ar" ? "دليل مقارنة الأشكال القانونية للشركات" : lang === "zh" ? "公司法律形式对比指南" : "Guide to company legal structures"}</a></>}</p>
     <details id="service-decisions" className="service-decision-checklist">
       <summary>{c.more}</summary>
       <ul className="formation-branch-checks">{c.branchChecks.map(item => <li key={item}>{item}</li>)}</ul>

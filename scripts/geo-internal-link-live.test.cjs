@@ -99,3 +99,29 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  for(const p of ['61','63'])assert(formation.references.some(r=>r.url==='https://misa.gov.sa/app/uploads/2026/11/Investor_Guide_13_04_EN.pdf#page='+p));
  console.log('PASS current 13-04 guide parent-company documentation, beneficial owner disclosure and distinct RHQ requirements in three locales');
 }
+
+{
+ // Exercise the actual compact renderer, not just the older full-copy
+ // anchor helper. The existing model remains the sole eligibility gate.
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+ const code=ts.transpileModule(fs.readFileSync('src/components/services/CompactFormationGuide.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText;
+ const exports={};
+ vm.runInNewContext(code,{exports,require:name=>{
+  if(name==='react/jsx-runtime')return require(name);
+  if(name==='@/lib/site-language')return {localizedPath:(lang,path)=>(lang==='ar'?'':'/'+lang)+path};
+  throw Error('Unexpected compact renderer dependency '+name);
+ }});
+ for(const lang of ['ar','en','zh']){
+  const prefix=lang==='ar'?'':'/'+lang,target=prefix+'/insights/saudi-company-legal-structure';
+  const props={lang,guide:guides['company-formation'],labels:{budget:'Budget'}};
+  for(const allowed of [[],['another-guide'],['saudi-company-legal-structure']]){
+   const html=renderToStaticMarkup(React.createElement(exports.default,{...props,contextualGuideSlugs:allowed}));
+   const links=[...html.matchAll(/<a\b[^>]*data-service-context="insight"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
+   assert.equal(links.length,allowed.includes('saudi-company-legal-structure')?1:0);
+   if(links.length){assert.equal(links[0][1],target);assert(links[0][2].trim());}
+   for(const field of ['prepare','budget','answer'])assert.equal((html.match(new RegExp('data-service-context="'+field+'"','g'))||[]).length,1);
+  }
+ }
+ assert(fs.readFileSync('src/components/services/ServicePreparation.tsx','utf8').includes('contextualGuideSlugs={contextualGuideSlugs}'));
+ console.log('PASS actual compact formation renderer preserves eligible contextual guide links across AR/EN/ZH and suppresses ineligible targets');
+}
