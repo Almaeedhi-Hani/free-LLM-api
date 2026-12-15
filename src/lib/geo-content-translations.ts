@@ -6,6 +6,8 @@ import {faqLocale,assessGeoDraftCopy,detectGeoDraftLocale} from './geo-draft-qua
 import {auditBody} from './source-policy';
 import {getCompetitorDomains} from './source-policy-store';
 
+const {hasServiceTranslationTitleCollision}=require('./geo-translation-routing.cjs') as {hasServiceTranslationTitleCollision:(rows:EditorialItem[],candidate:EditorialItem)=>boolean};
+
 const langs=['ar','en','zh'] as const;
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 type SourceRef={key:string;locale:EditorialLocale;digest:string;targetDigest?:string};
@@ -171,7 +173,9 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   if(job.source.editorial){
    const boundsIssue=editorialFieldIssue(job,f);if(boundsIssue)return boundsIssue;
    let issue='translation_editorial_schema';
-   return pendingEditorial(job,f,now,code=>{issue=code;})?null:issue;
+   const item=pendingEditorial(job,f,now,code=>{issue=code;});
+   if(!item)return issue;
+   return !job.existingEditorial&&hasServiceTranslationTitleCollision(c.editorialItems,item)?'translation_duplicate_service_title':null;
   }
   const q=job.existingDraft?.q||f[0],a=f[1];
   if(!numericParity(job.source.fields[0],q)||!localeFits(q,job.locale))return 'translation_question_revision';
@@ -185,7 +189,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
  const nextEditorial=[...c.editorialItems] as LinkedEditorial[],nextDrafts=[...c.drafts] as LinkedDraft[],nextFaqs=[...c.faqs];
  const revisions:Revision[]=[];
- let created=0,updated=0;
+ let created=0,updated=0,batchServiceTitleDuplicates=0;
  for(const p of trial.proposals||[]){
   const job=selected[p.slot];
   if(!job)continue;
@@ -201,6 +205,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
     const index=nextEditorial.findIndex(e=>e.id===previous.id);if(index<0)continue;
     nextEditorial[index]=next;editorialItems.push(next);updated++;
     revisions.push({key:job.id,at:now,before:previous,after:next});
+   }else if(hasServiceTranslationTitleCollision(nextEditorial,item)){batchServiceTitleDuplicates++;
    }else{nextEditorial.push(item);editorialItems.push(item);created++;}
   }else{
    const q=job.existingDraft?.q||f[0],a=f[1];
@@ -229,7 +234,8 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  const rejected:Record<string,number>={};
  // Distinguish model acceptance from actual persistence (including conflicts
  // within the same batch, e.g. two sources producing an identical FAQ). 
- const skippedAfterValidation=Math.max(0,trial.proposals.length-intended);
+ if(batchServiceTitleDuplicates)rejected.translation_duplicate_service_title=batchServiceTitleDuplicates;
+ const skippedAfterValidation=Math.max(0,trial.proposals.length-intended-batchServiceTitleDuplicates);
  if(skippedAfterValidation)rejected.translation_not_saved=skippedAfterValidation;
  for(const x of (Array.isArray(trial.rejected)?trial.rejected:[])){
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
