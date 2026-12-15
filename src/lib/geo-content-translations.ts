@@ -175,7 +175,8 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
    let issue='translation_editorial_schema';
    const item=pendingEditorial(job,f,now,code=>{issue=code;});
    if(!item)return issue;
-   return !job.existingEditorial&&hasServiceTranslationTitleCollision(c.editorialItems,item)?'translation_duplicate_service_title':null;
+   const previous=job.existingEditorial;
+   return hasServiceTranslationTitleCollision(previous?c.editorialItems.filter(e=>e.id!==previous.id):c.editorialItems,item)?'translation_duplicate_service_title':null;
   }
   const q=job.existingDraft?.q||f[0],a=f[1];
   if(!numericParity(job.source.fields[0],q)||!localeFits(q,job.locale))return 'translation_question_revision';
@@ -199,13 +200,13 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
    const item=pendingEditorial(job,f,now);
    if(!item)continue;
    const previous=job.existingEditorial;
+   if(hasServiceTranslationTitleCollision(previous?nextEditorial.filter(e=>e.id!==previous.id):nextEditorial,item)){batchServiceTitleDuplicates++;continue;}
    if(previous){
     const next:LinkedEditorial={...item,id:previous.id,createdAt:previous.createdAt,status:previous.status,reviewedAt:previous.reviewedAt,updatedAt:now,auto_published:previous.auto_published,auto_published_at:previous.auto_published_at,approval_method:previous.approval_method,verified_sources:previous.status==='approved'?[]:undefined,cited_sources:previous.status==='approved'?[]:undefined,source_verification:previous.status==='approved'?'not_independently_checked':undefined};
     try{validateEditorialItem(next)}catch{continue}
     const index=nextEditorial.findIndex(e=>e.id===previous.id);if(index<0)continue;
     nextEditorial[index]=next;editorialItems.push(next);updated++;
     revisions.push({key:job.id,at:now,before:previous,after:next});
-   }else if(hasServiceTranslationTitleCollision(nextEditorial,item)){batchServiceTitleDuplicates++;
    }else{nextEditorial.push(item);editorialItems.push(item);created++;}
   }else{
    const q=job.existingDraft?.q||f[0],a=f[1];
