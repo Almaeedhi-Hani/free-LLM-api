@@ -14,6 +14,10 @@ const serviceCopyRevisions: Record<string, string> = {
   "/services/company-formation": "2026-12-13T21:48:09.825Z", // #555: applicant-specific checklist across all three languages
   "/services/corporate-banking": "2026-12-13T07:04:41.677Z", // #541: scoped SAMA 300.2.2 answer
 };
+// Verified publication times for material revisions to a single localized guide.
+const guideCopyRevisions: Partial<Record<string, string>> = {
+  "/en/insights/misa-license-verification-guide": "2026-12-15T04:04:50.746Z", // #569: official registration-number verification instructions
+};
 function latest(values: (string | undefined)[]): string {
   let best: { value: string; epoch: number } | undefined;
   for (const value of values) {
@@ -47,7 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   const guideEntries = (["ar","en","zh"] as const).flatMap(lang=>{
     const entries=approvedEditorial(content.editorialItems,lang).filter(x=>(x.kind==="guide"||x.kind==="comparison")&&x.slug);
-    return entries.map(e=>({url:siteUrl+localizedPath(lang,"/insights/"+e.slug),lastModified:latest([copyRevision,e.updatedAt||e.reviewedAt||content.updatedAt]),changeFrequency:"monthly" as const,priority:0.7,alternates:{languages:Object.fromEntries((["ar","en","zh"] as const).filter(l=>approvedEditorial(content.editorialItems,l).some(x=>(x.kind==='guide'||x.kind==='comparison')&&x.slug===e.slug)).map(l=>[l==='zh'?'zh-Hans':l,siteUrl+localizedPath(l,"/insights/"+e.slug)]))}}));
+    return entries.map(e=>({url:siteUrl+localizedPath(lang,"/insights/"+e.slug),lastModified:latest([copyRevision,guideCopyRevisions[localizedPath(lang,"/insights/"+e.slug)],e.updatedAt||e.reviewedAt||content.updatedAt]),changeFrequency:"monthly" as const,priority:0.7,alternates:{languages:Object.fromEntries((["ar","en","zh"] as const).filter(l=>approvedEditorial(content.editorialItems,l).some(x=>(x.kind==='guide'||x.kind==='comparison')&&x.slug===e.slug)).map(l=>[l==='zh'?'zh-Hans':l,siteUrl+localizedPath(l,"/insights/"+e.slug)]))}}));
   });
   const hubLocales = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison"));
   const hubLanguages=Object.fromEntries(hubLocales.map(lang=>[lang==="zh"?"zh-Hans":lang,siteUrl+localizedPath(lang,"/insights")]));
