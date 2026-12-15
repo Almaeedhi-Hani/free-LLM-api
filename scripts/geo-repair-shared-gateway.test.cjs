@@ -682,3 +682,63 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.deepEqual(slaTableRows('https://misa.gov.sa/sla/',en.replace('</table>','<tr><td>Investment Registration</td><td>20 working days</td></tr></table>'),decode),['Annual Registration Update | 5 working days']);
  console.log('PASS official MISA SLA table exact service/time pairs, unrelated, hidden and conflicting rows excluded');
 }
+
+// Synthetic integration: run the real translation orchestration with only
+// storage and the gateway mocked. No requests, writes, or providers outside this process.
+async function testServiceTranslationTitleDedup(){
+ const assert=require('node:assert/strict'),ts=require('typescript');
+ const {readFileSync}=require('node:fs');
+ const router=require('../src/lib/geo-translation-routing.cjs');
+ const source=readFileSync('src/lib/geo-content-translations.ts','utf8');
+ const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const active={kind:'service',lang:'en',target:'misa-license',title:'MISA Registration Process Overview',status:'approved',createdAt:'2026-12-14T12:00:00Z'};
+ for(const row of [{...active,status:'rejected'},{...active,kind:'guide'},{...active,lang:'ar'},{...active,target:'company-formation'},{...active,title:'MISA Registration Checklist'}])
+  assert.equal(router.hasServiceTranslationTitleCollision([row],active),false);
+ assert.equal(router.hasServiceTranslationTitleCollision([{...active,status:'pending',title:' ｍｉｓａ  Registration Process Overview '}],active),true);
+ async function run(preexisting){
+  let content={updatedAt:'fixture version',faqs:[],drafts:[],editorialItems:[
+    {...active,id:'fixture-ar',lang:'ar',title:'عنوان الخدمة الأول',summary:'ملخص الخدمة الأول',body:'تفاصيل إجرائية أولى'},
+    {...active,id:'fixture-zh',lang:'zh',title:'登记步骤说明',summary:'办理信息摘要',body:'登记手续说明'},
+    ...(preexisting?[{...active,id:'active-en',body:'Unchanged content',translation_source:{key:'different-source'}}]:[]),
+  ]};
+  let saves=0;
+  const deps={
+   './content-store':{getContent:async()=>content,setContent:async(next,options)=>{assert.equal(options.expectedUpdatedAt,'fixture version');content={...content,...next};saves++;}},
+   './editorial-workflow':{approvedEditorial:(rows,l)=>rows.filter(e=>e.lang===l&&e.status==='approved'),editorialPublicationIssues:()=>[],validateEditorialItem:()=>true,editorialTranslationBounds:()=>[[1,1000],[1,1000],[1,1000]]},
+   './geo-draft-quality':{},
+   './source-policy':{auditBody:()=>[]},
+   './source-policy-store':{getCompetitorDomains:async()=>[]},
+   './geo-task-contract.cjs':{translationQueueAge:()=>'',nextTranslationSelections:()=>({})},
+   './geo-strategy-learning.cjs':{REVISION:'fixture'},
+   './geo-translation-routing.cjs':router,
+   './geo-repair-model-provider.cjs':{runBatches:async({entries,maxRequests,validateTranslation})=>{
+    assert.equal(maxRequests,4);
+    const candidates=entries.filter(e=>e.locale==='en');
+    assert.equal(candidates.length,2);
+    const proposals=[],rejected=[];
+    for(const [i,entry] of candidates.entries()){
+     const result={slot:entry.slot,fields:[i?' ｍｉｓａ  Registration Process Overview ':active.title,'Details for this service','A distinct candidate body']};
+     const reason=validateTranslation(entry,result);
+     if(reason)rejected.push({reason});else proposals.push(result);
+    }
+    return {attempts:[],requests:1,proposals,rejected};
+   }},
+  };
+  const m={exports:{}};
+  new Function('exports','require','module',js)(m.exports,id=>id==='node:crypto'?require(id):(assert.ok(id in deps,id),deps[id]),m);
+  const report=await m.exports.runGeoTranslations('2026-12-15T12:00:00Z');
+  assert.equal(report.storageConfirmed,true);
+  assert.equal(saves,1);
+  assert.equal(report.rejected.translation_duplicate_service_title,preexisting?2:1);
+  assert.equal(report.rejected.translation_not_saved,undefined);
+  assert.equal(report.created,preexisting?0:1);
+  assert.equal(report.accepted,preexisting?0:1);
+  assert.equal(content.editorialItems.filter(e=>e.lang==='en').length,1);
+  if(preexisting){assert.notEqual(report.status,'translations_saved');assert.equal(content.editorialItems.find(e=>e.id==='active-en').body,'Unchanged content');}
+  else assert.equal(report.status,'translations_saved');
+ }
+ await run(true);
+ await run(false);
+ console.log('PASS exact localized service title collision before validation and within-batch persistence; no false saved slots');
+}
+testServiceTranslationTitleDedup().catch(error=>{console.error(error);process.exitCode=1;});
