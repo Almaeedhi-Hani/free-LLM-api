@@ -1,17 +1,32 @@
 'use client';
 import {useState} from 'react';
+const {riyadhWeek,savedSnapshot}=require('../../../lib/weekly-report-view.cjs') as {
+ riyadhWeek:(date:Date)=>string;
+ savedSnapshot:(data:unknown,week:string)=>{kind:'verified',report:any,verifiedAt:string}|{kind:'missing'|'pending'|'invalid'};
+};
 export default function WeeklyReportPage(){
  const [secret,setSecret]=useState('');
  const [report,setReport]=useState<any>(null);
  const [error,setError]=useState('');
  const [loading,setLoading]=useState(false);
+ const [savedNotice,setSavedNotice]=useState('');
  const [verified,setVerified]=useState<string|null>(null);
- async function load(save=false){
-  setLoading(true);setError('');setVerified(null);
+ async function load(save=false,readSaved=false){
+  setLoading(true);setError('');setVerified(null);setSavedNotice('');
   try{
-   const response=await fetch('/api/admin/weekly-report',{method:save?'POST':'GET',headers:{'x-admin-secret':secret},cache:'no-store'});
+   const week=readSaved?riyadhWeek(new Date()):null;
+   const response=await fetch('/api/admin/weekly-report'+(week?'?saved=1&week='+encodeURIComponent(week):''),{method:save?'POST':'GET',headers:{'x-admin-secret':secret},cache:'no-store'});
    if(!response.ok)throw new Error(response.status===401?'بيانات الدخول غير صحيحة':'تعذر قراءة مصادر التقرير');
-   const data=await response.json();if(save&&!data.saved?.verified_at)throw Error('لم يتأكد حفظ التقرير');setReport(data.report??data.saved?.report);setVerified(data.saved?.verified_at??null);
+   const data=await response.json();
+   if(week){
+    const snapshot=savedSnapshot(data,week);
+    if(snapshot.kind==='verified'){setReport(snapshot.report);setVerified(snapshot.verifiedAt);return;}
+    setReport(null);
+    if(snapshot.kind==='pending'){setSavedNotice('التقرير المحفوظ لهذا الأسبوع موجود لكن لم يكتمل التحقق منه.');return;}
+    if(snapshot.kind==='missing'){setSavedNotice('لا يوجد تقرير محفوظ لهذا الأسبوع.');return;}
+    throw Error('تعذر التحقق من قراءة التقرير المحفوظ.');
+   }
+   if(save&&!data.saved?.verified_at)throw Error('لم يتأكد حفظ التقرير');setReport(data.report??data.saved?.report);setVerified(data.saved?.verified_at??null);
   }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل التقرير');setReport(null)}
   finally{setLoading(false)}
  }
@@ -21,6 +36,8 @@ export default function WeeklyReportPage(){
  <label className="block mb-2" htmlFor="secret">رمز إدارة النظام</label>
  <input id="secret" type="password" autoComplete="off" value={secret} onChange={e=>setSecret(e.target.value)} className="bg-slate-800 border border-slate-600 rounded p-3 w-full mb-3" />
  <button onClick={()=>load(false)} disabled={loading||!secret} className="bg-orange-600 rounded px-5 py-3 disabled:opacity-50">{loading?'جارٍ التحميل':'عرض التقرير'}</button> <button onClick={()=>load(true)} disabled={loading||!secret} className="bg-slate-700 rounded px-5 py-3 mr-2 disabled:opacity-50">حفظ التقرير والتحقق</button>
+ <button onClick={()=>load(false,true)} disabled={loading||!secret} className="bg-slate-700 rounded px-5 py-3 mr-2 disabled:opacity-50">عرض التقرير المحفوظ</button>
+ {savedNotice&&<p role="status" className="text-amber-300 mt-4">{savedNotice}</p>}
  {error&&<p role="alert" className="text-red-300 mt-4">{error}</p>}
  {report&&<section className="mt-8 space-y-4">
  <p role="status">{verified?'تم التحقق من التقرير المحفوظ: '+verified:'معاينة غير محفوظة في هذه الجلسة'}</p>

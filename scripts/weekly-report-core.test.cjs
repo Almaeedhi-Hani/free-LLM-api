@@ -75,3 +75,21 @@ const {validWeek,generateReport,readWeek,persistWeek}=require('./weekly-report-c
  assert.equal(remainingWork([row,row],now),null);assert.equal(remainingWork([],now),null);
  console.log('PASS remaining-work metrics from persisted central receipt, missing stages not zero, stale and future receipt guards');
 }
+
+{
+ const {riyadhWeek,savedSnapshot}=require('../src/lib/weekly-report-view.cjs');
+ for(const iso of ['2026-11-21T20:59:59Z','2026-11-21T21:00:00Z','2026-12-31T21:00:00Z']){
+  const date=new Date(iso);
+  assert.equal(riyadhWeek(date),weekKey(date));
+ }
+ const week='2026-12-13', generated='2026-12-13T06:00:06.736Z', verified='2026-12-13T06:00:13.808Z';
+ const report={schemaVersion:1,week,generatedAt:generated,metrics:{remainingWork:{stale:true,translation_remaining:null}}};
+ const saved={week_key:week,generated_at:generated,verified_at:verified,report};
+ assert.deepEqual(savedSnapshot({saved},week),{kind:'verified',report,verifiedAt:verified});
+ assert.deepEqual(savedSnapshot({saved:null},week),{kind:'missing'});
+ assert.deepEqual(savedSnapshot({saved:{...saved,verified_at:null}},week),{kind:'pending'});
+ for(const row of [undefined,{...saved,week_key:'2026-12-20'},{...saved,generated_at:'bad'},{...saved,verified_at:'bad'},{...saved,verified_at:'2026-12-12T23:00:00Z'},{...saved,report:{...report,week:'2026-12-20'}},{...saved,report:{...report,schemaVersion:2}},{...saved,report:{...report,generatedAt:verified}}]){
+  assert.deepEqual(savedSnapshot({saved:row},week),{kind:'invalid'});
+ }
+ console.log('PASS saved weekly view: Riyadh week boundaries, verified, missing, pending and invalid snapshots');
+}
