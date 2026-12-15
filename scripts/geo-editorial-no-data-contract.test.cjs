@@ -32,7 +32,7 @@ const guard=require('./geo-generated-output-guard.cjs');
  assert.equal(publicationDecision({pipeline_ok:true,stages:partial}),'blocked');
  const source=fs.readFileSync('scripts/opencode-geo-analysis.js','utf8');
  const coverageStart=source.indexOf('function localeCoverage(');
- const coverageEnd=source.indexOf('async function stageGeoAnalysis()',coverageStart);
+ const coverageEnd=source.indexOf('  // Production uses direct HTTP inference',coverageStart);
  assert(coverageStart>=0&&coverageEnd>coverageStart);
  const coverage=vm.runInNewContext(source.slice(coverageStart,coverageEnd)+'; localeCoverage');
  const actual21z={ar:{status:'budget_deferred'},en:{status:'budget_deferred'},zh:{status:'analyzed'}};
