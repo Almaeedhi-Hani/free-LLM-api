@@ -5,7 +5,7 @@ import {localizedPath} from '@/lib/site-language';
 import {decisionPrompts,investmentAuthorityNoteFor} from "@/lib/service-guides";
 import type {ServiceModel} from "@/lib/services/model";
 export default function ServicePreparation({lang,labels,guide,slug,contextualGuideSlugs,publicAnswer}:Pick<ServiceModel,"lang"|"labels"|"guide"|"slug"|"contextualGuideSlugs"|"publicAnswer">) {
-  if (slug === "company-formation") return <CompactFormationGuide lang={lang} guide={guide} labels={labels} />;
+  if (slug === "company-formation") return <CompactFormationGuide lang={lang} guide={guide} labels={labels} contextualGuideSlugs={contextualGuideSlugs} />;
   const brief = publicServiceBrief[slug];
   const authorityNote=investmentAuthorityNoteFor(slug,lang);
   const linked=(field:Parameters<typeof contextualServiceParts>[2],copy:string)=>contextualServiceParts(slug,lang,field,copy,contextualGuideSlugs).map((part,i)=>part.route?<a key={i} data-service-context={field} href={localizedPath(lang,part.route)}>{part.text}</a>:part.text);
