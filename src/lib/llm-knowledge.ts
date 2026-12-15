@@ -9,7 +9,7 @@ import {services} from './service-catalog';
 import {guides,serviceGuideLabels,investmentAuthorityNoteFor} from './service-guides';
 import {packageOffers,packageDisclosure,packageUpdatedAt} from './package-offers';
 import {isDisplayable} from './source-policy';
-import {misaStatusInquiry} from './misa-status-inquiry';
+import {misaRegistrationCheck,misaStatusInquiry} from './misa-status-inquiry';
 import {editorialPath} from './content-impact';
 import {products as residencyProducts, productReadiness, readinessLabels, documents as residencyDocuments, benefits as residencyBenefits, steps as residencySteps, faqs as residencyFaqs, labels as residencyLabels, sources as residencySources, residencyContentReviewedAt} from './premium-residency-content';
 export const LOCALES=['ar','en','zh'] as const;
@@ -49,8 +49,8 @@ function mdPath(lang:KnowledgeLocale,path:string){return '/llms/'+lang+(path==='
 function localPath(lang:KnowledgeLocale,path:string){return prefix(lang)+path}
 function inquiryLines(e:EditorialItem,domains:string[]|null):string[]{
  if(e.kind!=='guide'&&e.kind!=='comparison')return [];
- const usage=misaStatusInquiry(e.lang,e.slug,domains);
- return usage?['','#### '+usage.heading,usage.description,'['+usage.label+']('+usage.url+')','']:[];
+ return [misaRegistrationCheck(e.lang,e.slug,domains),misaStatusInquiry(e.lang,e.slug,domains)]
+  .flatMap(usage=>usage?['','#### '+usage.heading,usage.description,'['+usage.label+']('+usage.url+')','']:[]);
 }
 function article(e:EditorialItem,siteUrl:string,domains:string[]|null){
  return ['### '+e.title,'Language: '+e.lang,
