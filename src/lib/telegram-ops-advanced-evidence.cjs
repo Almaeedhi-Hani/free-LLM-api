@@ -3,11 +3,14 @@ const {createHash}=require('node:crypto');
 const manifest=require('../data/content-tree.json');
 const configured=Array.from(new Set(manifest.nodes.flatMap(n=>n.official_sources||[])));
 const hosts=new Set(configured.map(u=>new URL(u).hostname));
+// Exact official terms URL already referenced by the deployed service guide.
+// Do not allow the entire subdomain or any arbitrary path.
+const exactOfficialUrls=new Set(['https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration']);
 const norm=s=>String(s||'').normalize('NFC').replace(/\s+/gu,' ').trim();
 const parts=fields=>Array.from(new Set(fields.flatMap(s=>String(s||'').split(/[.!?]+(?:\s+|$)|[。！？؟]+\s*|\n+/)).map(norm).filter(Boolean)));
 const digest=(kind,fields)=>createHash('sha256').update(JSON.stringify([kind,fields])).digest('hex');
 function safeUrl(raw){
- try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&hosts.has(u.hostname)?u.href:null}catch{return null}
+ try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&(hosts.has(u.hostname)||exactOfficialUrls.has(u.href))?u.href:null}catch{return null}
 }
 function topicUrls(target){
  const relevant=manifest.nodes.filter(n=>n.route==='/services/'+target||n.id===target);
@@ -44,6 +47,34 @@ async function readBounded(res,limit,mime){
  const reader=res.body.getReader(),dec=new TextDecoder();let bytes=0,out='';
  try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit){await reader.cancel();return null}out+=dec.decode(value,{stream:true})}return out+dec.decode()}finally{reader.releaseLock()}
 }
+// MISA publishes its service times as table cells, not paragraphs. Read only
+// the exact two-column official SLA table with the known column headings.
+// The delimiter preserves row association, not a fabricated prose sentence.
+function slaTableRows(url,html,decode){
+ const ar=url==='https://misa.gov.sa/ar/sla/';
+ if(!ar&&url!=='https://misa.gov.sa/sla/')return [];
+ const header=ar?['اسم الخدمة','وقت تنفيذ الخدمة']:['Service Name','Service Execution Time'];
+ const labels=new Set(ar?['تسجيل الاستثمارات','تحديث التسجيل السنوي']:['Investment Registration','Annual Registration Update']);
+ const hidden=/\b(?:hidden|aria-hidden\s*=\s*["']true)|display\s*:\s*none|visibility\s*:\s*hidden/i;
+ const output=new Map(),ambiguous=new Set();
+ for(const table of html.matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table>/gi)){
+  if(hidden.test(table[1]))continue;
+  const rows=[];
+  for(const row of table[2].matchAll(/<tr\b([^>]*)>([\s\S]*?)<\/tr>/gi)){
+   if(hidden.test(row[1]))continue;
+   const cells=Array.from(row[2].matchAll(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1>/gi));
+   if(cells.length!==2||cells.some(c=>hidden.test(c[2])||/\b(?:rowspan|colspan)\s*=/i.test(c[2])||/<(?:table|tr|td|th|script|style|form|input|button)\b/i.test(c[3])))continue;
+   rows.push(cells.map(c=>decode(c[3])));
+  }
+  if(!rows.some(r=>r[0]===header[0]&&r[1]===header[1]))continue;
+  for(const [label,value] of rows){
+   if(!labels.has(label)||!(ar?/^\d{1,3}\s+(?:أيام|يوم)\s+عمل$/u:/^\d{1,3}\s+working days?$/i).test(value))continue;
+   if(output.has(label)&&output.get(label)!==value)ambiguous.add(label);
+   else output.set(label,value);
+  }
+ }
+ return [...output].filter(([label])=>!ambiguous.has(label)).map(([label,value])=>label+' | '+value);
+}
 async function page(url,request=fetch){
  if(!safeUrl(url))return [];
  try{
@@ -57,7 +88,7 @@ async function page(url,request=fetch){
   // form or navigation elements. Never join separate table cells or infer facts.
   const main=Array.from(clean.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/gi),m=>m[2]).join(' ').replace(/<(form|button|aside|select|svg)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
   const list=Array.from(main.matchAll(/<(li|dd)\b([^>]*)>([\s\S]*?)<\/\1>/gi)).filter(m=>!/\b(?:hidden|aria-hidden\s*=\s*["']true)/i.test(m[2])&&!/<(?:li|dd|ul|ol|dl|p|a|button|input)\b/i.test(m[3])).map(m=>decode(m[3])).filter(s=>s.length>=28&&s.length<=450).slice(0,80);
-  return parts([...paragraphs,...list]);
+  return parts([...slaTableRows(url,clean,decode),...paragraphs,...list]);
  }catch{return []}
 }
 function match(fields,pages){
@@ -192,4 +223,4 @@ function cyclePageReader(load=page){
  }
  return {read,stats:()=>({fetched,reused})};
 }
-module.exports={cyclePageReader,matchPublication,livePublicationReceipt,SOURCE_DISCOVERY_VERSION,discoveryRepairDue,assessPublicationRisk,liveProofReceipt,parts,digest,safeUrl,topicUrls,readBounded,page,match,eligible,due,editorialIdentityFields,selectReviewBatch,faqTopicTargets,selectOfficialCandidates};
+module.exports={slaTableRows,cyclePageReader,matchPublication,livePublicationReceipt,SOURCE_DISCOVERY_VERSION,discoveryRepairDue,assessPublicationRisk,liveProofReceipt,parts,digest,safeUrl,topicUrls,readBounded,page,match,eligible,due,editorialIdentityFields,selectReviewBatch,faqTopicTargets,selectOfficialCandidates};
