@@ -668,3 +668,17 @@ const fixture={opportunities:[],drafts:[],editorial_actions:[],goals:[{slot:0,q:
  assert.equal(window(sample(4,undefined)).requests,4);
  console.log('PASS six candidate drain audit with unchanged four-call budget, cooldown and authorized seven-call translation accounting');
 }
+
+{
+ const {slaTableRows}=require('../src/lib/telegram-ops-advanced-evidence.cjs');
+ const decode=s=>s.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+ const en='<table><tr><th>Service Name</th><th>Service Execution Time</th></tr><tr><td>Investment Registration</td><td>10 working days</td></tr><tr><td>Annual Registration Update</td><td>5 working days</td></tr><tr><td>Other service</td><td>99 working days</td></tr></table>';
+ const ar='<table><tr><td>اسم الخدمة</td><td>وقت تنفيذ الخدمة</td></tr><tr><td>تسجيل الاستثمارات</td><td>10 أيام عمل</td></tr><tr><td>تحديث التسجيل السنوي</td><td>5 أيام عمل</td></tr></table>';
+ assert.deepEqual(slaTableRows('https://misa.gov.sa/sla/',en,decode),['Investment Registration | 10 working days','Annual Registration Update | 5 working days']);
+ assert.deepEqual(slaTableRows('https://misa.gov.sa/ar/sla/',ar,decode),['تسجيل الاستثمارات | 10 أيام عمل','تحديث التسجيل السنوي | 5 أيام عمل']);
+ assert.deepEqual(slaTableRows('https://misa.gov.sa/other',en,decode),[]);
+ assert.deepEqual(slaTableRows('https://misa.gov.sa/sla/',en.replace('Service Name','Other label'),decode),[]);
+ assert.deepEqual(slaTableRows('https://misa.gov.sa/sla/',en.replace('<tr><td>Investment Registration','<tr hidden><td>Investment Registration'),decode),['Annual Registration Update | 5 working days']);
+ assert.deepEqual(slaTableRows('https://misa.gov.sa/sla/',en.replace('</table>','<tr><td>Investment Registration</td><td>20 working days</td></tr></table>'),decode),['Annual Registration Update | 5 working days']);
+ console.log('PASS official MISA SLA table exact service/time pairs, unrelated, hidden and conflicting rows excluded');
+}
