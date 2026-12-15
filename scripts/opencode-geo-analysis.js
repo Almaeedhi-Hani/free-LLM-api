@@ -445,6 +445,18 @@ async function generateResearch(direct,prompt,model,timeoutMs,remainingCalls=2,o
  observe('direct_api',provider,result);
  return result;
 }
+// Report deliberate budget deferrals separately from evidence/provider failures.
+// Diagnostics only: never alter stage status, budgets, or publication eligibility.
+function localeCoverage(languages) {
+  const allowed = ['analyzed', 'budget_deferred', 'missing_evidence', 'model_unavailable'];
+  const coverage = {};
+  for (const locale of ['ar', 'en', 'zh']) {
+    const status = languages?.[locale]?.status;
+    coverage[locale] = allowed.includes(status) ? status : 'not_observed';
+  }
+  return coverage;
+}
+
 async function stageGeoAnalysis() {
   // Production uses direct HTTP inference: no OpenCode Console, CLI, or stored
   // model session. Existing CLI path remains for isolated legacy regression tests.
@@ -453,7 +465,7 @@ async function stageGeoAnalysis() {
   logStage('GEO_ANALYSIS', (direct?'Direct provider HTTP':'OpenCode')+': topic architecture and evidence-backed AR/EN/ZH analysis');
   const {LANGS,selectLocaleEvidence,promptForLocale,promptForDirectLocale}=require('./geo-opencode-planner.cjs');
   const all=stageResults.evidence?.items||[];
-  if(!all.length)return {records_processed:0,status:'partial',error:'No verified research inputs'};
+  if(!all.length)return {records_processed:0,status:'partial',locale_coverage:localeCoverage(),error:'No verified research inputs'};
   const result={opportunities:[],goals:[],drafts:[],editorial_actions:[],languages:{},models_used:[],tokens_used:null,research_attempts:[]};
   const observe=(lang,phase)=>(engine,provider,trial)=>{const a=require('../src/lib/geo-research-learning.cjs').attempt(lang,phase,engine,provider,trial);if(a&&result.research_attempts.length<24)result.research_attempts.push(a);};
   let failed=0,calls=0,actualCalls=0;
@@ -489,7 +501,7 @@ async function stageGeoAnalysis() {
     for(const lang of LANGS)result.languages[lang]={status:'model_unavailable',error:'No configured direct model provider'};
     stageResults.geo_analysis=result;
     return {records_processed:0,status:'partial',languages_analyzed:0,models_used:[],
-      error:'No direct model provider configured in GitHub Actions'};
+      locale_coverage:localeCoverage(result.languages),error:'No direct model provider configured in GitHub Actions'};
   }
   // Rotate first access to free providers across existing three-hour slots.
   // No extra calls, paid fallback, or changes to legacy CLI ordering.
@@ -627,7 +639,8 @@ async function stageGeoAnalysis() {
   logStage('GEO_ANALYSIS',(direct?'GEO model':'OpenCode')+' attempts='+calls+(direct?', actual_provider_requests='+actualCalls:'')+', languages='+JSON.stringify(result.languages)+', editorial proposals='+result.editorial_actions.length);
   const count=result.opportunities.length+result.goals.length+result.drafts.length+result.editorial_actions.length;
   return {records_processed:count,status:failed?'partial':'success',languages_analyzed:LANGS.length-failed,models_used:result.models_used,...(direct?{provider_requests:actualCalls}:{}),
-    error:failed?(failed+' language analysis segment(s) unavailable') : undefined};
+    locale_coverage:localeCoverage(result.languages),
+    error:failed?Object.entries(localeCoverage(result.languages)).filter(([,status])=>status!=='analyzed').map(([locale,status])=>locale+':'+status).join('; ') : undefined};
 }
 
 async function saveGEOStage(stage, items) {
@@ -862,6 +875,9 @@ async function runFullPipeline() {
       const r = await handlers[stageName]();
       results[stageName] = r;
       console.log(`[${stageName}] Result:`, JSON.stringify(r).substring(0, 200));
+      if(stageName==='geo_analysis'&&r.status==='partial'&&r.locale_coverage){
+        console.warn('[GEO_COVERAGE] '+JSON.stringify(r.locale_coverage));
+      }
       if (r.status === 'blocked') {
         console.log(`[${stageName}] BLOCKED: ${r.safe_error_message}`);
         // Continue to next stages? No — break on blocked
@@ -882,8 +898,9 @@ async function runFullPipeline() {
     pipeline_run: new Date().toISOString(),
     model: FREE_MODEL_ALLOWLIST.includes(MODEL)?MODEL:'unknown',
     elapsed_seconds: parseFloat(elapsed),
-    stages: Object.fromEntries(Object.entries(results).map(([stage,{status,records_processed,validation_only}])=>
-      [stage,{status,records_processed,...(validation_only===true?{validation_only:true}:{})}])),
+    stages: Object.fromEntries(Object.entries(results).map(([stage,{status,records_processed,validation_only,locale_coverage}])=>
+      [stage,{status,records_processed,...(validation_only===true?{validation_only:true}:{}),
+        ...(stage==='geo_analysis'&&locale_coverage?{locale_coverage}:{})}])),
     summary: {
       discovery: stageResults.discovery?.count || 0,
       evidence: stageResults.evidence?.total || 0,
