@@ -1,4 +1,4 @@
-import {isDisplayable,isWhitelistedOfficial} from './source-policy';
+import {isWhitelistedOfficial} from './source-policy';
 
 const statusInquiry={
  url:'https://my.gov.sa/en/services/969688',
@@ -11,16 +11,15 @@ export function misaStatusInquiry(lang:string,slug:string|undefined,domains:stri
  return lang==='en'&&slug==='misa-license-verification-guide'&&domains!==null&&isWhitelistedOfficial(statusInquiry.url,domains)?statusInquiry:null;
 }
 
-// The MISA resources page links this exact endpoint as "Investment Registration Check".
-const ministrySource='https://misa.gov.sa/activities/laws-regulations-copy/';
+// Use the Ministry page rather than linking a domain excluded by the citation policy.
 const registrationCheck={
- url:'https://eservices.investsaudi.sa/verify',
+ url:'https://misa.gov.sa/activities/laws-regulations-copy/',
  heading:'Verify a MISA registration number',
- description:'Have a registration number from a MISA certificate? Enter it in the Ministry’s verification form and select Validate. This is separate from checking your own registration status.',
- label:'Open the official MISA verification form',
+ description:'On the Ministry’s website, find Resources near the foot of the page and choose Investment Registration Check. Enter the number on the certificate and select Validate.',
+ label:'Go to the Ministry of Investment website',
 } as const;
 
 export function misaRegistrationCheck(lang:string,slug:string|undefined,domains:string[]|null){
  return lang==='en'&&slug==='misa-license-verification-guide'&&domains!==null&&
-  isWhitelistedOfficial(ministrySource,domains)&&isDisplayable(registrationCheck.url,domains)?registrationCheck:null;
+  isWhitelistedOfficial(registrationCheck.url,domains)?registrationCheck:null;
 }
