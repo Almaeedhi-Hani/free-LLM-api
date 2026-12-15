@@ -445,19 +445,18 @@ async function generateResearch(direct,prompt,model,timeoutMs,remainingCalls=2,o
  observe('direct_api',provider,result);
  return result;
 }
-// Report deliberate budget deferrals separately from evidence/provider failures.
-// Diagnostics only: never alter stage status, budgets, or publication eligibility.
-function localeCoverage(languages) {
-  const allowed = ['analyzed', 'budget_deferred', 'missing_evidence', 'model_unavailable'];
-  const coverage = {};
-  for (const locale of ['ar', 'en', 'zh']) {
-    const status = languages?.[locale]?.status;
-    coverage[locale] = allowed.includes(status) ? status : 'not_observed';
-  }
-  return coverage;
-}
-
 async function stageGeoAnalysis() {
+  // Report deliberate budget deferrals separately from evidence/provider failures.
+  // Diagnostics only: never alter stage status, budgets, or publication eligibility.
+  function localeCoverage(languages) {
+    const allowed = ['analyzed', 'budget_deferred', 'missing_evidence', 'model_unavailable'];
+    const coverage = {};
+    for (const locale of ['ar', 'en', 'zh']) {
+      const status = languages?.[locale]?.status;
+      coverage[locale] = allowed.includes(status) ? status : 'not_observed';
+    }
+    return coverage;
+  }
   // Production uses direct HTTP inference: no OpenCode Console, CLI, or stored
   // model session. Existing CLI path remains for isolated legacy regression tests.
   const direct=(typeof process!=='undefined'&&process.env?.GEO_LLM_MODE==='direct')
