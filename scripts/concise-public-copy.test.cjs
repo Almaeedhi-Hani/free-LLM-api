@@ -21,10 +21,10 @@ assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/appro
 const longNoCondition='Prepare your company profile. '+('The available supporting background information goes into more detail about the subject. '.repeat(5));
 assert.match(concisePublicText(longNoCondition,'en'),/^Prepare your company profile\./);
 for(const [lang,path] of Object.entries(consultationPath)) assert.equal(path,(lang==='ar'?'/':'/'+lang)+'#contact');
-for(const file of ['src/app/faq/page.tsx','src/components/FaqExplorer.tsx']){
- const text=fs.readFileSync(file,'utf8');
- assert(text.includes('conciseFaqAnswer(e.q,e.a,lang)'),'FAQ view and structured answers share the formatter: '+file);
-}
+const faqCenter=fs.readFileSync('src/lib/faq-center.ts','utf8');
+assert(faqCenter.includes('a:conciseFaqAnswer(f.q,f.a,lang)'),'project FAQ answers before serialization');
+assert(fs.readFileSync('src/app/faq/page.tsx','utf8').includes("'@type':'Answer',text:e.a"),'FAQ schema consumes the projected answer');
+assert(fs.readFileSync('src/components/FaqExplorer.tsx','utf8').includes('data-faq-answer>{e.a}'),'FAQ view consumes the same projected answer');
 assert.match(conciseInsightText('Start your application at SAGIA.','Saudi foreign investor company documents','', 'en'),/constitutional documents/);
 const insight=fs.readFileSync('src/app/insights/[slug]/page.tsx','utf8');
 assert(insight.indexOf('data-insight-brief') < insight.indexOf('data-insight-consult'));
