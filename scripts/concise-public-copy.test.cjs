@@ -44,6 +44,15 @@ for(const [question,lead,expected] of arabicAuditCases){
  assert.match(conciseFaqAnswer(question,lead+' اختبار وجود فقرة تالية في النسخة الأصلية.','ar'),expected);
  assert.equal(conciseFaqAnswer(question,'تحقّق من مسار التسجيل لدى الوزارة.','ar'),'تحقّق من مسار التسجيل لدى الوزارة.');
 }
+assert.match(conciseFaqAnswer("ما هو المسار المطلوب للمستثمر الأجنبي للحصول على رخصة MISA في السعودية؟","يجب على المستثمرين الأجانب أولاً تقديم خطة عمل وبيانات مالية إلى وزارة الاستثمار (MISA). تفاصيل إضافية.",'ar'),/صفة المستثمر/);
+assert.match(conciseFaqAnswer("ما هي الخطوات المطلوبة لتسجيل مستثمر أجنبي لدى هيئة الاستثمار (ميسا) في المملكة العربية السعودية؟","يجب على المستثمرين الأجانب أولاً تقديم خطة عمل وإثبات رأس المال إلى هيئة الاستثمار (ميسا). تفاصيل إضافية.",'ar'),/صفة المستثمر/);
+assert.match(conciseFaqAnswer("ما هي الخطوات والمتطلبات لتسجيل شركة للمستثمرين الأجانب بموجب ترخيص هيئة الاستثمار (MISA) في المملكة العربية السعودية؟","يجب على المستثمرين الأجانب الراغبين في تأسيس شركة في المملكة العربية السعودية التقدم أولاً بطلب للحصول على ترخيص هيئة الاستثمار (MISA). تفاصيل إضافية.",'ar'),/المركز السعودي للأعمال/);
+assert.match(conciseFaqAnswer("ما هي التكاليف المتوقعة لتأسيس شركة في السعودية؟",'SAGIA legacy answer.','ar'),/الأتعاب المهنية منفصلة/);
+assert.equal(conciseFaqAnswer("ما هي التكاليف المتوقعة لتأسيس شركة في السعودية؟",'اطلب تفصيل الرسوم بحسب النشاط.','ar'),'اطلب تفصيل الرسوم بحسب النشاط.');
+assert.match(conciseFaqAnswer("ما هي التكاليف الفعلية لتأسيس شركة أجنبية في السعودية؟",'SAGIA legacy answer.','ar'),/الأتعاب المهنية منفصلة/);
+assert.equal(conciseFaqAnswer("ما هي التكاليف الفعلية لتأسيس شركة أجنبية في السعودية؟",'اطلب تفصيل الرسوم بحسب النشاط.','ar'),'اطلب تفصيل الرسوم بحسب النشاط.');
+assert.match(conciseFaqAnswer("ما هي التكاليف النموذجية المرتبطة بتأسيس شركة في المملكة العربية السعودية للمستثمر الأجنبي؟",'SAGIA legacy answer.','ar'),/الأتعاب المهنية منفصلة/);
+assert.equal(conciseFaqAnswer("ما هي التكاليف النموذجية المرتبطة بتأسيس شركة في المملكة العربية السعودية للمستثمر الأجنبي؟",'اطلب تفصيل الرسوم بحسب النشاط.','ar'),'اطلب تفصيل الرسوم بحسب النشاط.');
 const longBank='Opening is guaranteed. '+('Additional information is shown in the original article. '.repeat(5))+'Approval depends on the bank.';
 assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/approval is not guaranteed/);
 const longNoCondition='Prepare your company profile. '+('The available supporting background information goes into more detail about the subject. '.repeat(5));
