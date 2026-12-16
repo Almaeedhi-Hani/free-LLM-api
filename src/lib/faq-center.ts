@@ -1,5 +1,6 @@
 import {faqsForLocale,type GeoDraftLocale} from './geo-draft-quality';
 import {faqAnchor} from './publication-anchors';
+import {conciseFaqAnswer} from './concise-public-text';
 
 export type FaqTopic='formation'|'registration'|'banking'|'contracts'|'residency'|'funds'|'fees'|'general';
 export type FaqEntry={id:string;q:string;a:string;topic:FaqTopic};
@@ -31,7 +32,8 @@ export function buildFaqEntries(faqs:readonly {q:string;a:string;lang?:GeoDraftL
   const key=normalizeFaq(f.q)+'\u0000'+normalizeFaq(f.a);
   if(seen.has(key))continue;seen.add(key);
   const base=faqAnchor(f.q),n=(used.get(base)||0)+1;used.set(base,n);
-  out.push({id:n===1?base:base+'-variant-'+n,q:f.q,a:f.a,topic:topic(f.q,f.a)});
+  // Keep identity, ordering and topics based on the original record; send only the public answer.
+  out.push({id:n===1?base:base+'-variant-'+n,q:f.q,a:conciseFaqAnswer(f.q,f.a,lang),topic:topic(f.q,f.a)});
  }
  return out;
 }

@@ -23,7 +23,7 @@ assert(insight.includes('page.cited_sources||[]'),'existing optional research li
 assert(insight.includes('lang==="ar"?"المراجع"'),'source heading is neutral, not verified');
 assert(!insight.includes('service-decision-disclaimer'),'generic source-check disclaimer is not visitor content');
 assert(insight.includes('page.body')&&insight.includes('page.sections')&&insight.includes('visibleReferences'),'substantive guidance and references remain visible');
-assert(home.includes('<FaqExplorer')&&home.includes('entries={[...faqItems,...allFaqs.filter(')&&explorer.includes('conciseFaqAnswer(e.q,e.a,lang)'),'FAQ shows the same locale-aware concise answer as its schema');
+assert(home.includes('<FaqExplorer')&&home.includes('entries={[...faqItems,...allFaqs.filter(')&&explorer.includes('data-faq-answer>{e.a}'),'FAQ shows the same locale-aware concise answer as its schema');
 const admin=fs.readFileSync('src/components/ContentImpactCenter.tsx','utf8');
 assert(admin.includes('autoStatus'),'admin publication data stays visible to administrators');
 console.log('PASS public source notes removed for articles and FAQs, neutral references and internal provenance retained');

@@ -38,3 +38,24 @@ assert(!violations('The company requires an authorised signatory.').length);
 assert(!violations(renderKnowledge(leaked,{kind:'full'},site,[])).length);
 
 assert(!violations(renderKnowledge(next,{kind:'full'},site,[])).length,'All static knowledge and published fixture text pass the expanded public notice policy');
+
+const {buildFaqEntries}=require('../.llm-knowledge-test-build/lib/faq-center.js');
+const {faqAnchor}=require('../.llm-knowledge-test-build/lib/publication-anchors.js');
+for(const [lang,q,raw,expected,control] of [
+ ['zh','在沙特阿拉伯注册外国投资公司到MISA的步骤是什么？','外国投资者首先需向投资部（MISA）提交公司名称预留申请。获批后，准备详细的商业计划书，取得商务部颁发的商业登记证，并在必要时获取当地赞助商。随后将注册申请提交给MISA，包括公司章程、股东信息及资本证明。整个过程通常需要4–6周。','确认业务及投资者身份后，向沙特投资部提交登记。设立公司及行业审批需另行办理。','具体要求因情况而异。'],
+ ['en','What are the steps to register a foreign investment company with MISA in Saudi Arabia?','Foreign investors must first submit a company name reservation request to the Ministry of Investment (MISA). After approval, obtain a commercial registration certificate. Next, file the registration application with MISA. The entire process typically takes 4–6 weeks.','Choose the activity and investor profile, then apply through MISA. Incorporation and any sector approvals follow separately.','Requirements depend on your activity.'],
+]){
+ const rows=[{q,a:raw,lang},{q,a:raw,lang},{q,a:raw+' Check again.',lang},{q:lang==='zh'?'投资前需要考虑什么？':'What should investors consider first?',a:control,lang}];
+ const entries=buildFaqEntries(rows,lang);
+ assert.equal(entries.length,3,'dedup only identical stored sources'); assert.equal(entries[0].q,q);
+ assert.equal(entries[0].id,faqAnchor(q));assert.equal(entries[1].id,faqAnchor(q)+'-variant-2');
+ assert.equal(entries[0].topic,'registration');assert.equal(entries[0].a,expected);assert.equal(entries[2].a,control);
+ assert.equal(rows[0].a,raw,'stored source stays untouched');
+ for(const sel of [{kind:'full'},{kind:'locale',locale:lang},{kind:'topic',locale:lang,topic:'faq'},{kind:'page',locale:lang,page:'/faq'},{kind:'page',locale:lang,page:'/'}]){
+  const out=renderKnowledge({...c,faqs:rows},sel,site,[]);
+  assert(out.includes('Q: '+q+'\nA: '+expected),'same projected FAQ answer for '+lang+'/'+sel.kind);
+  assert(!out.includes('4–6'), 'no stale duration in the projected FAQ fixture');
+  assert(out.includes('/faq#'+faqAnchor(q)), 'stable public FAQ anchor');
+ }
+}
+console.log('PASS existing EN/ZH high-risk FAQ parity across HTML data and Markdown feeds; stable anchors and safe controls');
