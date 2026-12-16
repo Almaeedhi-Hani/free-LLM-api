@@ -106,6 +106,14 @@ const briefs = {
 /** Use a conservative, verified route-specific answer if the stored prose cannot be safely shortened. */
 export function conciseFaqAnswer(question: string, value: string, lang: PublicCopyLocale): string {
  const text = clean(value);
+ // Correct two previously published versions without overriding newer, reviewed answers.
+ if (lang === 'en') {
+  const q = clean(question);
+  if (q === 'What are the required steps for a foreign investor to register with MISA in Saudi Arabia?' &&
+      text === 'Foreign investors must first submit a business plan and proof of capital to the Ministry of Investment (MISA).') return briefs.registrationSteps.en;
+  if (q === 'What are the conditions for registering a foreign investor in Saudi Arabia?' &&
+      text === 'A foreign investor must register an investment in Saudi Arabia if they own a company or wish to open a bank account.') return briefs.registrationWhy.en;
+ }
  const unsafeRegistration = sensitiveOldCopy.test(text) || (registration.test(question + ' ' + text) && /(?:الحصول على|استخراج|تقديم طلب.{0,22})(?:\s+رخصة|\s+ترخيص)|\b(?:obtain|secure|apply for|must get)\b.{0,42}\b(?:misa|investment) licen[cs]|(?:办理|获得|申请).{0,9}投资许可/i.test(text));
  const concise = unsafeRegistration ? fallback[lang] : concisePublicText(value, lang);
  if (bank.test(question) && inPerson.test(question)) return briefs.inPerson[lang];

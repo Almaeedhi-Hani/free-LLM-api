@@ -16,6 +16,20 @@ assert.match(conciseFaqAnswer('هل يشترط حضور المستثمر الأ�
 assert.match(conciseFaqAnswer('ما المستندات لتأسيس شركة؟','الحصول على رخصة الاستثمار من الهيئة العامة للاستثمار شرط للتأسيس.','ar'),/عقد التأسيس/);
 assert.match(conciseFaqAnswer('How do I renew a Saudi investment license?','Get an investment license from SAGIA first.','en'),/annual-update/);
 assert.match(conciseFaqAnswer('What should I do after MISA application rejection?','Contact SAGIA immediately.','en'),/authority’s note/);
+const registrationCases=[
+ ['What are the required steps for a foreign investor to register with MISA in Saudi Arabia?',
+  'Foreign investors must first submit a business plan and proof of capital to the Ministry of Investment (MISA).',
+  'Choose the activity and investor profile, then apply through MISA. Incorporation and any sector approvals follow separately.'],
+ ['What are the conditions for registering a foreign investor in Saudi Arabia?',
+  'A foreign investor must register an investment in Saudi Arabia if they own a company or wish to open a bank account.',
+  'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.'],
+];
+for(const [question,old,expected] of registrationCases){
+ assert.equal(conciseFaqAnswer(question,old,'en'),expected);
+ assert.equal(conciseFaqAnswer(question,old.replaceAll(' ','  '),'en'),expected);
+ assert.equal(conciseFaqAnswer(question,'Confirm your route with MISA.','en'),'Confirm your route with MISA.','do not override a newer answer');
+ assert.equal(conciseFaqAnswer(question+' Additional context',old,'en'),old,'do not change unrelated questions');
+}
 const longBank='Opening is guaranteed. '+('Additional information is shown in the original article. '.repeat(5))+'Approval depends on the bank.';
 assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/approval is not guaranteed/);
 const longNoCondition='Prepare your company profile. '+('The available supporting background information goes into more detail about the subject. '.repeat(5));
