@@ -59,3 +59,22 @@ for(const [lang,q,raw,expected,control] of [
  }
 }
 console.log('PASS existing EN/ZH high-risk FAQ parity across HTML data and Markdown feeds; stable anchors and safe controls');
+
+const heldEn={...item,id:'ed-ca270cc0dd629d2ee95f6ff1',lang:'en',kind:'service',target:'misa-license',title:'Held English marker',summary:'Held English summary',body:'Held English body'};
+const heldZh={...item,id:'loc-ffdf64ab9a7da93fe36f588d2b5f',lang:'zh',kind:'service',target:'misa-license',title:'Held Chinese marker',summary:'Held Chinese summary',body:'Held Chinese body'};
+const controls=['ar','en','zh'].map(lang=>({...heldEn,id:'control-'+lang,lang,title:'Unrelated service '+lang,summary:'Unrelated summary '+lang,body:'Unrelated body '+lang}));
+const original={...c,editorialItems:[heldEn,heldZh,...controls]};
+const snapshot=JSON.stringify(original);
+for(const sel of [
+ {kind:'index'},{kind:'full'},
+ {kind:'topic',topic:'services'},{kind:'topic',topic:'updates'},
+ ...['ar','en','zh'].flatMap(locale=>[{kind:'locale',locale},{kind:'page',locale,page:'/services/misa-license'}]),
+]){
+ const redacted=renderKnowledge(original,sel,site,[]);
+ const clean=renderKnowledge({...original,editorialItems:controls},sel,site,[]);
+ assert.equal(redacted,clean,'exact record hold only: '+JSON.stringify(sel));
+}
+assert.equal(JSON.stringify(original),snapshot,'feed projection must not modify stored input');
+assert(renderKnowledge(original,{kind:'page',locale:'en',page:'/services/misa-license'},site,[]).includes('Unrelated body en'));
+assert(renderKnowledge(original,{kind:'page',locale:'zh',page:'/services/misa-license'},site,[]).includes('Unrelated body zh'));
+console.log('PASS exact bilingual registration feed hold across URL, locale, topic and full output');
