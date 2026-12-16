@@ -7,32 +7,52 @@ permissions:
   contents: read
 jobs:
   postgres-security:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: test-only-password
-          POSTGRES_DB: phase2_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d phase2_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Install signed PostgreSQL 17 packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
+            key="$(mktemp)"
+            curl --fail --silent --show-error --location --retry 2 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$key"
+            fingerprint="$(gpg --batch --show-keys --with-colons "$key" | awk -F: '$1=="fpr" && !seen++ {print $10}')"
+            test "$fingerprint" = "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8"
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo install -m 0644 "$key" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+            rm -f "$key"
+            printf '%s\n' 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/phase2-pgdg.list >/dev/null
+            sudo apt-get -o Acquire::Retries=2 update
+            sudo apt-get -y --no-install-recommends install postgresql-17 postgresql-client-17
+          fi
+          /usr/lib/postgresql/17/bin/postgres --version
       - name: Run security migration tests against disposable PostgreSQL 17
+        shell: bash
         env:
-          PGHOST: localhost
-          PGPORT: '5432'
+          PGHOST: 127.0.0.1
+          PGPORT: '55432'
           PGUSER: postgres
           PGPASSWORD: test-only-password
           PGDATABASE: phase2_test
         run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          work="$(mktemp -d)"
+          export PGDATA="$work/data"
+          cleanup() {
+            pg_ctl -D "$PGDATA" -m immediate -w stop >/dev/null 2>&1 || true
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          umask 077
+          printf '%s\n' "$PGPASSWORD" > "$work/password"
+          initdb -D "$PGDATA" --username="$PGUSER" --auth=scram-sha-256 --pwfile="$work/password" --no-locale
+          rm -f "$work/password"
+          pg_ctl -D "$PGDATA" -l "$work/postgres.log" -o "-h 127.0.0.1 -p $PGPORT -k $work" -w start
+          test "$(psql -X -d postgres -At -v ON_ERROR_STOP=1 -c "SELECT current_setting('server_version_num')::int / 10000")" = 17
+          createdb "$PGDATABASE"
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/investor-report.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/phase2-security.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/geo-atomic-publication-proof.sql
