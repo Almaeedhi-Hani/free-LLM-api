@@ -17,6 +17,16 @@ assert.equal(researchCap({GEO_CENTRAL_BUDGET_REQUIRED:'true'}),0);
 assert.equal(researchCap({GEO_CENTRAL_BUDGET_REQUIRED:'true',GEO_CENTRAL_RESEARCH_CAP:'1'}),1);
 assert.equal(researchCap({GEO_CENTRAL_BUDGET_REQUIRED:'true',GEO_CENTRAL_RESEARCH_CAP:'11'}),0);
 assert.equal(researchCap({}),null);
+const empty=fixture(6,4);
+Object.assign(empty.review.translation,{status:'no_usable_proposals',created:0,updated:0,accepted:0,selected:12,remainingMissing:65,providerAttempts:[attempt(1),attempt(0),attempt(1),attempt(1),attempt(1),attempt(1),attempt(1)]});
+assert.equal(budget(empty,allocation,4,false).known.translation,6);
+assert.equal(budget(empty,allocation,4,false).research_cap,1);
+for(const patch of [{storageConfirmed:false},{accepted:1},{requests:5},{status:'save_conflict'},{selected:0},{remainingMissing:null},{providerAttempts:[attempt(5)]}]){
+ const bad={...empty,review:{...empty.review,translation:{...empty.review.translation,...patch}}};
+ assert.equal(budget(bad,allocation,4,false).known.translation,null);
+ assert.equal(budget(bad,allocation,4,false).research_cap,0);
+}
+console.log('PASS confirmed zero-yield translation usage preserves exact remaining central capacity; ambiguous receipts reserve full quota');
 console.log('PASS shared 11-call ceiling, actual metering, conservative unknown stage reserves and missing handoff denial');
 const slot=new Date(Math.floor(Date.now()/10800000)*10800000).toISOString().replace('.000Z','Z');
 const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'Almaeedhi-Hani/free-LLM-api',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_RUN_ID:'123',SUPABASE_URL:'https://nqryjtohneqjehqmddki.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',GEO_API_KEY:'fixture',GEO_API_URL:'https://free-llm-api-1-didl.onrender.com'};

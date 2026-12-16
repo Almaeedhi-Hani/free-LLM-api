@@ -14,7 +14,11 @@ function budget(report,drain,auditCap,semanticPending){
  const rc=idle?0:3;
  const ac=semanticPending===true?3:4,sc=semanticPending===true?1:0;
  if(auditCap!==ac||drain?.translation_cap!==tc||drain?.central_cap!==CAP||rc+tc+ac+sc>CAP)return {version:1,cap:CAP,research_cap:0,status:'allocation_unverified'};
- const tv=translation?.storageConfirmed===true&&translation.status==='translations_saved'?metered(translation.requests,translation.providerAttempts,tc):translation?.status==='nothing_due'&&translation.requests===0&&translation.selected===0?0:null;
+ // A confirmed empty result is not a saved translation, but its exact metered
+ // requests are still consumption. Never recycle an unknown or inconsistent
+ // stage, and retain the shared cap regardless of content yield.
+ const empty=translation?.status==='no_usable_proposals'&&translation.created===0&&translation.updated===0&&translation.accepted===0&&nat(translation.selected,12)&&translation.selected>0&&nat(translation.remainingMissing,1000000)&&translation.providerAttempts?.some(a=>a.inference_requests>0);
+ const tv=translation?.storageConfirmed===true&&(translation.status==='translations_saved'||empty)?metered(translation.requests,translation.providerAttempts,tc):translation?.status==='nothing_due'&&translation.requests===0&&translation.selected===0?0:null;
  const av=['saved_skill_audit','saved_partial_audit'].includes(audit?.status)&&audit.audit_quality?.confirmed===true&&audit.audit_quality.requests===audit.requests?metered(audit.requests,audit.providerAttempts,ac):audit?.status==='nothing_due'&&audit.requests===0&&audit.selected===0?0:null;
  // Review has an alternative shadow-model lane; until both counts are
  // available, only explicitly idle review releases its allocation.
