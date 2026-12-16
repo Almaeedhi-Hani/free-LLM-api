@@ -4,6 +4,7 @@ import {editorialPublicationIssues,validateEditorialItem} from '../../editorial-
 import type {EditorialItem} from '../../editorial-types';
 import {getCompetitorDomains} from '../../source-policy-store';
 import {auditBody} from '../../source-policy';
+import {containsRegulatedPublicationCopy} from './official-evidence';
 import {publicEditorialFields} from './preflight';
 import {assessGeoDraftCopy,faqLocale} from '../../geo-draft-quality';
 import {appendPublicationAudit,UNATTRIBUTED_PUBLICATION_ORIGIN} from '../../geo-publication-audit';
@@ -12,6 +13,8 @@ import {getAutoPublicationStatus,restCall} from './policy-store';
 import type {AutoPublishReport} from './types';
 
 const publishableKinds=new Set(['guide','comparison','home','trust','service','packages']);
+const requiresSpecialistReview=(risk:unknown,copy:string)=>
+ risk!=='low'||containsRegulatedPublicationCopy(copy);
 const unfinished=(x:EditorialItem)=>editorialPublicationIssues(x).length>0;
 export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOrigin=UNATTRIBUTED_PUBLICATION_ORIGIN):Promise<AutoPublishReport>{
  const report:AutoPublishReport={status:'disabled',examined:0,published:0,skipped:0,events:[],message:''};
@@ -32,7 +35,10 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  const translationFirst=(a:{translation_source?:unknown},b:{translation_source?:unknown})=>Number(Boolean(b.translation_source))-Number(Boolean(a.translation_source));
  const publishable=editorial.filter(e=>publishableKinds.has(e.kind)).sort((a,b)=>translationFirst(a as typeof a&{translation_source?:unknown},b as typeof b&{translation_source?:unknown}));
  faqDrafts.sort((a,b)=>translationFirst(a as typeof a&{translation_source?:unknown},b as typeof b&{translation_source?:unknown}));
- if(dryRun){return {...report,status:'dry_run',message:JSON.stringify({pending_editorial:editorial.length,pending_faq:faqDrafts.length,visitor_page_candidates:publishable.length,source_requirement:'skill_first',dry_run_only:true})};}
+ const editorialCopy=(item:EditorialItem)=>publicEditorialFields(item)+'\n'+[item.h1_suggestion,item.primary_keyword].join('\n');
+ const editorialNeedsReview=(item:EditorialItem)=>requiresSpecialistReview(item.risk_level,editorialCopy(item));
+ const faqNeedsReview=(draft:(typeof faqDrafts)[number])=>requiresSpecialistReview(draft.risk_level,[draft.q,draft.a].join('\n'));
+ if(dryRun){return {...report,status:'dry_run',message:JSON.stringify({pending_editorial:editorial.length,pending_faq:faqDrafts.length,visitor_page_candidates:publishable.length,specialist_review_required:publishable.filter(editorialNeedsReview).length+faqDrafts.filter(faqNeedsReview).length,source_requirement:'skill_first',dry_run_only:true})};}
  if(competitorDomains===null)return {...report,status:'storage_unavailable',message:'Competitor source policy unavailable; no publication attempted'};
  // A legacy RPC cannot receive an unversioned fallback. This read-only
  // handshake keeps deployment safe while the prepared DB migration is pending.
@@ -56,6 +62,10 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // Keep the owner-approved skill-first contract and transactional locks.
  // Never retry ambiguous writes or introduce additional publication caps.
  for(const candidate of publishable){
+  if(editorialNeedsReview(candidate)){
+   if(!(await recordSkip('editorial',candidate.id,'specialist_review_required')))return storageAuditFailure();
+   continue;
+  }
   if(['guide','comparison'].includes(candidate.kind)&&candidate.slug&&candidate.slug===candidate.target&&content.editorialItems.some(x=>x.id!==candidate.id&&x.status==='approved'&&x.auto_published===true&&x.lang===candidate.lang&&['guide','comparison'].includes(x.kind)&&x.target===candidate.target&&x.slug===candidate.slug)){
    if(!(await recordSkip('editorial',candidate.id,'existing_route_improvement')))return storageAuditFailure();
    continue;
@@ -110,6 +120,10 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   return {...report,status:'completed',message:'The daily limit was reached; remaining items stay queued for the next cycle'};
  }
  for(const draft of faqDrafts){
+  if(faqNeedsReview(draft)){
+   if(!(await recordSkip('faq',String(draft.q||'unknown'),'specialist_review_required')))return storageAuditFailure();
+   continue;
+  }
   if(typeof draft.q!=='string'||typeof draft.a!=='string'||
     draft.q.trim().length<5||draft.a.trim().length<30||!faqLocale(draft)||!assessGeoDraftCopy(draft.q,draft.a).publishable){
    if(!(await recordSkip('faq',String(draft.q||'unknown'),'invalid_faq_structure')))return storageAuditFailure();

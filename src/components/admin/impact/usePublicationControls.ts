@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 
 export function usePublicationControls(adminSecret:string){
- const [autoStatus,setAutoStatus]=useState<{enabled:boolean;allow_high_risk:boolean;daily_limit:number;available:boolean;events:Array<{
+ const [autoStatus,setAutoStatus]=useState<{enabled:boolean;daily_limit:number;available:boolean;events:Array<{
    id:string;item_id:string;target_path:string;risk_level:string;kind:'faq'|'editorial';status:string;published_at:string;rolled_back_at:string|null
  }> }|null>(null);
  const [autoBusy,setAutoBusy]=useState(false);
@@ -32,25 +32,17 @@ export function usePublicationControls(adminSecret:string){
    setAutoNotice(payload.action==='dry_run'?
     'المحاكاة: '+(result.message||'لا توجد عناصر مؤهلة للنشر'):
     payload.action==='rollback'?'استُعيدت النسخة السابقة. حدّث قائمة المحتوى لرؤية الحالة.':
-    payload.action==='configure_sensitive'?'تم حفظ صلاحية النشر الآلي للمحتوى الحساس.':
     'تم حفظ سياسة النشر الآلي وتأكيدها من الخادم.');
   }catch(e){setAutoNotice(e instanceof Error?e.message:'تعذر حفظ التغيير')}
   finally{setAutoBusy(false)}
  };
  const changeAuto=async(enabled:boolean)=>{
-  if(enabled&&!window.confirm('تفعيل النشر التلقائي للأدلة التي تجتاز التحقق مع حد يومي وسجل وتراجع؟ المحتوى الحساس يتطلب إذنًا منفصلًا.'))return;
+  if(enabled&&!window.confirm('تفعيل النشر التلقائي للأدلة التي تجتاز التحقق مع حد يومي وسجل وتراجع؟ المحتوى الحساس ينتظر مراجعة مختص.'))return;
   if(!enabled&&!window.confirm('إيقاف جميع عمليات النشر الآلي القادمة؟'))return;
   await autoAction({action:'configure',enabled,daily_limit:autoLimit,
    ...(enabled?{confirm:'ENABLE_GUARDED_AUTOMATIC_PUBLICATION'}:{})});
  };
 
- const changeSensitive=async(allow:boolean)=>{
-  if(allow&&!window.confirm('السماح بالنشر الآلي للمحتوى الحساس بعد التحقق من أدلته، دون اعتماد يدوي؟'))return;
-  if(!allow&&!window.confirm('إيقاف النشر التلقائي للمحتوى الحساس؟ يبقى النشر منخفض المخاطر وفق الإعداد الآخر.'))return;
-  await autoAction({action:'configure_sensitive',allow_high_risk:allow,
-   ...(allow?{confirm:'ENABLE_AUTONOMOUS_SENSITIVE_CONTENT',
-    acknowledge:'UNDERSTAND_SOURCE_VERIFICATION_LIMITS'}:{})});
- };
- return {autoStatus,autoBusy,autoNotice,autoLimit,setAutoLimit,autoAction,changeAuto,changeSensitive};
+ return {autoStatus,autoBusy,autoNotice,autoLimit,setAutoLimit,autoAction,changeAuto};
 }
 export type PublicationControlsModel=ReturnType<typeof usePublicationControls>;
