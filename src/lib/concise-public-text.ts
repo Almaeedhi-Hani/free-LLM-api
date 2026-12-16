@@ -107,16 +107,16 @@ const briefs = {
 export function conciseFaqAnswer(question: string, value: string, lang: PublicCopyLocale): string {
  const text = clean(value);
  // Correct identified legacy answers without overriding newer, reviewed copy.
+ const hasLegacyLead = (lead: string) => text === lead || text.startsWith(lead + ' ');
  if (lang === 'en') {
   const q = clean(question);
   if (q === 'What are the required steps for a foreign investor to register with MISA in Saudi Arabia?' &&
-      text === 'Foreign investors must first submit a business plan and proof of capital to the Ministry of Investment (MISA).') return briefs.registrationSteps.en;
+      hasLegacyLead('Foreign investors must first submit a business plan and proof of capital to the Ministry of Investment (MISA).')) return briefs.registrationSteps.en;
   if (q === 'What are the conditions for registering a foreign investor in Saudi Arabia?' &&
-      text === 'A foreign investor must register an investment in Saudi Arabia if they own a company or wish to open a bank account.') return briefs.registrationWhy.en;
+      hasLegacyLead('A foreign investor must register an investment in Saudi Arabia if they own a company or wish to open a bank account.')) return briefs.registrationWhy.en;
  }
  if (lang === 'ar') {
   const q = clean(question);
-  const hasLegacyLead = (lead: string) => text === lead || text.startsWith(lead + ' ');
   if (q === 'ما هي خطوات تسجيل MISA للمستثمر الأجنبي في السعودية؟' &&
       hasLegacyLead('لتسجيل MISA، يجب على المستثمر تقديم طلب عبر منصة وزارة الاستثمار، مع إرفاق المستندات المطلوبة مثل خطة العمل، شهادة التأسيس، وبيانات الهوية.')) return briefs.registrationSteps.ar;
   if (q === 'ما هي أهم أسباب رفض طلبات وزارة الاستثمار وكيف يمكن تجنبها؟' &&
