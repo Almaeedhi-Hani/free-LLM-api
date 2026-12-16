@@ -25,6 +25,8 @@ const registrationCases=[
   'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.'],
 ];
 for(const [question,old,expected] of registrationCases){
+ const storedTail=' Additional paragraphs describe the application and give more historical context about the process.';
+ assert.equal(conciseFaqAnswer(question,old+storedTail,'en'),expected,'exercise a legacy stored answer longer than its visible excerpt');
  assert.equal(conciseFaqAnswer(question,old,'en'),expected);
  assert.equal(conciseFaqAnswer(question,old.replaceAll(' ','  '),'en'),expected);
  assert.equal(conciseFaqAnswer(question,'Confirm your route with MISA.','en'),'Confirm your route with MISA.','do not override a newer answer');
