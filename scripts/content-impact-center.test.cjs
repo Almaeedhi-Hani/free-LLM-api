@@ -82,7 +82,7 @@ assert(!route.includes("method:'POST'"),'metrics API read-only');
 const center=['src/components/ContentImpactCenter.tsx','src/components/admin/impact/PublicationControls.tsx','src/components/admin/impact/usePublicationControls.ts'].map(path=>fs.readFileSync(path,'utf8')).join('\n');
 assert(center.includes('معاينة وتفاصيل')&&center.includes('حذف نهائي')&&center.includes('مُراجَع')&&center.includes('onDelete(targetFor(item)!)'));
 assert(center.includes("counted?number(sumViews):'—'"),'missing GSC data must never render zero');
-assert(center.includes('النشر الآلي للمحتوى الحساس وعالي المخاطر')&&center.includes('ENABLE_AUTONOMOUS_SENSITIVE_CONTENT'),'separate sensitive auto-publication permission shown');
+assert(center.includes('يبقى المحتوى الحساس مسودة حتى يراجعه مختص')&&!center.includes('configure_sensitive'),'admin must not offer an override to specialist review');
 const dashboard=require('./support/admin-dashboard-source.cjs').readAdminDashboardSource();
 assert(dashboard.includes("key: 'impact'")&&dashboard.includes('<ContentImpactCenter'));
 console.log('PASS GEO Impact Center inventory, safe preview, no duplicated FAQ, unknown metrics, read-only GSC, fail-closed guarded auto publication and versioned admin controls');

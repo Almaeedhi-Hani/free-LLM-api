@@ -128,7 +128,7 @@ export default function ContentImpactCenter({
     <button className="btn-secondary text-sm" onClick={()=>onNavigate('visibility')}>لوحة Google والظهور</button>
    </div>
    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-    <strong>حالة النشر: {autoStatus?.enabled?'النشر الآلي المحكوم مفعّل':'المراجعة البشرية — النشر الآلي متوقف'}.</strong> المحتوى الحساس {autoStatus?.allow_high_risk?'مسموح بالنشر الآلي دون شرط مرجع حكومي':'يتطلب تفعيل إذن مستقل'}؛ مع توضيح حالة التوثيق وإبقاء المحتوى غير المكتمل كمسودة.
+    <strong>حالة النشر: {autoStatus?.enabled?'النشر الآلي المحكوم مفعّل':'المراجعة البشرية — النشر الآلي متوقف'}.</strong> المحتوى الحساس وغير المكتمل يبقى مسودة؛ لا يُنشر المحتوى الحساس إلا بعد مراجعة مختص.
    </div>
    <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
     {facts.map(f=><div key={f.name} className="rounded-xl border border-slate-200 bg-slate-50 p-3">

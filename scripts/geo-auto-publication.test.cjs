@@ -37,7 +37,7 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  assert.equal(await checkOfficialUrlReachable('https://misa.gov.sa/en/',async()=>({ok:false,headers:{get:()=> 'text/html'}})),false);
  assert.equal(await checkOfficialUrlReachable('https://misa.gov.sa/en/',async()=>({ok:true,headers:{get:()=> 'application/pdf'}})),false);
  const {assessEditorialCandidate,assessFaqCandidate}=require('../.impact-test-build/lib/geo/publication/preflight.js');
- const normal={...base,title:'General research orientation',summary:'Practical preparation for evaluating information sources.',body:'Investors can organize questions and compare the information they have collected before choosing their next step.'.repeat(2)};
+ const normal={...base,createdAt:'2026-12-16T07:00:00.000Z',title:'General research orientation',summary:'Practical preparation for evaluating information sources.',body:'Investors can organize questions and compare the information they have collected before choosing their next step.'.repeat(2)};
  assert.equal((await assessEditorialCandidate({...normal,title:'مقترح تحريري'},[])).reason,'requires_finished_visitor_copy');
  assert.equal((await assessEditorialCandidate({...normal,summary:'See https://arablawfirm.org/ for details'},[])).reason,'competitor_link_in_public_copy');
  assert.equal((await assessEditorialCandidate(normal,null)).reason,'source_policy_unavailable');
@@ -188,8 +188,8 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  const admin=fs.readFileSync('src/app/api/admin/geo-publication/route.ts','utf8');
  assert(admin.includes("body.confirm!=='ENABLE_GUARDED_AUTOMATIC_PUBLICATION'"));
  assert(admin.includes("body.confirm!=='ROLLBACK_GEO_PUBLICATION'"));
- assert(admin.includes("ENABLE_AUTONOMOUS_SENSITIVE_CONTENT"));
- assert(admin.includes("UNDERSTAND_SOURCE_VERIFICATION_LIMITS"));
+ assert(admin.includes("specialist_review_required"));
+ assert(!admin.includes("saveSensitiveAutomaticPermission"));
 
  // Phase 1.4: W01 and W03 must share one transactional publisher, with
  // identifiable, non-PII audit records. All network writes below are mocked.
@@ -300,6 +300,61 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  assert(sql.includes('UNIQUE(item_id,content_fingerprint)')||
    sql.toLowerCase().includes('unique(item_id,content_fingerprint)'));
  assert(upgrade.toLowerCase().includes('unique(item_id,content_fingerprint)'));
+ // Exercise the actual runner with both RPCs instrumented. No real writes or fetches.
+ const storage=require('../.impact-test-build/lib/content-store.js');
+ const sourceStore=require('../.impact-test-build/lib/source-policy-store.js');
+ const policyStore=require('../.impact-test-build/lib/geo/publication/policy-store.js');
+ const auditStore=require('../.impact-test-build/lib/geo-publication-audit.js');
+ const edits=[
+  normal,{...normal,id:'ed-high-123456',risk_level:'high'},
+  {...normal,id:'ed-medium-123456',risk_level:'medium'},
+  {...normal,id:'ed-missing-123456',risk_level:undefined},
+  {...normal,id:'ed-ar-123456',lang:'ar',h1_suggestion:'يشترط الحصول على موافقة'},
+  {...normal,id:'ed-zh-123456',lang:'zh',body:'企业需要审批。'.repeat(25)},
+ ];
+ const neutral='Gather your questions and prepare a clear outline for your first conversation. List the topics you want to discuss in order of priority.';
+ const faq=(q,risk_level,a=neutral)=>({q,risk_level,a,lang:'en',status:'pending'});
+ const drafts=[
+  faq('How can I prepare for a first conversation?','low'),
+  faq('How should I organize notes about my project?','high'),
+  faq('Which details should I summarize first?','medium'),
+  faq('What should I bring to my first conversation?',undefined),
+  faq('What should I prepare for a meeting?','low',neutral+' A bank approval is guaranteed.'),
+ ];
+ const inventory={editorialItems:edits,drafts};
+ const snapshot=JSON.stringify(inventory);
+ const calls=[],audited=[];
+ const replacements=[
+  [storage,'getContent',async()=>inventory],
+  [sourceStore,'getCompetitorDomains',async()=>[]],
+  [policyStore,'getAutoPublicationStatus',async()=>({enabled:true,available:true,allow_high_risk:true,daily_limit:10})],
+  [policyStore,'restCall',async(route,args)=>{
+   if(route==='rpc/geo_skill_publication_contract_version')return 'skill-first-v1';
+   calls.push([route,args.body]);
+   return {status:'published'};
+  }],
+  [auditStore,'appendPublicationAudit',async(a)=>{audited.push(a);return 'fixture-audit';}],
+ ];
+ const previous=replacements.map(([obj,key])=>obj[key]);
+ try{
+  replacements.forEach(([obj,key,fn])=>{obj[key]=fn;});
+  const preview=await runGuardedAutoPublishing(true);
+  assert.equal(JSON.parse(preview.message).specialist_review_required,9);
+  assert.equal(calls.length,0);assert.equal(audited.length,0);
+  const run=await runGuardedAutoPublishing();
+  assert.equal(run.status,'completed');
+  assert.equal(run.published,2,JSON.stringify(run));
+  assert.equal(run.skipped,9);
+  assert.deepEqual(calls.map(([route,body])=>[route,body.p_item_id??body.p_question]),[
+   ['rpc/geo_commit_skill_publication',normal.id],
+   ['rpc/geo_commit_skill_faq',drafts[0].q],
+  ]);
+  assert.equal(audited.filter(a=>a.result==='specialist_review_required'&&a.phase==='evaluation').length,9);
+  assert.equal(JSON.stringify(inventory),snapshot,'skip must not mutate or delete any draft');
+ }finally{
+  replacements.forEach(([obj,key],i)=>{obj[key]=previous[i];});
+ }
+ console.log('PASS specialist review: regulated and uncertain editorial/FAQ remain pending; low-risk publication proceeds');
  console.log('PASS phase1.4 publisher origin, PII-safe audit, failure-to-audit response, shared lock and no blind retries');
  console.log('PASS GEO autopublishing: source-optional sensitive content, unrelated official quote helper, historical transaction audits, daily quota, FAQ publisher and admin rollback');
 })().catch(error=>{console.error(error);process.exitCode=1});

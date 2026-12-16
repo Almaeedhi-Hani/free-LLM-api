@@ -1,12 +1,12 @@
 'use client';
 import type {PublicationControlsModel} from './usePublicationControls';
 
-export default function PublicationControls({autoStatus,autoBusy,autoNotice,autoLimit,setAutoLimit,autoAction,changeAuto,changeSensitive,date}:PublicationControlsModel&{date:(v:string|null)=>string}){
+export default function PublicationControls({autoStatus,autoBusy,autoNotice,autoLimit,setAutoLimit,autoAction,changeAuto,date}:PublicationControlsModel&{date:(v:string|null)=>string}){
  return (
   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-label="التحكم بالنشر الآلي">
    <div className="flex flex-wrap items-center justify-between gap-3">
     <div><h3 className="font-bold text-navy-900">النشر الآلي المحكوم بالمصادر</h3>
-     <p className="mt-1 text-sm text-slate-600">النشر الآلي لجميع أصناف المحتوى الموجه للزوار وفق تصنيف مستقل. يتحقق النظام من المعلومات النظامية عبر المصادر الرسمية ومن نطاق الباقات عبر الكتالوج المعتمد، مع مطابقة النسخة وسجل التراجع.</p></div>
+     <p className="mt-1 text-sm text-slate-600">النشر الآلي للمحتوى المؤهل منخفض المخاطر، مع حفظ سجل النشر وإمكانية التراجع.</p></div>
     <span className={autoStatus?.enabled?'text-sm font-bold text-emerald-800':'text-sm font-bold text-amber-800'}>
      {autoStatus?.enabled?'مفعّل':'متوقف'}
     </span>
@@ -29,13 +29,9 @@ export default function PublicationControls({autoStatus,autoBusy,autoNotice,auto
    </div>
    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
     <div className="min-w-0 flex-1">
-     <p className="text-sm font-semibold text-amber-950">النشر الآلي للمحتوى الحساس وعالي المخاطر</p>
-     <p className="text-xs text-amber-900">عند تفعيل الإذن، يمكن نشر المحتوى الحساس بعد التحقق الآلي من أدلته دون اعتماد يدوي.</p>
+     <p className="text-sm font-semibold text-amber-950">مراجعة المحتوى الحساس</p>
+     <p className="text-xs text-amber-900">يبقى المحتوى الحساس مسودة حتى يراجعه مختص ويعتمده يدويًا.</p>
     </div>
-    <button className="btn-secondary text-xs" disabled={!autoStatus?.available||autoBusy}
-     onClick={()=>void changeSensitive(!autoStatus?.allow_high_risk)}>
-     {autoStatus?.allow_high_risk?'تعطيل نشر المحتوى الحساس':'السماح بالنشر الآلي للحساس'}
-    </button>
    </div>
    {autoNotice&&<p className="mt-3 text-sm text-slate-700" role="status">{autoNotice}</p>}
    {!autoStatus?.available&&<p className="mt-2 text-sm text-amber-900">يلزم اكتمال تهيئة سجل النشر في Supabase قبل التفعيل.</p>}

@@ -21,9 +21,10 @@ export function lowRiskEditorialCopy(item:EditorialItem):boolean{
   ...(item.sections||[]).flatMap(section=>[section.h2,section.body,
    ...(section.subsections||[]).flatMap(part=>[part.h3,part.body])])].join(' ');
  if(all.length<160||all.length>18000)return false;
- if(/(?:licen[sc](?:e|ing)|legal|regulat(?:ion|ory)|government fee|taxation?|corporate tax|ownership|shareholder|bank(?:ing)?|residen(?:ce|cy)|immigration|visa|permit|approval|guaranteed|cost estimate|paid service|service fee|sanction|penalt(?:y|ies)|موافقة|ترخيص|رخصة|نظام|قانون|رسوم|ضريبة|ملكية|إقامة|تأشيرة|حساب بنكي|بنك|许可|执照|法律|税|收费|银行|居留|签证|股东|监管|审批)/i.test(all))return false;
- return true;
+ return !containsRegulatedPublicationCopy(all);
 }
+export const containsRegulatedPublicationCopy=(copy:string):boolean=>
+ /(?:licen[sc](?:e|ing)|legal|regulat(?:ion|ory)|government fee|taxation?|corporate tax|ownership|shareholder|bank(?:ing)?|residen(?:ce|cy)|immigration|visa|permit|approval|guaranteed|cost estimate|paid service|service fee|sanction|penalt(?:y|ies)|موافقة|ترخيص|رخصة|نظام|قانون|رسوم|ضريبة|ملكية|إقامة|تأشيرة|حساب بنكي|بنك|许可|执照|法律|税|收费|银行|居留|签证|股东|监管|审批)/i.test(copy.normalize('NFKC'));
 export type VerifiedOfficialClaimProof={
  url:string;claim:string;quote:string;checked_at:string;
  verified_by:'live_official_exact_quote';
