@@ -17,7 +17,13 @@ export type KnowledgeLocale=typeof LOCALES[number];
 const TOPICS=['services','packages','faq','insights','updates'] as const;
 type Topic=typeof TOPICS[number];
 const prefix=(lang:KnowledgeLocale)=>lang==='ar'?'':'/'+lang;
-const publicItems=(c:SiteContent,l:KnowledgeLocale)=>approvedEditorial(c.editorialItems,l).filter(e=>!!editorialPath(e));
+// Temporary hold pending specialist review. Scope this to exact record IDs and
+// the machine-readable projection only; HTML and stored originals are untouched.
+const heldRegistrationFeedIds=new Set([
+ 'ed-ca270cc0dd629d2ee95f6ff1', // English source
+ 'loc-ffdf64ab9a7da93fe36f588d2b5f', // Simplified Chinese translation
+]);
+const publicItems=(c:SiteContent,l:KnowledgeLocale)=>approvedEditorial(c.editorialItems,l).filter(e=>!!editorialPath(e)&&!heldRegistrationFeedIds.has(e.id));
 const safeCitations=(urls:string[]|undefined,domains:string[]|null)=>domains===null?[]:Array.from(new Set((urls||[]).filter(u=>isDisplayable(u,domains))));
 const validDate=(s:unknown):s is string=>typeof s==='string'&&Number.isFinite(Date.parse(s));
 const dateOf=(e:EditorialItem)=>[e.updatedAt,e.reviewedAt].filter(validDate).sort().pop()||null;
