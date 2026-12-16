@@ -117,6 +117,12 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
  }
  if (lang === 'ar') {
   const q = clean(question);
+  if (q === "ما هو المسار المطلوب للمستثمر الأجنبي للحصول على رخصة MISA في السعودية؟" &&
+      hasLegacyLead("يجب على المستثمرين الأجانب أولاً تقديم خطة عمل وبيانات مالية إلى وزارة الاستثمار (MISA).")) return briefs.registrationSteps.ar;
+  if (q === "ما هي الخطوات المطلوبة لتسجيل مستثمر أجنبي لدى هيئة الاستثمار (ميسا) في المملكة العربية السعودية؟" &&
+      hasLegacyLead("يجب على المستثمرين الأجانب أولاً تقديم خطة عمل وإثبات رأس المال إلى هيئة الاستثمار (ميسا).")) return briefs.registrationSteps.ar;
+  if (q === "ما هي الخطوات والمتطلبات لتسجيل شركة للمستثمرين الأجانب بموجب ترخيص هيئة الاستثمار (MISA) في المملكة العربية السعودية؟" &&
+      hasLegacyLead("يجب على المستثمرين الأجانب الراغبين في تأسيس شركة في المملكة العربية السعودية التقدم أولاً بطلب للحصول على ترخيص هيئة الاستثمار (MISA).")) return formation.ar;
   if (q === 'ما هي خطوات تسجيل MISA للمستثمر الأجنبي في السعودية؟' &&
       hasLegacyLead('لتسجيل MISA، يجب على المستثمر تقديم طلب عبر منصة وزارة الاستثمار، مع إرفاق المستندات المطلوبة مثل خطة العمل، شهادة التأسيس، وبيانات الهوية.')) return briefs.registrationSteps.ar;
   if (q === 'ما هي أهم أسباب رفض طلبات وزارة الاستثمار وكيف يمكن تجنبها؟' &&
@@ -128,6 +134,11 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
  const concise = unsafeRegistration ? fallback[lang] : concisePublicText(value, lang);
  if (bank.test(question) && inPerson.test(question)) return briefs.inPerson[lang];
  if (concise !== fallback[lang] && !(fee.test(question) && concise !== text)) return concise;
+ if (lang === 'ar' && [
+  "ما هي التكاليف المتوقعة لتأسيس شركة في السعودية؟",
+  "ما هي التكاليف الفعلية لتأسيس شركة أجنبية في السعودية؟",
+  "ما هي التكاليف النموذجية المرتبطة بتأسيس شركة في المملكة العربية السعودية للمستثمر الأجنبي؟",
+ ].includes(clean(question))) return fees.ar;
  if (chooseProvider.test(question)) return briefs.compare[lang];
  if (fee.test(question)) return fees[lang];
  if (timingQuestion.test(question)) return briefs.timing[lang];
