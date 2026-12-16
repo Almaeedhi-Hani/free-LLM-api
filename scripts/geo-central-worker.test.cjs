@@ -21,7 +21,7 @@ const empty=fixture(6,4);
 Object.assign(empty.review.translation,{status:'no_usable_proposals',created:0,updated:0,accepted:0,selected:12,remainingMissing:65,providerAttempts:[attempt(1),attempt(0),attempt(1),attempt(1),attempt(1),attempt(1),attempt(1)]});
 assert.equal(budget(empty,allocation,4,false).known.translation,6);
 assert.equal(budget(empty,allocation,4,false).research_cap,1);
-for(const patch of [{storageConfirmed:false},{accepted:1},{requests:5},{status:'save_conflict'},{selected:0},{remainingMissing:null},{providerAttempts:[attempt(5)]}]){
+for(const patch of [{storageConfirmed:false},{accepted:1},{requests:5},{status:'save_conflict'},{selected:0},{remainingMissing:null},{providerAttempts:[attempt(5)]},{providerAttempts:[null,attempt(6)]},{providerAttempts:{}}]){
  const bad={...empty,review:{...empty.review,translation:{...empty.review.translation,...patch}}};
  assert.equal(budget(bad,allocation,4,false).known.translation,null);
  assert.equal(budget(bad,allocation,4,false).research_cap,0);
