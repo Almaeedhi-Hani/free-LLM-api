@@ -106,13 +106,23 @@ const briefs = {
 /** Use a conservative, verified route-specific answer if the stored prose cannot be safely shortened. */
 export function conciseFaqAnswer(question: string, value: string, lang: PublicCopyLocale): string {
  const text = clean(value);
- // Correct two previously published versions without overriding newer, reviewed answers.
+ // Correct identified legacy answers without overriding newer, reviewed copy.
  if (lang === 'en') {
   const q = clean(question);
   if (q === 'What are the required steps for a foreign investor to register with MISA in Saudi Arabia?' &&
       text === 'Foreign investors must first submit a business plan and proof of capital to the Ministry of Investment (MISA).') return briefs.registrationSteps.en;
   if (q === 'What are the conditions for registering a foreign investor in Saudi Arabia?' &&
       text === 'A foreign investor must register an investment in Saudi Arabia if they own a company or wish to open a bank account.') return briefs.registrationWhy.en;
+ }
+ if (lang === 'ar') {
+  const q = clean(question);
+  const hasLegacyLead = (lead: string) => text === lead || text.startsWith(lead + ' ');
+  if (q === 'ما هي خطوات تسجيل MISA للمستثمر الأجنبي في السعودية؟' &&
+      hasLegacyLead('لتسجيل MISA، يجب على المستثمر تقديم طلب عبر منصة وزارة الاستثمار، مع إرفاق المستندات المطلوبة مثل خطة العمل، شهادة التأسيس، وبيانات الهوية.')) return briefs.registrationSteps.ar;
+  if (q === 'ما هي أهم أسباب رفض طلبات وزارة الاستثمار وكيف يمكن تجنبها؟' &&
+      hasLegacyLead('تُرفض طلبات وزارة الاستثمار غالبًا بسبب نقص الوثائق المطلوبة، عدم التوافق مع معايير الاستثمار، أو عدم استيفاء شروط الكفاءة المالية.')) return briefs.registrationRejection.ar;
+  if (q === 'ما هي شروط تسجيل المستثمر الأجنبي في السعودية؟' &&
+      hasLegacyLead('المستثمر الأجنبي يحتاج إلى تسجيل استثماري في السعودية إذا كان يملك شركة أو يرغب في فتح حساب بنكي.')) return briefs.registrationWhy.ar;
  }
  const unsafeRegistration = sensitiveOldCopy.test(text) || (registration.test(question + ' ' + text) && /(?:الحصول على|استخراج|تقديم طلب.{0,22})(?:\s+رخصة|\s+ترخيص)|\b(?:obtain|secure|apply for|must get)\b.{0,42}\b(?:misa|investment) licen[cs]|(?:办理|获得|申请).{0,9}投资许可/i.test(text));
  const concise = unsafeRegistration ? fallback[lang] : concisePublicText(value, lang);

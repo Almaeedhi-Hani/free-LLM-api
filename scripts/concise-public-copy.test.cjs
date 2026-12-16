@@ -30,6 +30,18 @@ for(const [question,old,expected] of registrationCases){
  assert.equal(conciseFaqAnswer(question,'Confirm your route with MISA.','en'),'Confirm your route with MISA.','do not override a newer answer');
  assert.equal(conciseFaqAnswer(question+' Additional context',old,'en'),old,'do not change unrelated questions');
 }
+const arabicAuditCases=[
+ ['ما هي خطوات تسجيل MISA للمستثمر الأجنبي في السعودية؟',
+  'لتسجيل MISA، يجب على المستثمر تقديم طلب عبر منصة وزارة الاستثمار، مع إرفاق المستندات المطلوبة مثل خطة العمل، شهادة التأسيس، وبيانات الهوية.',/صفة المستثمر/],
+ ['ما هي أهم أسباب رفض طلبات وزارة الاستثمار وكيف يمكن تجنبها؟',
+  'تُرفض طلبات وزارة الاستثمار غالبًا بسبب نقص الوثائق المطلوبة، عدم التوافق مع معايير الاستثمار، أو عدم استيفاء شروط الكفاءة المالية.',/ملاحظة الجهة/],
+ ['ما هي شروط تسجيل المستثمر الأجنبي في السعودية؟',
+  'المستثمر الأجنبي يحتاج إلى تسجيل استثماري في السعودية إذا كان يملك شركة أو يرغب في فتح حساب بنكي.',/الأوراق المالية.*مستثناة/],
+];
+for(const [question,lead,expected] of arabicAuditCases){
+ assert.match(conciseFaqAnswer(question,lead+' اختبار وجود فقرة تالية في النسخة الأصلية.','ar'),expected);
+ assert.equal(conciseFaqAnswer(question,'تحقّق من مسار التسجيل لدى الوزارة.','ar'),'تحقّق من مسار التسجيل لدى الوزارة.');
+}
 const longBank='Opening is guaranteed. '+('Additional information is shown in the original article. '.repeat(5))+'Approval depends on the bank.';
 assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/approval is not guaranteed/);
 const longNoCondition='Prepare your company profile. '+('The available supporting background information goes into more detail about the subject. '.repeat(5));
