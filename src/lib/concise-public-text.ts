@@ -175,3 +175,16 @@ export function conciseInsightText(value: string, articleTitle: string, sectionT
  const context = sectionTitle + ' ' + articleTitle;
  return conciseFaqAnswer(context, value, lang);
 }
+
+/** Keep an identical parent/child summary once, under the more specific heading. */
+export function conciseGuideSection(
+ section: {h2:string;body:string;subsections?:readonly {h3:string;body:string}[]},
+ articleTitle:string,
+ lang:PublicCopyLocale,
+){
+ const intro=conciseInsightText(section.body,articleTitle,section.h2,lang);
+ const subsections=(section.subsections||[]).map(sub=>({
+  ...sub,body:conciseInsightText(sub.body,articleTitle,sub.h3,lang),
+ }));
+ return {h2:section.h2,body:subsections.some(sub=>sub.body===intro)?'':intro,subsections};
+}

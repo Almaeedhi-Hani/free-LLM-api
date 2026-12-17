@@ -1,4 +1,4 @@
-import {conciseInsightText,consultationLabel,consultationPath} from '@/lib/concise-public-text';
+import {conciseGuideSection,conciseInsightText,consultationLabel,consultationPath} from '@/lib/concise-public-text';
 import {whatsAppUrlForLanguage} from '@/lib/whatsapp-contacts';
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
@@ -47,12 +47,12 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  ]};
  const schema={"@context":"https://schema.org","@graph":[article,breadcrumbs]};
  const paragraphList=page.body.split(/\n\s*\n/).filter(Boolean);
- const sections=page.sections||[];
+ const sections=(page.sections||[]).map(section=>conciseGuideSection(section,page.title,lang));
  const detailCount=paragraphList.length+sections.reduce((count,section)=>count+1+(section.subsections?.length||0),0);
  const fullGuide=detailCount>2;
  const guideDetails=<>
    {paragraphList.map((paragraph,i)=><p key={i}>{conciseInsightText(paragraph,page.title,'',lang)}</p>)}
-   {sections.map((section,i)=><section key={i}><h2>{section.h2}</h2><p>{conciseInsightText(section.body,page.title,section.h2,lang)}</p>{(section.subsections||[]).map((sub,j)=><div key={j}><h3>{sub.h3}</h3><p>{conciseInsightText(sub.body,page.title,sub.h3,lang)}</p></div>)}</section>)}
+   {sections.map((section,i)=><section key={i}><h2>{section.h2}</h2>{section.body&&<p>{section.body}</p>}{section.subsections.map((sub,j)=><div key={j}><h3>{sub.h3}</h3>{sub.body&&<p>{sub.body}</p>}</div>)}</section>)}
  </>;
  const detailLabel={ar:'عرض تفاصيل الدليل',en:'Show guide details',zh:'查看指南详情'}[lang];
  const faqLink={ar:'الأسئلة الشائعة للمستثمرين',en:'Investor FAQs',zh:'投资者常见问题'}[lang];
