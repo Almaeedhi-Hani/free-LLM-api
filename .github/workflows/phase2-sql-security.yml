@@ -48,11 +48,12 @@ jobs:
           trap cleanup EXIT
           umask 077
           printf '%s\n' "$PGPASSWORD" > "$work/password"
-          initdb -D "$PGDATA" --username="$PGUSER" --auth=scram-sha-256 --pwfile="$work/password" --no-locale
+          initdb -D "$PGDATA" --username="$PGUSER" --auth=scram-sha-256 --pwfile="$work/password" --no-locale --encoding=UTF8
           rm -f "$work/password"
           pg_ctl -D "$PGDATA" -l "$work/postgres.log" -o "-h 127.0.0.1 -p $PGPORT -k $work" -w start
           test "$(psql -X -d postgres -At -v ON_ERROR_STOP=1 -c "SELECT current_setting('server_version_num')::int / 10000")" = 17
           createdb "$PGDATABASE"
+          test "$(psql -X -At -v ON_ERROR_STOP=1 -c "SHOW server_encoding")" = UTF8
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/investor-report.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/phase2-security.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/geo-atomic-publication-proof.sql
