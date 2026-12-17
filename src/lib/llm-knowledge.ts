@@ -46,8 +46,8 @@ function feedItems(c:SiteContent,l:KnowledgeLocale){
   }
   const prior=projected[index],newer=revision(item)>revision(prior)?item:prior,older=newer===item?prior:item;
   projected[index]={...newer,
-   cited_sources:[...new Set([...(newer.cited_sources||[]),...(older.cited_sources||[])])],
-   verified_sources:[...new Set([...(newer.verified_sources||[]),...(older.verified_sources||[])])]};
+   cited_sources:Array.from(new Set([...(newer.cited_sources||[]),...(older.cited_sources||[])])),
+   verified_sources:Array.from(new Set([...(newer.verified_sources||[]),...(older.verified_sources||[])]))};
  }
  return projected;
 }
