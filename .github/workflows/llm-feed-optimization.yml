@@ -41,6 +41,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/scheduled-event-slot.cjs --kind=llm
 
+      - name: Install locked dependencies for offline checks
+        if: steps.cadence.outputs.run == 'true'
+        run: npm ci --include=dev --ignore-scripts
+
       - name: Run offline machine-index quality and schedule checks
         if: steps.cadence.outputs.run == 'true'
         run: |
