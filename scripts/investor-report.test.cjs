@@ -6,6 +6,15 @@ assert(!reportFilters('30','all','constructor'));
 const base={day:'2026-11-25',page:'company-formation',locale:'ar'};
 const summary=summarizeReport({from:base.day,to:base.day,firstRecordedDay:base.day,signals:[{...base,event:'page_view',total:10},{...base,event:'whatsapp_click',total:2},{...base,event:'call_click',total:1}],requests:[{...base,total:1}]});
 assert.equal(summary.contacts,3);assert.equal(summary.requests,1);assert.equal(summary.ratio,30);
+assert.equal(summary.daysWithPageViews,1);
+const sparse=summarizeReport({signals:[
+ {...base,event:'page_view',total:5},{...base,locale:'en',event:'page_view',total:3},
+ {...base,day:'2026-11-27',event:'call_click',total:1},
+ {...base,day:'2026-11-29',event:'page_view',total:1},
+],requests:[{...base,day:'2026-11-26',total:1}]});
+assert.equal(sparse.daysWithPageViews,2,'count distinct days with views, not contact/request-only or absent days');
+assert.equal(summarizeReport({signals:[],requests:[{...base,total:1}]}).daysWithPageViews,0);
+
 assert.equal(summary.byPage['company-formation'].requests,1);
 assert.equal(summarizeReport({signals:[],requests:[]}).ratio,null);
 console.log('PASS investor report counters and distinct confirmed requests');

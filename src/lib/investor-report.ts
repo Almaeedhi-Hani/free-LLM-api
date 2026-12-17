@@ -19,5 +19,6 @@ export function summarizeReport(report:InvestorReport){
  }
  let requests=0;for(const r of report.requests){requests+=r.total;for(const b of [bucket(byPage,r.page),bucket(byLocale,r.locale),bucket(byDay,r.day)])b.requests+=r.total}
  const contacts=totals.whatsapp_click+totals.call_click;
- return {totals,contacts,requests,ratio:totals.page_view?100*contacts/totals.page_view:null,byPage,byLocale,byDay};
+ const daysWithPageViews=Object.values(byDay).filter(day=>day.views>0).length;
+ return {totals,contacts,requests,daysWithPageViews,ratio:totals.page_view?100*contacts/totals.page_view:null,byPage,byLocale,byDay};
 }
