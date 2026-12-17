@@ -6,7 +6,13 @@ import {faqLocale,assessGeoDraftCopy,detectGeoDraftLocale} from './geo-draft-qua
 import {auditBody} from './source-policy';
 import {getCompetitorDomains} from './source-policy-store';
 
-const {hasServiceTranslationTitleCollision}=require('./geo-translation-routing.cjs') as {hasServiceTranslationTitleCollision:(rows:EditorialItem[],candidate:EditorialItem)=>boolean};
+const {hasServiceTranslationTitleCollision,serviceTranslationCopyIssue}=require('./geo-translation-routing.cjs') as {hasServiceTranslationTitleCollision:(rows:EditorialItem[],candidate:EditorialItem)=>boolean;serviceTranslationCopyIssue:(rows:EditorialItem[],candidate:EditorialItem)=>string|null};
+
+function serviceTranslationIssue(rows:EditorialItem[],candidate:EditorialItem){
+ const copyIssue=serviceTranslationCopyIssue(rows,candidate);
+ if(copyIssue==='translation_service_copy_source_review')return copyIssue;
+ return hasServiceTranslationTitleCollision(rows,candidate)?'translation_duplicate_service_title':copyIssue;
+}
 
 const langs=['ar','en','zh'] as const;
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -176,7 +182,8 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
    const item=pendingEditorial(job,f,now,code=>{issue=code;});
    if(!item)return issue;
    const previous=job.existingEditorial;
-   return hasServiceTranslationTitleCollision(previous?c.editorialItems.filter(e=>e.id!==previous.id):c.editorialItems,item)?'translation_duplicate_service_title':null;
+   const peers=previous?c.editorialItems.filter(e=>e.id!==previous.id):c.editorialItems;
+   return serviceTranslationIssue(peers,item);
   }
   const q=job.existingDraft?.q||f[0],a=f[1];
   if(!numericParity(job.source.fields[0],q)||!localeFits(q,job.locale))return 'translation_question_revision';
@@ -190,7 +197,8 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  const editorialItems:LinkedEditorial[]=[],drafts:LinkedDraft[]=[];
  const nextEditorial=[...c.editorialItems] as LinkedEditorial[],nextDrafts=[...c.drafts] as LinkedDraft[],nextFaqs=[...c.faqs];
  const revisions:Revision[]=[];
- let created=0,updated=0,batchServiceTitleDuplicates=0;
+ let created=0,updated=0;
+ const batchServiceIssues:Record<string,number>={};
  for(const p of trial.proposals||[]){
   const job=selected[p.slot];
   if(!job)continue;
@@ -200,7 +208,9 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
    const item=pendingEditorial(job,f,now);
    if(!item)continue;
    const previous=job.existingEditorial;
-   if(hasServiceTranslationTitleCollision(previous?nextEditorial.filter(e=>e.id!==previous.id):nextEditorial,item)){batchServiceTitleDuplicates++;continue;}
+   const peers=previous?nextEditorial.filter(e=>e.id!==previous.id):nextEditorial;
+   const issue=serviceTranslationIssue(peers,item);
+   if(issue){batchServiceIssues[issue]=(batchServiceIssues[issue]||0)+1;continue;}
    if(previous){
     const next:LinkedEditorial={...item,id:previous.id,createdAt:previous.createdAt,status:previous.status,reviewedAt:previous.reviewedAt,updatedAt:now,auto_published:previous.auto_published,auto_published_at:previous.auto_published_at,approval_method:previous.approval_method,verified_sources:previous.status==='approved'?[]:undefined,cited_sources:previous.status==='approved'?[]:undefined,source_verification:previous.status==='approved'?'not_independently_checked':undefined};
     try{validateEditorialItem(next)}catch{continue}
@@ -232,11 +242,11 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  const nextAttempts=Object.fromEntries(Object.entries({...attempted,...Object.fromEntries(selected.filter((j,i)=>triedSlots.has(i)||trial.proposals.some((p:{slot:number})=>p.slot===i)).map(j=>[j.id,now]))}).filter(([id])=>jobs.some(j=>j.id===id)));
  const nextScheduled=queuePolicy.nextTranslationSelections(jobs,selected,scheduled,now);
  const intended=created+updated;
- const rejected:Record<string,number>={};
+ const rejected:Record<string,number>={...batchServiceIssues};
  // Distinguish model acceptance from actual persistence (including conflicts
  // within the same batch, e.g. two sources producing an identical FAQ). 
- if(batchServiceTitleDuplicates)rejected.translation_duplicate_service_title=batchServiceTitleDuplicates;
- const skippedAfterValidation=Math.max(0,trial.proposals.length-intended-batchServiceTitleDuplicates);
+ const batchServiceRejected=Object.values(batchServiceIssues).reduce((total,n)=>total+n,0);
+ const skippedAfterValidation=Math.max(0,trial.proposals.length-intended-batchServiceRejected);
  if(skippedAfterValidation)rejected.translation_not_saved=skippedAfterValidation;
  for(const x of (Array.isArray(trial.rejected)?trial.rejected:[])){
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;

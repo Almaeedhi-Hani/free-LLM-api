@@ -695,13 +695,22 @@ async function testServiceTranslationTitleDedup(){
  for(const row of [{...active,status:'rejected'},{...active,kind:'guide'},{...active,lang:'ar'},{...active,target:'company-formation'},{...active,title:'MISA Registration Checklist'}])
   assert.equal(router.hasServiceTranslationTitleCollision([row],active),false);
  assert.equal(router.hasServiceTranslationTitleCollision([{...active,status:'pending',title:' ｍｉｓａ  Registration Process Overview '}],active),true);
- async function run(preexisting,revision=null){
+ const body={...active,id:'body-id',summary:'Details for this service',body:'A distinct candidate body',title:'Different established heading'};
+ const renamed={...body,id:'renamed',title:'Different candidate heading'};
+ const copyIssue=router.serviceTranslationCopyIssue;
+ assert.equal(copyIssue([body],renamed),'translation_duplicate_service_copy');
+ assert.equal(copyIssue([body],{...renamed,evidence_refs:[{url:'https://misa.gov.sa/source'}]}),'translation_service_copy_source_review');
+ assert.equal(copyIssue([{...body,evidence_refs:[{url:'https://misa.gov.sa/source'}]}],{...renamed,cited_sources:['https://misa.gov.sa/source']}),'translation_duplicate_service_copy');
+ for(const distinct of [{sections:[{h2:'Different',body:'Distinct'}]},{related_service:'other'},{lang:'ar'},{target:'different'},{summary:'Distinct'},{body:'Distinct'},{kind:'guide'}])
+  assert.equal(copyIssue([body],{...renamed,...distinct}),null);
+ assert.equal(copyIssue([{...body,status:'rejected'}],renamed),null);
+ async function run(preexisting,revision=null,exact=false){
   const own={...active,id:'revision-en',title:revision==='own'?active.title:'Previous Service Title',summary:'Existing summary',body:'Existing translated text',status:'pending'};
   own.translation_source={key:'editorial:fixture-ar',locale:'ar',digest:'stale',targetDigest:require('node:crypto').createHash('sha256').update(JSON.stringify([own.title,own.summary,own.body])).digest('hex')};
   let content={updatedAt:'fixture version',faqs:[],drafts:[],editorialItems:[
     {...active,id:'fixture-ar',lang:'ar',title:'عنوان الخدمة الأول',summary:'ملخص الخدمة الأول',body:'تفاصيل إجرائية أولى'},
     {...active,id:'fixture-zh',lang:'zh',title:'登记步骤说明',summary:'办理信息摘要',body:'登记手续说明'},
-    ...(preexisting?[{...active,id:'active-en',body:'Unchanged content',translation_source:{key:'different-source'}}]:[]),
+    ...(preexisting?[{...active,id:'active-en',...(exact?{title:body.title,summary:body.summary,body:body.body}:{body:'Unchanged content'}),translation_source:{key:'different-source'}}]:[]),
     ...(revision?[own]:[]),
   ]};
   let saves=0;
@@ -721,9 +730,9 @@ async function testServiceTranslationTitleDedup(){
     const proposals=[],rejected=[];
     for(const [i,entry] of candidates.entries()){
      if(revision&&entry.fields[0]!=='عنوان الخدمة الأول')continue;
-     const result={slot:entry.slot,fields:[i?' ｍｉｓａ  Registration Process Overview ':active.title,'Details for this service','A distinct candidate body']};
+     const result={slot:entry.slot,fields:[exact?'Different candidate heading '+(i?'second':'first'):i?' ｍｉｓａ  Registration Process Overview ':active.title,'Details for this service','A distinct candidate body']};
      const reason=validateTranslation(entry,result);
-     if(revision)assert.equal(reason,preexisting?'translation_duplicate_service_title':null);
+     if(revision)assert.equal(reason,preexisting?(exact?'translation_duplicate_service_copy':'translation_duplicate_service_title'):null);
      if(reason&&revision!=='persist')rejected.push({reason});else proposals.push(result);
     }
     if(revision)assert.equal(proposals.length+rejected.length,1);
@@ -736,18 +745,18 @@ async function testServiceTranslationTitleDedup(){
   assert.equal(report.storageConfirmed,true);
   assert.equal(saves,1);
   if(revision){
-   assert.equal(report.rejected.translation_duplicate_service_title,preexisting?1:undefined);
+   assert.equal(report.rejected[exact?'translation_duplicate_service_copy':'translation_duplicate_service_title'],preexisting?1:undefined);
    assert.equal(report.updated,preexisting?0:1);
    assert.equal(report.created,0);
    assert.equal(content.editorialItems.find(e=>e.id===own.id).body,preexisting?own.body:'A distinct candidate body');
    return;
   }
-  assert.equal(report.rejected.translation_duplicate_service_title,preexisting?2:1);
+  assert.equal(report.rejected[exact?'translation_duplicate_service_copy':'translation_duplicate_service_title'],preexisting?2:1);
   assert.equal(report.rejected.translation_not_saved,undefined);
   assert.equal(report.created,preexisting?0:1);
   assert.equal(report.accepted,preexisting?0:1);
   assert.equal(content.editorialItems.filter(e=>e.lang==='en').length,1);
-  if(preexisting){assert.notEqual(report.status,'translations_saved');assert.equal(content.editorialItems.find(e=>e.id==='active-en').body,'Unchanged content');}
+  if(preexisting){assert.notEqual(report.status,'translations_saved');assert.equal(content.editorialItems.find(e=>e.id==='active-en').body,exact?body.body:'Unchanged content');}
   else assert.equal(report.status,'translations_saved');
  }
  await run(true);
@@ -755,6 +764,10 @@ async function testServiceTranslationTitleDedup(){
  await run(true,'peer');
  await run(true,'persist');
  await run(false,'own');
+ await run(true,null,true);
+ await run(false,null,true);
+ await run(true,'persist',true);
+ await run(false,'own',true);
  console.log('PASS exact localized service title collision before validation and within-batch persistence; no false saved slots');
 }
 testServiceTranslationTitleDedup().catch(error=>{console.error(error);process.exitCode=1;});
