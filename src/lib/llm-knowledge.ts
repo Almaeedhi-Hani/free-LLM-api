@@ -27,6 +27,30 @@ const publicItems=(c:SiteContent,l:KnowledgeLocale)=>approvedEditorial(c.editori
 const safeCitations=(urls:string[]|undefined,domains:string[]|null)=>domains===null?[]:Array.from(new Set((urls||[]).filter(u=>isDisplayable(u,domains))));
 const validDate=(s:unknown):s is string=>typeof s==='string'&&Number.isFinite(Date.parse(s));
 const dateOf=(e:EditorialItem)=>[e.updatedAt,e.reviewedAt].filter(validDate).sort().pop()||null;
+// Collapse only identical service copy in article feeds. Stored items, guides,
+// and the revision/status views still use the original publicItems list.
+function feedItems(c:SiteContent,l:KnowledgeLocale){
+ const projected:EditorialItem[]=[];
+ const groups=new Map<string,number>();
+ const revision=(e:EditorialItem)=>Math.max(0,...[e.updatedAt,e.reviewedAt,e.createdAt].filter(validDate).map(value=>Date.parse(value)));
+ for(const item of publicItems(c,l)){
+  if(item.kind!=='service'){projected.push(item);continue;}
+  const related=services.some(s=>s.slug===item.related_service)?item.related_service:null;
+  const sections=(item.sections||[]).map(s=>[s.h2,s.body,(s.subsections||[]).map(h=>[h.h3,h.body])]);
+  const key=JSON.stringify([item.lang,editorialPath(item),item.summary,item.body,sections,related]);
+  const index=groups.get(key);
+  if(index===undefined){
+   groups.set(key,projected.length);
+   projected.push(item);
+   continue;
+  }
+  const prior=projected[index],newer=revision(item)>revision(prior)?item:prior,older=newer===item?prior:item;
+  projected[index]={...newer,
+   cited_sources:[...new Set([...(newer.cited_sources||[]),...(older.cited_sources||[])])],
+   verified_sources:[...new Set([...(newer.verified_sources||[]),...(older.verified_sources||[])])]};
+ }
+ return projected;
+}
 const policy=[
  'Independent private Saudi investor services provider; not a government agency.',
  'Professional service fees exclude Saudi government charges, taxes, third-party costs and required capital.',
@@ -98,7 +122,7 @@ function faqText(c:SiteContent,l:KnowledgeLocale,siteUrl:string,featuredOnly=fal
  return (featuredOnly?featuredFaqs(entries,6):entries).map(f=>['Q: '+f.q,'A: '+f.a,'Public FAQ location: '+siteUrl+localPath(l,'/faq')+'#'+f.id].join('\n'));
 }
 function editorials(c:SiteContent,l:KnowledgeLocale,siteUrl:string,domains:string[]|null,predicate:(e:EditorialItem)=>boolean){
- return publicItems(c,l).filter(predicate).map(e=>article(e,siteUrl,domains));
+ return feedItems(c,l).filter(predicate).map(e=>article(e,siteUrl,domains));
 }
 function scoped(c:SiteContent,l:KnowledgeLocale,t:Topic|undefined,siteUrl:string,domains:string[]|null){
  const out:string[]=[];
@@ -166,7 +190,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "4. Separate professional service fees, government fees, working capital and third-party costs.",
     "5. Request a written scope and fee breakdown before commencing work.",
     "## Published editorial content",
-    ...languages.flatMap(lang=>publicItems(content,lang).map(e=>[
+    ...languages.flatMap(lang=>feedItems(content,lang).map(e=>[
       "### "+e.title,"Language: "+lang,"Summary: "+e.summary,...inquiryLines(e,domains),e.body,...(e.sections||[]).flatMap(s=>["#### "+s.h2,s.body,...(s.subsections||[]).flatMap(h=>["##### "+h.h3,h.body])]),
       "Source URLs: "+safeCitations([...(e.cited_sources||[]),...(e.verified_sources||[])],domains).join("; "),
       "Public page: "+siteUrl+(lang==="ar"?"":"/"+lang)+(e.kind==="service"?"/services/"+e.target:e.kind==="packages"?"/packages":e.kind==="guide"||e.kind==="comparison"?"/insights/"+e.slug:"/")
