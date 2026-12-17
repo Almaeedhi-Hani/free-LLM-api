@@ -5,7 +5,7 @@ const ts=require('typescript');
 const source=fs.readFileSync('src/lib/concise-public-text.ts','utf8');
 const mod={exports:{}};
 new Function('exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod.exports);
-const {concisePublicText,conciseFaqAnswer,conciseInsightText,consultationPath}=mod.exports;
+const {concisePublicText,conciseFaqAnswer,conciseGuideSection,conciseInsightText,consultationPath}=mod.exports;
 assert.equal(concisePublicText('تختلف الشروط بحسب النشاط.','ar'),'تختلف الشروط بحسب النشاط.');
 assert.equal(concisePublicText('Requirements depend on your activity.','en'),'Requirements depend on your activity.');
 assert.equal(concisePublicText('具体要求因情况而异。','zh'),'具体要求因情况而异。');
@@ -68,4 +68,26 @@ assert(insight.indexOf('data-insight-brief') < insight.indexOf('data-insight-con
 assert(insight.indexOf('data-insight-consult') < insight.indexOf('data-insight-details'));
 assert(insight.includes('fullGuide?<details data-insight-details><summary>'));
 assert(!insight.includes('<ContextualFaq'));
+const docsTitle='Guide to incorporation documents for foreign investors';
+const docsSection={h2:'Document categories to prepare',body:'Maintain a working checklist organized by corporate identity, investor identity, financial records, authority to sign, and activity-specific materials. Track which documents are available and which still require preparation.',subsections:[
+ {h3:'Foreign corporate applicants',body:'The Ministry of Investment FAQ lists an authenticated foreign commercial registration and financial statements for the last financial year for the foreign company applying for registration, together with activity-specific requirements. Premium Residency holders are exempt from the commercial registration and financial statements in the stated requirements.'},
+ {h3:'Investor and signatory information',body:'For practical preparation, organize identity information and authority to sign alongside the corporate records. Use consistent names and ownership details throughout the working file.'},
+]};
+const snapshot=JSON.stringify(docsSection);
+const collapsed=conciseGuideSection(docsSection,docsTitle,'en');
+assert.equal(conciseInsightText(docsSection.body,docsTitle,docsSection.h2,'en'),collapsed.subsections[0].body);
+assert.equal(collapsed.body,'');assert.match(collapsed.subsections[1].body,/authority to sign/);
+assert.equal(JSON.stringify(docsSection),snapshot);
+for(const [lang,head,body1,body2] of [
+ ['ar','التأسيس','اختر النشاط المناسب.','حدّد الممثل.'],
+ ['en','Company formation','Choose an entity.','Confirm the signatory.'],
+ ['zh','设立公司','确认公司形式。','确认签署人。'],
+]){
+ const unique=conciseGuideSection({h2:head,body:body1,subsections:[{h3:head,body:body2}]},head,lang);
+ assert.equal(unique.body,body1);assert.equal(unique.subsections[0].body,body2);
+ const repeated=conciseGuideSection({h2:head,body:body1,subsections:[{h3:head,body:body1}]},head,lang);
+ assert.equal(repeated.body,'');assert.equal(repeated.subsections[0].body,body1);
+}
+assert.equal(conciseGuideSection({h2:'Heading',body:'Standalone paragraph.'},docsTitle,'en').body,'Standalone paragraph.');
+assert(insight.includes('section.body&&<p>{section.body}</p>'));
 console.log('PASS concise AR/EN/ZH paragraphs, safety-critical caveats, FAQ parity and consultation paths');
