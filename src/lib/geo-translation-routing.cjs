@@ -23,4 +23,20 @@ function hasServiceTranslationTitleCollision(rows,candidate){
  return Boolean(title)&&rows.some(row=>row.kind==='service'&&row.lang===candidate.lang&&row.target===candidate.target&&
   (row.status==='pending'||row.status==='approved')&&exactServiceTitle(row.title)===title);
 }
-module.exports={translationOrder,measured,hasServiceTranslationTitleCollision};
+// Only exact, same-route service copy. Keep the title out of the identity so
+// renamed duplicates cannot become new active proposals.
+const serviceCopyKey=e=>e.kind==='service'&&e.lang&&e.target&&e.summary&&e.body?
+ JSON.stringify([e.lang,e.target,e.related_service??null,e.summary,e.body,
+  (e.sections||[]).map(s=>[s.h2,s.body,(s.subsections||[]).map(h=>[h.h3,h.body])])]):null;
+const sourceUrls=e=>[...(e.verified_sources||[]),...(e.cited_sources||[]),...(e.evidence_refs||[]).map(r=>r.url)].filter(x=>typeof x==='string'&&x);
+function serviceTranslationCopyIssue(rows,candidate){
+ const key=serviceCopyKey(candidate);
+ if(!key)return null;
+ const peers=rows.filter(e=>(e.status==='pending'||e.status==='approved')&&serviceCopyKey(e)===key);
+ if(!peers.length)return null;
+ const known=new Set(peers.flatMap(sourceUrls));
+ // Never mutate the peer: carry a distinct signal for normal source review.
+ return sourceUrls(candidate).some(url=>!known.has(url))?
+  'translation_service_copy_source_review':'translation_duplicate_service_copy';
+}
+module.exports={translationOrder,measured,hasServiceTranslationTitleCollision,serviceTranslationCopyIssue};
