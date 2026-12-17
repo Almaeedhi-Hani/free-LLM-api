@@ -28,6 +28,7 @@ export const containsRegulatedPublicationCopy=(copy:string):boolean=>{
  // Route affirmative assurances about investment applications to specialist review.
  // Merely naming the Ministry, or saying approval is not assured, is not this signal.
  if(/(?:وزارة\s+الاستثمار|التسجيل\s+الاستثماري)/.test(normalized)&&/لضمان\s+(?:قبول|القبول)(?=\s|[.،؛؟!]|$)/.test(normalized))return true;
+ if (/[为為]了?[确確]保\s*(?:(?:您|你)的?|[该該])?\s*申[请請]\s*被\s*投[资資]部\s*接受/.test(normalized)) return true;
  return /(?:licen[sc](?:e|ing)|legal|regulat(?:ion|ory)|government fee|taxation?|corporate tax|ownership|shareholder|bank(?:ing)?|residen(?:ce|cy)|immigration|visa|permit|approval|guaranteed|cost estimate|paid service|service fee|sanction|penalt(?:y|ies)|موافقة|ترخيص|رخصة|نظام|قانون|رسوم|ضريبة|ملكية|إقامة|تأشيرة|حساب بنكي|بنك|许可|执照|法律|税|收费|银行|居留|签证|股东|监管|审批)/i.test(normalized);
 };
 export type VerifiedOfficialClaimProof={

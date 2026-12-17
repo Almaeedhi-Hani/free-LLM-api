@@ -323,6 +323,10 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   {...faq('ما هي الخطوات التي يجب اتباعها لتجنب رفض طلبات وزارة الاستثمار؟','low','لضمان قبول طلبك لدى وزارة الاستثمار، يجب عليك التأكد من اكتمال المستندات.'),lang:'ar'},
   {...faq('ماذا أجهّز قبل تقديم طلبي لدى وزارة الاستثمار؟','low','طابق بيانات النشاط مع المستندات قبل تقديم طلبك. رتّب ملفاتك واكتب الأسئلة التي تريد طرحها عند الحاجة إلى مساعدة. احتفظ بنسخة واضحة من المستندات للرجوع إليها لاحقًا.'),lang:'ar'},
  ];
+ drafts.push(
+  {...faq('什么步骤可以避免投资部的申请被拒绝？','low','为了确保您的申请被投资部接受，请先确认所有所需文件完整且符合官方要求，然后通过投资部的电子平台提交申请，并定期跟踪申请状态。建议保留所有文件的电子副本，以便在审查过程中如有额外请求或需要更正时能迅速提供。'),lang:'zh'},
+  {...faq('在通过电子平台递交投资部申请之前，可以怎样整理和核对资料？','low','请先确认所有所需文件完整且符合官方要求，然后通过投资部的电子平台提交申请，并定期跟踪申请状态。建议保留所有文件的电子副本，以便在审查过程中如有额外请求或需要更正时能迅速提供。准备资料并不能确保申请被投资部接受，请留意主管部门对具体申请的通知。'),lang:'zh'},
+ );
  const inventory={editorialItems:edits,drafts};
  const snapshot=JSON.stringify(inventory);
  const calls=[],audited=[];
@@ -341,18 +345,19 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  try{
   replacements.forEach(([obj,key,fn])=>{obj[key]=fn;});
   const preview=await runGuardedAutoPublishing(true);
-  assert.equal(JSON.parse(preview.message).specialist_review_required,10);
+  assert.equal(JSON.parse(preview.message).specialist_review_required,11);
   assert.equal(calls.length,0);assert.equal(audited.length,0);
   const run=await runGuardedAutoPublishing();
   assert.equal(run.status,'completed');
-  assert.equal(run.published,3,JSON.stringify(run));
-  assert.equal(run.skipped,10);
+  assert.equal(run.published,4,JSON.stringify(run));
+  assert.equal(run.skipped,11);
   assert.deepEqual(calls.map(([route,body])=>[route,body.p_item_id??body.p_question]),[
    ['rpc/geo_commit_skill_publication',normal.id],
    ['rpc/geo_commit_skill_faq',drafts[0].q],
    ['rpc/geo_commit_skill_faq',drafts[6].q],
+   ['rpc/geo_commit_skill_faq',drafts[8].q],
   ]);
-  assert.equal(audited.filter(a=>a.result==='specialist_review_required'&&a.phase==='evaluation').length,10);
+  assert.equal(audited.filter(a=>a.result==='specialist_review_required'&&a.phase==='evaluation').length,11);
   assert.equal(JSON.stringify(inventory),snapshot,'skip must not mutate or delete any draft');
  }finally{
   replacements.forEach(([obj,key],i)=>{obj[key]=previous[i];});
