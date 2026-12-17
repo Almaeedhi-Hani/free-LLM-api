@@ -124,6 +124,16 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
    assert(!alreadyShownInFormationGuide('misa-license','saudi-company-legal-structure',allowed));
    if(links.length){assert.equal(links[0][1],target);assert(links[0][2].trim());}
    for(const field of ['prepare','budget','answer'])assert.equal((html.match(new RegExp('data-service-context="'+field+'"','g'))||[]).length,1);
+   const steps=[...html.matchAll(/<li class="detail-step">(.*?)<\/li>/g)].map(match=>match[1]);
+   assert.equal(steps.length,3);
+   const official=[...html.matchAll(/<a\b[^>]*data-formation-official-service="true"[^>]*hrefLang="([^"]+)"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
+   assert.equal(official.length,1);
+   assert(steps[2].includes(official[0][0]),'official service must be linked from apply step');
+   const applicationLanguage=lang==='ar'?'ar':'en';
+   assert.equal(official[0][1],applicationLanguage);
+   assert.equal(official[0][2],'https://scbc.gov.sa/'+applicationLanguage+'/eservices/details/2487249f-078c-44e3-1063-08dd6aa798b2');
+   if(lang==='zh')assert.match(official[0][3],/英文/);
+
   }
  }
  assert(fs.readFileSync('src/components/services/ServicePreparation.tsx','utf8').includes('contextualGuideSlugs={contextualGuideSlugs}'));
