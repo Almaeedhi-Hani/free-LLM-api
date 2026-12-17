@@ -2,7 +2,7 @@ import { getLocale, localizedPath } from "@/lib/site-language";
 import { copy, services } from "@/lib/service-catalog";
 import {getPublicContent as getContent} from "@/lib/public-content";
 import { approvedEditorial,publicGuide } from "@/lib/editorial-workflow";
-import {contextualGuideTargets} from "@/lib/service-context-links";
+import {alreadyShownInFormationGuide,contextualGuideTargets} from "@/lib/service-context-links";
 import { guides, serviceGuideLabels } from "@/lib/service-guides";
 import { publicServiceBrief } from "@/lib/public-service-brief";
 import { siteUrl } from "@/lib/site-seo";
@@ -27,7 +27,6 @@ export async function loadServiceModel(slug:string) {
   };
   const rank=preferred[slug]||[];
   const guideCandidates=approvedEditorial(content.editorialItems,lang).filter(e=>(e.kind==='guide'||e.kind==='comparison')&&e.slug&&(e.related_service===slug||rank.includes(e.slug)));
-  const relatedGuides=guideCandidates.sort((a,b)=>(rank.includes(a.slug!)?rank.indexOf(a.slug!):rank.length)-(rank.includes(b.slug!)?rank.indexOf(b.slug!):rank.length)).filter((e,i,all)=>all.findIndex(x=>x.slug===e.slug)===i).slice(0,3);
   // A locale must have a single published matching guide, with at least
   // one recorded reviewed source. This is a link eligibility gate, not a
   // new assertion that the guide's legal claims were independently checked.
@@ -43,6 +42,10 @@ export async function loadServiceModel(slug:string) {
     return visibleGuides.filter(e=>e.slug===target).length===1&&
       Array.isArray(page.verified_sources)&&page.verified_sources.some(source=>references.includes(source)&&isDisplayable(source,domains));
   });
+  const relatedGuides=guideCandidates
+    .filter(e=>!alreadyShownInFormationGuide(slug,e.slug,contextualGuideSlugs))
+    .sort((a,b)=>(rank.includes(a.slug!)?rank.indexOf(a.slug!):rank.length)-(rank.includes(b.slug!)?rank.indexOf(b.slug!):rank.length))
+    .filter((e,i,all)=>all.findIndex(x=>x.slug===e.slug)===i).slice(0,3);
   const schema = {
     "@context": "https://schema.org",
     "@graph": [

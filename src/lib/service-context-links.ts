@@ -21,6 +21,11 @@ const rules:Record<string,Rule[]>={
 export function contextualGuideTargets(slug:string):string[]{
  return (rules[slug]||[]).flatMap(r=>r.guideSlug?[r.guideSlug]:[]);
 }
+// CompactFormationGuide renders this eligible target directly in its main
+// explanation. Keep the related-card fallback when that link cannot render.
+export function alreadyShownInFormationGuide(slug:string,guideSlug:string|undefined,verifiedGuideSlugs:readonly string[]):boolean {
+ return slug==='company-formation'&&guideSlug==='saudi-company-legal-structure'&&verifiedGuideSlugs.includes(guideSlug);
+}
 // Only wrap exact, unique phrases of existing static copy. Do not rewrite it.
 // Overlapping anchors fail closed for the later rule; source text stays intact.
 export function contextualServiceParts(slug:string,lang:Locale,field:Field,copy:string,verifiedGuideSlugs:readonly string[]=[]):{text:string;route?:string}[]{

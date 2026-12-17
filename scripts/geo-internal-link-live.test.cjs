@@ -12,7 +12,7 @@ console.log('PASS issue #114: suppress orphan hubs, preserve existing SEO canoni
 
 const ts=require('typescript'),vm=require('node:vm');
 const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});return exports;};
-const {contextualServiceParts,contextualGuideTargets}=load('src/lib/service-context-links.ts');
+const {contextualServiceParts,contextualGuideTargets,alreadyShownInFormationGuide}=load('src/lib/service-context-links.ts');
 const {guides}=load('src/lib/service-guides.ts');
 const targets={'company-formation':'saudi-company-legal-structure','misa-license':'misa-registration-process-guide'};
 for(const [slug,target] of Object.entries(targets)){
@@ -118,6 +118,10 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
    const html=renderToStaticMarkup(React.createElement(exports.default,{...props,contextualGuideSlugs:allowed}));
    const links=[...html.matchAll(/<a\b[^>]*data-service-context="insight"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
    assert.equal(links.length,allowed.includes('saudi-company-legal-structure')?1:0);
+   const related=['saudi-company-legal-structure','other-verified-guide'].filter(candidate=>!alreadyShownInFormationGuide('company-formation',candidate,allowed));
+   assert.equal(links.length+Number(related.includes('saudi-company-legal-structure')),1);
+   assert(related.includes('other-verified-guide'));
+   assert(!alreadyShownInFormationGuide('misa-license','saudi-company-legal-structure',allowed));
    if(links.length){assert.equal(links[0][1],target);assert(links[0][2].trim());}
    for(const field of ['prepare','budget','answer'])assert.equal((html.match(new RegExp('data-service-context="'+field+'"','g'))||[]).length,1);
   }
@@ -125,3 +129,5 @@ console.log('PASS trilingual contextual guide links, exact-copy preservation, un
  assert(fs.readFileSync('src/components/services/ServicePreparation.tsx','utf8').includes('contextualGuideSlugs={contextualGuideSlugs}'));
  console.log('PASS actual compact formation renderer preserves eligible contextual guide links across AR/EN/ZH and suppresses ineligible targets');
 }
+
+assert(model.includes(".filter(e=>!alreadyShownInFormationGuide(slug,e.slug,contextualGuideSlugs))"));
