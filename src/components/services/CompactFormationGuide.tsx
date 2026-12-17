@@ -10,6 +10,7 @@ const summary = {
       "رائد أعمال: تحقّق من مسار التسجيل الريادي قبل التقديم، وجهّز خطاب دعم من حاضنة معتمدة.",
     ],
     applicantSource: "متطلبات وزارة الاستثمار", applicantHelp: "اطلب تحديد المسار قبل تجهيز الملف",
+    application: "خدمة التأسيس بشهادة التسجيل",
     steps: "كيف تبدأ؟", docs: "مستندات تأسيس شركة في السعودية", forms: "شركة أم فرع؟",
     stepsContent: [
       ["حدّد النشاط والشكل القانوني.", "اختر الكيان المناسب وتحقق من الموافقات الخاصة بالنشاط."],
@@ -30,6 +31,7 @@ const summary = {
       "Entrepreneur: check eligibility for entrepreneurial registration and prepare a support letter from an accredited incubator.",
     ],
     applicantSource: "Ministry of Investment requirements", applicantHelp: "Ask which route fits before preparing your file",
+    application: "Official incorporation service (investment certificate)",
     steps: "How to start", docs: "Key documents", forms: "Company or branch?",
     stepsContent: [
       ["Choose your activity and legal form.", "Check whether your activity needs extra approvals."],
@@ -50,6 +52,7 @@ const summary = {
       "创业者：先核实创业投资登记资格，并准备获认可孵化器出具的支持函。",
     ],
     applicantSource: "沙特投资部要求（英文）", applicantHelp: "准备材料前，请先咨询适用途径",
+    application: "凭投资登记证设立公司（英文官网）",
     steps: "如何开始？", docs: "主要文件", forms: "设立公司还是分支机构？",
     stepsContent: [
       ["选定业务和法律形式。", "核实该业务是否需要额外审批。"],
@@ -66,12 +69,13 @@ const summary = {
 
 export default function CompactFormationGuide({ lang, guide, labels, contextualGuideSlugs }: Pick<ServiceModel, "lang" | "guide" | "labels" | "contextualGuideSlugs">) {
   const c = summary[lang];
+  const applicationLanguage = lang === "ar" ? "ar" : "en";
   return <section className="investor-guide-body" data-compact-formation>
     <h2 id="service-preparation">{c.steps}</h2>
     <ol className="investor-preparation-list">
       {c.stepsContent.map(([title, body], i) => <li className="detail-step" key={title}>
         <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-        <div><strong>{title}</strong><p>{body}{i===1 && <> <a data-service-context="prepare" href={localizedPath(lang, "/services/misa-license")}>{c.official}</a></>}</p></div>
+        <div><strong>{title}</strong><p>{body}{i===1 && <> <a data-service-context="prepare" href={localizedPath(lang, "/services/misa-license")}>{c.official}</a></>}{i===2 && <> <a data-formation-official-service hrefLang={applicationLanguage} href={`https://scbc.gov.sa/${applicationLanguage}/eservices/details/2487249f-078c-44e3-1063-08dd6aa798b2`}>{c.application}</a></>}</p></div>
       </li>)}
     </ol>
     <h2>{c.docs}</h2>
