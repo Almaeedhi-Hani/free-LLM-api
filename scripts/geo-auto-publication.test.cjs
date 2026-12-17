@@ -320,6 +320,8 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   faq('Which details should I summarize first?','medium'),
   faq('What should I bring to my first conversation?',undefined),
   faq('What should I prepare for a meeting?','low',neutral+' A bank approval is guaranteed.'),
+  {...faq('ما هي الخطوات التي يجب اتباعها لتجنب رفض طلبات وزارة الاستثمار؟','low','لضمان قبول طلبك لدى وزارة الاستثمار، يجب عليك التأكد من اكتمال المستندات.'),lang:'ar'},
+  {...faq('ماذا أجهّز قبل تقديم طلبي لدى وزارة الاستثمار؟','low','طابق بيانات النشاط مع المستندات قبل تقديم طلبك. رتّب ملفاتك واكتب الأسئلة التي تريد طرحها عند الحاجة إلى مساعدة. احتفظ بنسخة واضحة من المستندات للرجوع إليها لاحقًا.'),lang:'ar'},
  ];
  const inventory={editorialItems:edits,drafts};
  const snapshot=JSON.stringify(inventory);
@@ -339,17 +341,18 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  try{
   replacements.forEach(([obj,key,fn])=>{obj[key]=fn;});
   const preview=await runGuardedAutoPublishing(true);
-  assert.equal(JSON.parse(preview.message).specialist_review_required,9);
+  assert.equal(JSON.parse(preview.message).specialist_review_required,10);
   assert.equal(calls.length,0);assert.equal(audited.length,0);
   const run=await runGuardedAutoPublishing();
   assert.equal(run.status,'completed');
-  assert.equal(run.published,2,JSON.stringify(run));
-  assert.equal(run.skipped,9);
+  assert.equal(run.published,3,JSON.stringify(run));
+  assert.equal(run.skipped,10);
   assert.deepEqual(calls.map(([route,body])=>[route,body.p_item_id??body.p_question]),[
    ['rpc/geo_commit_skill_publication',normal.id],
    ['rpc/geo_commit_skill_faq',drafts[0].q],
+   ['rpc/geo_commit_skill_faq',drafts[6].q],
   ]);
-  assert.equal(audited.filter(a=>a.result==='specialist_review_required'&&a.phase==='evaluation').length,9);
+  assert.equal(audited.filter(a=>a.result==='specialist_review_required'&&a.phase==='evaluation').length,10);
   assert.equal(JSON.stringify(inventory),snapshot,'skip must not mutate or delete any draft');
  }finally{
   replacements.forEach(([obj,key],i)=>{obj[key]=previous[i];});
