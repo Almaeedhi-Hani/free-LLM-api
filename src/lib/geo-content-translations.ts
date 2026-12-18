@@ -22,7 +22,7 @@ type LinkedDraft=ContentDraft&{translation_source?:SourceRef};
 type Source={key:string;locale:EditorialLocale;fields:string[];editorial?:LinkedEditorial;faq?:ContentFAQ;draft?:LinkedDraft};
 type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq';existingEditorial?:LinkedEditorial;existingDraft?:LinkedDraft;existingFaq?:ContentFAQ};
 type Revision={key:string;at:string;before:unknown;after:unknown};
-type State={tick:string;attempted:Record<string,string>;scheduled?:Record<string,{digest:string;at:string}>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[];remainingMissing?:number;pendingAfter?:number;rejected?:Record<string,number>;accepted?:number}};
+type State={tick:string;attempted:Record<string,string>;scheduled?:Record<string,{digest:string;at:string}>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[];remainingMissing?:number;pendingAfter?:number;remainingDivergent?:number;rejected?:Record<string,number>;accepted?:number}};
 type TranslationContent=SiteContent&{geoTranslationProgress?:State};
 const isGuide=(e:EditorialItem)=>e.kind==='guide'||e.kind==='comparison';
 const guideKey=(e:EditorialItem)=>'guide:'+e.slug;
@@ -109,8 +109,15 @@ function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:n
     if(existing.status==='pending')pending++;
     const link=existing.translation_source;
     if(!link||link.key!==source.key||link.locale!==source.locale){if(existing.status==='pending')divergent++;continue;}
-    if(link.digest===digest){if(link.targetDigest&&link.targetDigest!==hash(editorialFields(existing)))divergent++;continue;}
-    if(!link.targetDigest||link.targetDigest!==hash(editorialFields(existing))||(existing.status==='approved'&&existing.auto_published!==true)){divergent++;continue;}
+    const targetChanged=!!link.targetDigest&&link.targetDigest!==hash(editorialFields(existing));
+    if(link.digest===digest&&!targetChanged)continue;
+    if(!link.targetDigest||targetChanged||(existing.status==='approved'&&existing.auto_published!==true)){
+     divergent++;
+     // Only unapproved, explicitly linked drafts may be regenerated. Keep the
+     // existing snapshot in revisions; never use this path to overwrite live copy.
+     if(existing.status==='pending'&&link.targetDigest)jobs.push({source,locale,digest,id,lane,existingEditorial:existing});
+     continue;
+    }
     jobs.push({source,locale,digest,id,lane,existingEditorial:existing});continue;
    }
   }else{
@@ -119,9 +126,14 @@ function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:n
     if(existing.status==='rejected')continue;
     if(existing.status==='pending')pending++;
     const link=existing.translation_source!;
-    if(link.digest===digest){if(link.targetDigest&&link.targetDigest!==hash([existing.q,existing.a]))divergent++;continue;}
+    const targetChanged=!!link.targetDigest&&link.targetDigest!==hash([existing.q,existing.a]);
+    if(link.locale===source.locale&&link.digest===digest&&!targetChanged)continue;
     const live=existing.status==='approved'?c.faqs.find(f=>f.q===existing.q&&f.a===existing.a):undefined;
-    if(link.locale!==source.locale||!link.targetDigest||link.targetDigest!==hash([existing.q,existing.a])||(existing.status==='approved'&&!live)){divergent++;continue;}
+    if(link.locale!==source.locale||!link.targetDigest||targetChanged||(existing.status==='approved'&&!live)){
+     divergent++;
+     if(existing.status==='pending'&&link.locale===source.locale&&link.targetDigest)jobs.push({source,locale,digest,id,lane,existingDraft:existing});
+     continue;
+    }
     jobs.push({source,locale,digest,id,lane,existingDraft:existing,existingFaq:live});continue;
    }
   }
@@ -137,7 +149,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
  if(prior?.tick===tick)return {...prior.last,status:'already_checked'};
  const {jobs,legacySameRoute,pending,divergent}=plan(c);
  const report={missing:jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,selected:0,created:0,updated:0,pending,divergent,requests:0,status:'nothing_due',legacySameRoute};
- if(!jobs.length)return report;
+ if(!jobs.length)return {...report,remainingMissing:0,remainingDivergent:divergent,pendingAfter:pending,storageConfirmed:true};
  const attempted=prior?.attempted||{};
  const scheduled=prior?.scheduled||{};
  const queuePolicy=require('./geo-task-contract.cjs') as {translationQueueAge:(j:Job,s:typeof scheduled,a:typeof attempted,nowMs:number)=>string;nextTranslationSelections:(jobs:Job[],selected:Job[],s:typeof scheduled,now:string)=>typeof scheduled};
@@ -252,7 +264,7 @@ export async function runGeoTranslations(now:string,historicalPerformance?:Recor
   if(typeof x.reason==='string')rejected[x.reason]=(rejected[x.reason]||0)+1;
  }
  const after=plan({...c,editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs});
- const last={...report,request_budget:4+transferred,drain_selection_cap:selectionCap,prompt_revision:'localization-bounds-v3',retry_revision:'compact-partial-retry-v1',transport_revision:allocation?.active===true?'drain-direct-with-skills-v1':'normal-agent-fallback-v1',routing_revision:process.env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?'validated-yield-v1':'fixed-provider-order',strategy_revision:require('./geo-strategy-learning.cjs').REVISION as string,created,updated,accepted:intended,selectedWithInference:triedSlots.size,selectedWithoutInference:selected.length-triedSlots.size,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;skill_refs?:{name:string;sha256:string}[];inference_requests?:number;elapsed_ms?:number;model?:string;offered_slots?:number;validated_slots?:number;useful_slots?:number;raw_goal_count?:number;returned_slots?:number;rejection_codes?:string[]})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,skill_refs:a.skill_refs,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model,offered_slots:a.offered_slots,validated_slots:a.validated_slots,useful_slots:a.useful_slots,raw_goal_count:a.raw_goal_count,returned_slots:a.returned_slots,rejection_codes:a.rejection_codes})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
+ const last={...report,request_budget:4+transferred,drain_selection_cap:selectionCap,prompt_revision:'localization-bounds-v3',retry_revision:'compact-partial-retry-v1',transport_revision:allocation?.active===true?'drain-direct-with-skills-v1':'normal-agent-fallback-v1',routing_revision:process.env.GEO_ADAPTIVE_PROVIDER_ROUTING_ENABLED==='true'?'validated-yield-v1':'fixed-provider-order',strategy_revision:require('./geo-strategy-learning.cjs').REVISION as string,created,updated,accepted:intended,selectedWithInference:triedSlots.size,selectedWithoutInference:selected.length-triedSlots.size,rejected,remainingMissing:after.jobs.filter(j=>!j.existingEditorial&&!j.existingDraft).length,pendingAfter:after.pending,remainingDivergent:after.divergent,providerAttempts:attempts.map((a:{provider:string;result:string;engine?:string;skill_calls?:number;skill_refs?:{name:string;sha256:string}[];inference_requests?:number;elapsed_ms?:number;model?:string;offered_slots?:number;validated_slots?:number;useful_slots?:number;raw_goal_count?:number;returned_slots?:number;rejection_codes?:string[]})=>({provider:a.provider,result:a.result,engine:a.engine,skill_calls:a.skill_calls,skill_refs:a.skill_refs,inference_requests:a.inference_requests,elapsed_ms:a.elapsed_ms,model:a.model,offered_slots:a.offered_slots,validated_slots:a.validated_slots,useful_slots:a.useful_slots,raw_goal_count:a.raw_goal_count,returned_slots:a.returned_slots,rejection_codes:a.rejection_codes})),status:intended?'translations_saved':String(trial.reason||'no_valid_translations').slice(0,100)};
  try{
   await setContent({editorialItems:nextEditorial,drafts:nextDrafts,faqs:nextFaqs,geoTranslationProgress:{tick,attempted:nextAttempts,scheduled:nextScheduled,last,revisions:[...(prior?.revisions||[]),...revisions]}} as Partial<TranslationContent>,{replaceArrays:true,expectedUpdatedAt:latest.updatedAt});
   const saved=await getContent() as TranslationContent;
