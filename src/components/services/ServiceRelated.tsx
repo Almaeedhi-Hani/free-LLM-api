@@ -2,6 +2,12 @@ import { DiscoveryContent, DiscoveryLink, serviceDiscoveryIcon } from "@/compone
 import {localizedPath} from "@/lib/site-language";
 import {services} from "@/lib/service-catalog";
 import type {ServiceModel} from "@/lib/services/model";
+function relatedAuthorityLabel(authority: string, lang: ServiceModel["lang"]): string {
+  if (lang !== "zh") return authority;
+  if (authority === "Ministry of Commerce") return "沙特商务部";
+  if (authority === "Bureau of Experts") return "沙特内阁专家局";
+  return authority;
+}
 export default function ServiceRelated({lang,slug,relatedGuides}:Pick<ServiceModel,"lang"|"slug"|"relatedGuides">) {
   const displayedGuides = relatedGuides.filter(guide => guide.verified_sources?.length).slice(0, 2);
   return <>
@@ -17,7 +23,7 @@ export default function ServiceRelated({lang,slug,relatedGuides}:Pick<ServiceMod
         <div className="service-related-grid discovery-grid">
           {services.filter((item) => item.slug !== slug).slice(0, 3).map((item) => (
             <a key={item.slug} href={localizedPath(lang, `/services/${item.slug}`)} className="discovery-card">
-              <DiscoveryContent icon={serviceDiscoveryIcon(item.slug)} eyebrow={item.authority} title={item.title[lang]} description={item.summary[lang]} action={lang==="ar"?"عرض الدليل":lang==="zh"?"查看指南":"View guide"}/>
+              <DiscoveryContent icon={serviceDiscoveryIcon(item.slug)} eyebrow={relatedAuthorityLabel(item.authority, lang)} title={item.title[lang]} description={item.summary[lang]} action={lang==="ar"?"عرض الدليل":lang==="zh"?"查看指南":"View guide"}/>
             </a>
           ))}
         </div>
