@@ -707,6 +707,7 @@ async function testServiceTranslationTitleDedup(){
  async function run(preexisting,revision=null,exact=false){
   const own={...active,id:'revision-en',title:revision==='own'?active.title:'Previous Service Title',summary:'Existing summary',body:'Existing translated text',status:'pending'};
   own.translation_source={key:'editorial:fixture-ar',locale:'ar',digest:'stale',targetDigest:require('node:crypto').createHash('sha256').update(JSON.stringify([own.title,own.summary,own.body])).digest('hex')};
+  if(revision==='divergent')own.translation_source.targetDigest='stale-target-digest';
   let content={updatedAt:'fixture version',faqs:[],drafts:[],editorialItems:[
     {...active,id:'fixture-ar',lang:'ar',title:'عنوان الخدمة الأول',summary:'ملخص الخدمة الأول',body:'تفاصيل إجرائية أولى'},
     {...active,id:'fixture-zh',lang:'zh',title:'登记步骤说明',summary:'办理信息摘要',body:'登记手续说明'},
@@ -764,6 +765,7 @@ async function testServiceTranslationTitleDedup(){
  await run(true,'peer');
  await run(true,'persist');
  await run(false,'own');
+ await run(false,'divergent');
  await run(true,null,true);
  await run(false,null,true);
  await run(true,'persist',true);
@@ -771,3 +773,28 @@ async function testServiceTranslationTitleDedup(){
  console.log('PASS exact localized service title collision before validation and within-batch persistence; no false saved slots');
 }
 testServiceTranslationTitleDedup().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Admission must not resume new work just because missing translations drop below 50.
+{
+ const assert=require('node:assert/strict');
+ const policy=require('../src/lib/geo-backlog-admission.cjs');
+ const slot='2026-12-18T21:00:00Z';
+ const now=Date.parse(slot)+10*60000;
+ const receipt=(translation)=>({entity_id:slot,created_at:'2026-12-18T21:05:00Z',metadata:{review:{translation:{storageConfirmed:true,remainingMissing:18,updated:0,...translation},skill_learning:{backlog:{version:1,status:'observed'}}},audit:{status:'nothing_due',remaining:0,readyRemaining:0,cooldownRemaining:0}}});
+ for(const t of [{remainingDivergent:296},{divergent:296}]){
+  const pressure=policy.pressure([receipt(t)],now);
+  assert.equal(pressure.divergent_remaining,296);
+  assert.equal(policy.activePressure(pressure),true);
+  assert.equal(policy.allocation(pressure,{status:'idle',processed:0,ready:0}).translation_cap,7);
+  assert.equal(policy.allocation(pressure,{status:'unverified'}).translation_cap,4);
+  const admitted=policy.admit({goals:[{}],drafts:[{}],editorial_actions:[]},{},pressure);
+  assert.equal(admitted.policy,'existing_goal_only');
+  assert.deepEqual(admitted.result.goals,[]);
+  assert.deepEqual(admitted.result.drafts,[]);
+ }
+ assert.equal(policy.pressure([receipt({remainingDivergent:0,divergent:296})],now),null);
+ assert.equal(policy.pressure([receipt({divergent:296,updated:1})],now),null);
+ assert.equal(policy.pressure([receipt({remainingDivergent:296,storageConfirmed:false})],now),null);
+ assert.equal(policy.pressure([receipt({remainingDivergent:296})],now+7*3600000),null);
+ console.log('PASS divergent backlog retains bounded drain and existing-goal-only admission, with exact post-cycle precedence and freshness');
+}
