@@ -277,7 +277,7 @@ const groups={
   await page.reload({waitUntil:'domcontentloaded'});
   await navigate('مركز المحتوى والأثر');
   await page.getByRole('row').filter({has:page.getByText(pending.q,{exact:true})})
-   .getByText('مرفوض / مؤرشف',{exact:true}).waitFor();
+   .getByRole('cell',{name:/مرفوض \/ مؤرشف/}).waitFor();
   ui=await viewDraft(staleDraft.q);
   const otherChange=await request('POST','/api/admin/content',{
    drafts:afterDrafts.map(d=>d.q===staleDraft.q?{...d,a:d.a+'، إصدار أحدث'}:d),
