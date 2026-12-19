@@ -385,6 +385,31 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   assert.deepEqual(stale.events.map(e=>e.result),['translation_source_changed','translation_target_changed']);
   assert.equal(calls.length,0);assert.equal(audited.length,2);
   console.log('PASS shared canonical translation fingerprints; stale source/target rejected by real publisher before write RPCs');
+  const {guideRouteIdentity,guidePublicationRouteIssue}=require('../.impact-test-build/lib/guide-route-identity.js');
+  const origin='https://example.test';
+  for(const lang of ['ar','en','zh']){
+   const prefix=lang==='ar'?'':'/'+lang;
+   const row={...normal,lang};
+   const identity=guideRouteIdentity(lang,row.slug,row.title,origin);
+   assert.equal(identity.url,origin+prefix+'/insights/'+row.slug);
+   assert.deepEqual(identity.breadcrumbs.itemListElement.map(x=>x.position),[1,2,3]);
+   assert.deepEqual(identity.breadcrumbs.itemListElement.map(x=>x.item),[origin+(prefix||'/'),origin+prefix+'/insights',identity.url]);
+   assert.equal(guidePublicationRouteIssue(row,[],identity.path,origin),null);
+   assert.equal(guidePublicationRouteIssue(row,[],'/wrong',origin),'guide_route_identity_invalid');
+  }
+  assert.equal(guideRouteIdentity('en','../bad',normal.title,origin),null);
+  assert.equal(guideRouteIdentity('en',normal.slug,normal.title,origin+'/wrong'),null);
+  const manual={...normal,id:'ed-manual-guide',status:'approved',reviewedAt:normal.createdAt,approval_method:'human',verified_sources:['https://misa.gov.sa/']};
+  inventory.editorialItems=[manual,normal,{...normal,id:'ed-invalid-guide',target:'other-target',slug:'other-guide'}];
+  inventory.drafts=[];inventory.faqs=[];
+  calls.length=0;audited.length=0;
+  const routes=await runGuardedAutoPublishing();
+  assert.equal(routes.published,0);
+  assert.deepEqual(routes.events.map(e=>e.result),['existing_route_improvement','guide_route_identity_invalid']);
+  assert.equal(calls.length,0);
+  assert.equal(audited.length,2);
+  console.log('PASS trilingual prospective canonical/breadcrumb identity and manual route collision blocked before write RPC');
+
  }finally{
   replacements.forEach(([obj,key],i)=>{obj[key]=previous[i];});
  }
