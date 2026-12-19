@@ -1,4 +1,5 @@
 import {getContent} from '../../content-store';
+import {translationPublicationIssue} from '../../geo-translation-integrity';
 import {editorialPath} from '../../content-impact';
 import {editorialPublicationIssues,validateEditorialItem} from '../../editorial-workflow';
 import type {EditorialItem} from '../../editorial-types';
@@ -62,6 +63,11 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
  // Keep the owner-approved skill-first contract and transactional locks.
  // Never retry ambiguous writes or introduce additional publication caps.
  for(const candidate of publishable){
+  const linkIssue=translationPublicationIssue(content,'editorial',candidate);
+  if(linkIssue){
+   if(!(await recordSkip('editorial',candidate.id,linkIssue)))return storageAuditFailure();
+   continue;
+  }
   if(editorialNeedsReview(candidate)){
    if(!(await recordSkip('editorial',candidate.id,'specialist_review_required')))return storageAuditFailure();
    continue;
@@ -120,6 +126,11 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
   return {...report,status:'completed',message:'The daily limit was reached; remaining items stay queued for the next cycle'};
  }
  for(const draft of faqDrafts){
+  const linkIssue=translationPublicationIssue(content,'faq',draft);
+  if(linkIssue){
+   if(!(await recordSkip('faq',String(draft.q||'unknown'),linkIssue)))return storageAuditFailure();
+   continue;
+  }
   if(faqNeedsReview(draft)){
    if(!(await recordSkip('faq',String(draft.q||'unknown'),'specialist_review_required')))return storageAuditFailure();
    continue;
