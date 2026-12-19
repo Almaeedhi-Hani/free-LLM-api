@@ -34,6 +34,7 @@ const statuses:Record<string,string>={published:'منشور',pending:'بانتظ
 const langs:Record<string,string>={ar:'العربية',en:'الإنجليزية',zh:'الصينية',und:'غير محددة'};
 const number=(v:number)=>v.toLocaleString('ar-SA');
 const date=(v:string|null)=>v&&!Number.isNaN(Date.parse(v))?new Date(v).toLocaleString('ar-SA'):'غير متوفر';
+type DraftEdit={id:string;version:string;title:string;summary:string;body:string};
 const metric=(value:number|null|undefined)=>value===null||value===undefined?'—':number(value);
 export default function ContentImpactCenter({
  editorialItems,faqs,drafts,adminSecret,saving,reviewMarks,onReview,onDelete,contentVersion,onBulk,onSaveItems,onSaveDrafts,onNavigate,publishedLinksEnabled=false
@@ -44,6 +45,8 @@ export default function ContentImpactCenter({
  const [status,setStatus]=useState('all');
  const [language,setLanguage]=useState('all');
  const [selectedId,setSelectedId]=useState<string|null>(null);
+ const [draftEdit,setDraftEdit]=useState<DraftEdit|null>(null);
+ const [draftSaved,setDraftSaved]=useState<string|null>(null);
  const [days,setDays]=useState<7|28|90>(28);
  const [measurement,setMeasurement]=useState<ImpactMeasurement|null>(null);
  const [loading,setLoading]=useState(false);
@@ -69,6 +72,29 @@ export default function ContentImpactCenter({
  const visibleKeys=new Set(filtered.flatMap(x=>{const target=targetFor(x);return x.status==='published'&&target?[targetKey(target)]:[];}));
  const bulk=usePublishedBulk(publishedBulkRows(editorialItems,faqs).filter(r=>visibleKeys.has(r.key)),JSON.stringify([search,category,status,language,showReviewed]),contentVersion,saving,onBulk);
  const selected=followup.find(x=>x.id===selectedId)||null;
+ const selectedDraft=selected?.status==='pending'&&selected.itemId!==null?
+  editorialItems.find(x=>x.id===selected.itemId&&x.status==='pending'&&x.risk_level==='high'&&x.review_preflight?.status==='blocked'&&x.review_preflight.archived===true):undefined;
+ const editing=selectedDraft&&draftEdit?.id===selectedDraft.id?draftEdit:null;
+ const saveDraftEdit=async()=>{
+  if(saving||!editing||!selectedDraft)return;
+  setMutationError('');setDraftSaved(null);
+  if(!contentVersion||editing.version!==contentVersion){
+   setMutationError('تغيّرت بيانات المحتوى. ألغِ التعديل ثم افتح أحدث نسخة.');return;
+  }
+  const title=editing.title.trim(),summary=editing.summary.trim(),body=editing.body.trim();
+  if(!title||!summary||!body){
+   setMutationError('العنوان والملخص والنص مطلوبة.');return;
+  }
+  if(title===selectedDraft.title&&summary===selectedDraft.summary&&body===selectedDraft.body){
+   setDraftEdit(null);return;
+  }
+  const next=editorialItems.map(item=>item.id!==selectedDraft.id?item:{
+   ...item,title,summary,body,updatedAt:new Date().toISOString()
+  });
+  // Archived regulatory drafts remain pending, with their existing review hold.
+  if(await onSaveItems(next)){setDraftEdit(null);setDraftSaved(selectedDraft.id);}
+  else setMutationError('تعذّر حفظ المسودة. لم يتم النشر؛ راجع رسالة الحفظ.');
+ };
  useEffect(()=>{
   let active=true;
   const controller=new AbortController();
@@ -225,8 +251,19 @@ export default function ContentImpactCenter({
   {selected&&<section className="rounded-2xl border-2 border-blue-200 bg-white p-4 shadow-sm sm:p-6" aria-label="معاينة المحتوى التفصيلية">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="text-lg font-bold text-slate-900">{selected.title}</h3><p className="text-xs text-slate-500">{kinds[selected.kind]||selected.kind} · {statuses[selected.status]} · {langs[selected.lang]}</p></div>
-      <button className="btn-secondary text-xs" onClick={()=>setSelectedId(null)}>إغلاق المعاينة</button>
+      <button className="btn-secondary text-xs" disabled={saving} onClick={()=>{setSelectedId(null);setDraftEdit(null);setDraftSaved(null);setMutationError('')}}>إغلاق المعاينة</button>
     </div>
+    {editing&&<form aria-label="تحرير المسودة التنظيمية" className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3" onSubmit={e=>{e.preventDefault();void saveDraftEdit();}}>
+      <p className="text-sm text-slate-600">الحفظ لا ينشر النص ولا يرفع شرط اعتماد المختص.</p>
+      <label className="grid gap-1 text-sm">عنوان المسودة<input dir="auto" autoFocus required maxLength={170} disabled={saving} className="rounded-lg border p-2" value={editing.title} onChange={e=>setDraftEdit({...editing,title:e.target.value})}/></label>
+      <label className="grid gap-1 text-sm">ملخص المسودة<textarea dir="auto" required maxLength={360} disabled={saving} className="rounded-lg border p-2" value={editing.summary} onChange={e=>setDraftEdit({...editing,summary:e.target.value})}/></label>
+      <label className="grid gap-1 text-sm">نص المسودة<textarea dir="auto" required maxLength={10000} rows={6} disabled={saving} className="rounded-lg border p-2" value={editing.body} onChange={e=>setDraftEdit({...editing,body:e.target.value})}/></label>
+      <div className="flex flex-wrap gap-2">
+       <button type="submit" disabled={saving} className="btn-primary text-xs">حفظ كمسودة</button>
+       <button type="button" disabled={saving} className="btn-secondary text-xs" onClick={()=>{setDraftEdit(null);setMutationError('')}}>إلغاء التعديل</button>
+      </div>
+    </form>}
+    {draftSaved===selected.itemId&&draftSaved!==null&&<p role="status" className="mt-3 text-sm text-green-800">حُفظت المسودة دون نشر.</p>}
     <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{selected.summary}</p>
     <div className="mt-4 whitespace-pre-wrap break-words text-sm leading-8 text-slate-900">{selected.body}</div>
     {(selected.sections||[]).map((s,i)=><div className="mt-3 border-r-2 border-blue-200 pr-3" key={i}>
@@ -249,10 +286,15 @@ export default function ContentImpactCenter({
            <button className="btn-secondary text-xs text-red-700" disabled={saving} onClick={()=>{if(window.confirm('حذف المنشور بعد حفظه في ذاكرة الوكيل؟'))void onDelete(targetFor(selected)!)}}>حذف</button>
            {!reviewed(selected)?<button className="btn-secondary text-xs" disabled={saving} onClick={()=>void onReview(targetFor(selected)!)}>مُراجَع</button>:<span className="text-xs">تمت المراجعة</span>}
          </>}
-      {selected.status!=='published'&&<button className="btn-secondary text-xs" onClick={()=>onNavigate(selected.itemId!==null?'editorial':'reviews')}>متابعة المعالجة</button>}
+      {selectedDraft&&!editing&&<button type="button" disabled={saving||!contentVersion} className="btn-secondary text-xs" onClick={()=>{
+        setMutationError('');setDraftSaved(null);
+        const {id,title,summary,body}=selectedDraft;
+        setDraftEdit({id,title,summary,body,version:contentVersion});
+      }}>متابعة المعالجة</button>}
+      {selected.status!=='published'&&selected.itemId===null&&<button className="btn-secondary text-xs" onClick={()=>onNavigate('reviews')}>متابعة المعالجة</button>}
       
        {selected.kind==='faq_draft'&&selected.status==='pending'&&<button className="btn-secondary text-xs" disabled={saving||!contentVersion} onClick={()=>void archiveFaqDraft(selected)}>أرشفة المسودة</button>}
-      {!(selected.kind==='faq_draft'&&selected.status==='pending')&&selected.status!=='published'&&selected.status!=='approved_unlinked'&&<button className="btn-secondary text-xs text-red-700" disabled={saving} onClick={()=>void deleteUnpublished(selected)}>حذف نهائي</button>}
+      {!(selected.kind==='faq_draft'&&selected.status==='pending')&&selected.status!=='published'&&selected.status!=='approved_unlinked'&&!editing&&<button className="btn-secondary text-xs text-red-700" disabled={saving} onClick={()=>void deleteUnpublished(selected)}>حذف نهائي</button>}
       
     </div>
   </section>}

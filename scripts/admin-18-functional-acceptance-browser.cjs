@@ -316,6 +316,44 @@ const groups={
   await page.locator('section[aria-label="معاينة المحتوى التفصيلية"]')
     .getByText(editorial.summary,{exact:true}).waitFor();
   await page.getByRole('button',{name:'إغلاق المعاينة'}).click();
+  // A sensitive draft can be edited in place without approving it or
+  // unlocking the existing publication hold. Use production-shaped fixture.
+  content=await request('GET','/api/admin/content');
+  const held={...editorial,id:'qa-held-regulatory-draft',kind:'service',lang:'en',target:'misa-license',
+   title:'Isolated regulatory draft before correction',risk_level:'high',
+   summary:'This isolated regulatory draft is not approved for publication.',
+   body:'This isolated regulatory draft is for a private review workflow only. It contains no instructions for actual investors.',
+   review_preflight:{status:'blocked',archived:true,digest:'a'.repeat(64),checked_at:new Date().toISOString(),matched:0,total:3,reason:'specialist_review_required',evidence_lane:'regulatory'}};
+  const beforeHeld=(await request('POST','/api/admin/content',{editorialItems:[...content.editorialItems,held],expectedUpdatedAt:content.updatedAt})).content;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await navigate('مركز المحتوى والأثر');
+  await page.locator('tr').filter({hasText:held.title}).getByRole('button',{name:'معاينة وتفاصيل'}).click();
+  const heldPreview=page.getByRole('region',{name:'معاينة المحتوى التفصيلية'});
+  const openHeld=heldPreview.getByRole('button',{name:'متابعة المعالجة',exact:true});
+  await openHeld.click();
+  const heldEditor=heldPreview.getByRole('form',{name:'تحرير المسودة التنظيمية'});
+  const draftBody=heldEditor.getByRole('textbox',{name:'نص المسودة',exact:true});
+  assert.equal(await draftBody.inputValue(),held.body);
+  await draftBody.fill(held.body+' Cancelled edit.');
+  await heldEditor.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
+  assert.deepEqual((await request('GET','/api/admin/content')).editorialItems,beforeHeld.editorialItems);
+  await openHeld.click();
+  const correctedBody=held.body+' This additional sentence was saved only to the selected draft.';
+  await draftBody.fill(correctedBody);
+  const [heldSave]=await Promise.all([page.waitForResponse(isSave),heldEditor.getByRole('button',{name:'حفظ كمسودة',exact:true}).click()]);
+  assert.equal(heldSave.status(),200);
+  await heldPreview.getByText('حُفظت المسودة دون نشر.',{exact:true}).waitFor();
+  const afterHeld=(await request('GET','/api/admin/content')).editorialItems;
+  const savedHeld=afterHeld.find(x=>x.id===held.id);
+  assert.equal(savedHeld.body,correctedBody);
+  assert.equal(savedHeld.status,'pending');
+  assert.equal(savedHeld.risk_level,'high');
+  assert.equal(savedHeld.reviewedAt,undefined);
+  assert.deepEqual(savedHeld.review_preflight,beforeHeld.editorialItems.find(x=>x.id===held.id).review_preflight);
+  assert.deepEqual(afterHeld.filter(x=>x.id!==held.id),beforeHeld.editorialItems.filter(x=>x.id!==held.id));
+  assert(!(await (await page.request.get(base+'/en/services/misa-license')).text()).includes(correctedBody));
+  await heldPreview.getByRole('button',{name:'إغلاق المعاينة',exact:true}).click();
+  checkpoint('Regulatory draft opens, cancels, and saves only itself without publishing or lifting review hold');
   // Seed an approved, route-backed fixture through existing local API.
   content=await request('GET','/api/admin/content');
   const guide={...editorial,id:'qa-functional-guide-20261125',kind:'guide',lang:'en',target:'qa-public-guide',slug:'qa-public-guide',
