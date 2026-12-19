@@ -8,6 +8,7 @@ import {getLocale,localizedPath} from "@/lib/site-language";
 import {getPublicContent as getContent} from "@/lib/public-content";
 import {publicGuide,approvedEditorial} from "@/lib/editorial-workflow";
 import {siteUrl} from "@/lib/site-seo";
+import {guideRouteIdentity} from "@/lib/guide-route-identity";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable,isWhitelistedOfficial} from "@/lib/source-policy";
 import {misaRegistrationCheck,misaStatusInquiry} from "@/lib/misa-status-inquiry";
@@ -17,7 +18,9 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
  const {slug}=await params;
  const lang=await getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,slug);
  if(!page)return {robots:{index:false,follow:false}};
- const url=siteUrl+localizedPath(lang,"/insights/"+page.slug);
+ const identity=guideRouteIdentity(lang,page.slug,page.title,siteUrl);
+ if(!identity)return {robots:{index:false,follow:false}};
+ const url=identity.url;
  const languageAlternates=Object.fromEntries((["ar","en","zh"] as const).filter(l=>Boolean(publicGuide(content.editorialItems,l,slug))).map(l=>[l==="zh"?"zh-Hans":l,siteUrl+localizedPath(l,"/insights/"+page.slug)]));
  return {title:page.title+" | Saudi Investor Services",description:page.summary,alternates:{canonical:url,languages:languageAlternates,types:{'text/markdown':siteUrl+'/llms/'+lang+'/insights/'+page.slug+'.md'}},openGraph:{title:page.title,description:page.summary,url},robots:{index:true,follow:true}};
 }
@@ -25,7 +28,9 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  const {slug}=await params;
  const lang=await getLocale(),content=await getContent(),page=publicGuide(content.editorialItems,lang,slug);
  if(!page)return notFound();
- const url=siteUrl+localizedPath(lang,"/insights/"+page.slug);
+ const identity=guideRouteIdentity(lang,page.slug,page.title,siteUrl);
+ if(!identity)return notFound();
+ const url=identity.url;
  // Fail closed: if live competitor data is unavailable, no external references render.
  const loadedDomains=await getCompetitorDomains().catch(()=>null);
  const competitorDomains=loadedDomains||[];
@@ -40,11 +45,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  const safeLiveTopicRoute=(route:string|null)=>Boolean(route&&(route!=="/insights"||hasLiveHub));
  const lead=conciseInsightText(page.summary,page.title,'',lang);
  const article={"@type":"Article",headline:page.title,description:lead,inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,dateModified:page.updatedAt||page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
- const breadcrumbs={"@type":"BreadcrumbList",itemListElement:[
-  {"@type":"ListItem",position:1,name:lang==="ar"?"الرئيسية":lang==="zh"?"首页":"Home",item:siteUrl+localizedPath(lang)},
-  {"@type":"ListItem",position:2,name:lang==="ar"?"الأدلة":lang==="zh"?"指南":"Guides",item:siteUrl+localizedPath(lang,"/insights")},
-  {"@type":"ListItem",position:3,name:page.title,item:url},
- ]};
+ const breadcrumbs=identity.breadcrumbs;
  const schema={"@context":"https://schema.org","@graph":[article,breadcrumbs]};
  const paragraphList=page.body.split(/\n\s*\n/).filter(Boolean);
  const sections=(page.sections||[]).map(section=>conciseGuideSection(section,page.title,lang));
