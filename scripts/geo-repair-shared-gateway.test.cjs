@@ -741,7 +741,7 @@ async function testServiceTranslationTitleDedup(){
    }},
   };
   const integrity={exports:{}};
-  const integrityJs=ts.transpileModule(fs.readFileSync('src/lib/geo-translation-integrity.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  const integrityJs=ts.transpileModule(readFileSync('src/lib/geo-translation-integrity.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
   new Function('exports','require','module',integrityJs)(integrity.exports,id=>id==='node:crypto'?require(id):(assert.ok(id in deps,id),deps[id]),integrity);
   deps['./geo-translation-integrity']=integrity.exports;
   const m={exports:{}};
