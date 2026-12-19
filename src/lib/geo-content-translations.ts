@@ -1,6 +1,6 @@
-import {createHash} from 'node:crypto';
+import {translationHash as hash,translationIsGuide as isGuide,translationEditorialFields as editorialFields,translationSourceInventory,type TranslationSource as Source} from './geo-translation-integrity';
 import {getContent,setContent,type SiteContent,type ContentDraft,type ContentFAQ} from './content-store';
-import {approvedEditorial,editorialPublicationIssues,validateEditorialItem,editorialTranslationBounds} from './editorial-workflow';
+import {editorialPublicationIssues,validateEditorialItem,editorialTranslationBounds} from './editorial-workflow';
 import type {EditorialItem,EditorialLocale} from './editorial-types';
 import {faqLocale,assessGeoDraftCopy,detectGeoDraftLocale} from './geo-draft-quality';
 import {auditBody} from './source-policy';
@@ -15,21 +15,13 @@ function serviceTranslationIssue(rows:EditorialItem[],candidate:EditorialItem){
 }
 
 const langs=['ar','en','zh'] as const;
-const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 type SourceRef={key:string;locale:EditorialLocale;digest:string;targetDigest?:string};
 type LinkedEditorial=EditorialItem&{translation_source?:SourceRef};
 type LinkedDraft=ContentDraft&{translation_source?:SourceRef};
-type Source={key:string;locale:EditorialLocale;fields:string[];editorial?:LinkedEditorial;faq?:ContentFAQ;draft?:LinkedDraft};
 type Job={source:Source;locale:EditorialLocale;digest:string;id:string;lane:'guide'|'page'|'faq';existingEditorial?:LinkedEditorial;existingDraft?:LinkedDraft;existingFaq?:ContentFAQ};
 type Revision={key:string;at:string;before:unknown;after:unknown};
 type State={tick:string;attempted:Record<string,string>;scheduled?:Record<string,{digest:string;at:string}>;revisions?:Revision[];last:{missing:number;selected:number;created:number;updated:number;pending:number;divergent:number;requests:number;status:string;legacySameRoute:number;providerAttempts?:{provider:string;result:string}[];remainingMissing?:number;pendingAfter?:number;remainingDivergent?:number;rejected?:Record<string,number>;accepted?:number}};
 type TranslationContent=SiteContent&{geoTranslationProgress?:State};
-const isGuide=(e:EditorialItem)=>e.kind==='guide'||e.kind==='comparison';
-const guideKey=(e:EditorialItem)=>'guide:'+e.slug;
-const sourceKey=(e:LinkedEditorial)=>isGuide(e)?guideKey(e):'editorial:'+e.id;
-function editorialFields(e:EditorialItem){
- return [e.title,e.summary,e.body,...(e.sections||[]).flatMap(s=>[s.h2,s.body,...(s.subsections||[]).flatMap(h=>[h.h3,h.body])]),...(e.internal_links||[]).map(l=>l.anchor)];
-}
 const digits=(s:string)=>s.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632))).match(/\d+(?:[.,]\d+)*/g)||[];
 const numericParity=(a:string,b:string)=>JSON.stringify(digits(a).sort())===JSON.stringify(digits(b).sort());
 function localeFits(s:string,lang:EditorialLocale){
@@ -76,25 +68,7 @@ function pendingEditorial(job:Job,f:string[],now:string,onIssue?:(reason:string)
 }
 function plan(c:TranslationContent):{jobs:Job[];legacySameRoute:number;pending:number;divergent:number}{
  const all=c.editorialItems as LinkedEditorial[],drafts=c.drafts as LinkedDraft[];
- const publicItems=langs.flatMap(l=>approvedEditorial(all,l)).filter(e=>!editorialPublicationIssues(e).length) as LinkedEditorial[];
- const sources=new Map<string,Source>();
- let legacySameRoute=0;
- // A single original guide owns a shared slug; never overwrite a separately
- // published historical variant just because its route matches.
- for(const e of publicItems.filter(x=>!x.translation_source).sort((a,b)=>(a.reviewedAt||a.createdAt).localeCompare(b.reviewedAt||b.createdAt))){
-  if(isGuide(e)&&!e.slug)continue;
-  const key=sourceKey(e);
-  if(sources.has(key)){if(isGuide(e))legacySameRoute++;continue}
-  sources.set(key,{key,locale:e.lang,fields:editorialFields(e),editorial:e});
- }
- for(const faq of c.faqs){
-  const l=faqLocale(faq);
-  if(!l||!assessGeoDraftCopy(faq.q,faq.a).publishable)continue;
-  const draft=drafts.find(d=>d.status==='approved'&&d.q===faq.q&&d.a===faq.a);
-  if(draft?.translation_source)continue;
-  const key='faq:'+hash(faq.q);
-  sources.set(key,{key,locale:l,fields:[faq.q,faq.a],faq,draft});
- }
+ const {sources,legacySameRoute}=translationSourceInventory(c);
  const jobs:Job[]=[];
  let pending=0,divergent=0;
  for(const source of Array.from(sources.values()))for(const locale of langs){
