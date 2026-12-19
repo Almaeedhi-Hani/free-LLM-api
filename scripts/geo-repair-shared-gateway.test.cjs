@@ -740,6 +740,10 @@ async function testServiceTranslationTitleDedup(){
     return {attempts:[],requests:1,proposals,rejected};
    }},
   };
+  const integrity={exports:{}};
+  const integrityJs=ts.transpileModule(fs.readFileSync('src/lib/geo-translation-integrity.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  new Function('exports','require','module',integrityJs)(integrity.exports,id=>id==='node:crypto'?require(id):(assert.ok(id in deps,id),deps[id]),integrity);
+  deps['./geo-translation-integrity']=integrity.exports;
   const m={exports:{}};
   new Function('exports','require','module',js)(m.exports,id=>id==='node:crypto'?require(id):(assert.ok(id in deps,id),deps[id]),m);
   const report=await m.exports.runGeoTranslations('2026-12-15T12:00:00Z');
