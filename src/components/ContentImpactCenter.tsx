@@ -110,6 +110,18 @@ export default function ContentImpactCenter({
   if(ok)setSelectedId(null);
   else setMutationError('تعذر الحذف. حدّث البيانات ثم حاول من صفحة المراجعة.');
  };
+ const archiveFaqDraft=async(item:ImpactItem)=>{
+  if(saving||!contentVersion||item.kind!=='faq_draft'||item.status!=='pending'||item.draftIndex===null)return;
+  const index=item.draftIndex,draft=drafts[index];
+  if(!draft||draft.status!=='pending'||draft.q!==item.title||draft.a!==item.body||(draft.createdAt||null)!==item.createdAt){
+   setMutationError('تغيّرت المسودة. حدّث البيانات ثم حاول مرة أخرى.');return;
+  }
+  if(!window.confirm('أرشفة هذه المسودة دون نشرها أو حذفها؟'))return;
+  setMutationError('');
+  const next=drafts.map((row,i)=>i===index?{...row,status:'rejected' as const}:row);
+  if(await onSaveDrafts(next))setSelectedId(null);
+  else setMutationError('تعذّرت الأرشفة. حدّث البيانات ثم حاول مرة أخرى.');
+ };
  const archiveEditorial=async(item:ImpactItem)=>{
   if(saving||item.status!=='published'||item.itemId===null)return;
   if(!window.confirm('إلغاء نشر الصفحة أو القسم المنشور مع الاحتفاظ بالمقترح وبيانات القياس؟'))return;
@@ -239,7 +251,8 @@ export default function ContentImpactCenter({
          </>}
       {selected.status!=='published'&&<button className="btn-secondary text-xs" onClick={()=>onNavigate(selected.itemId!==null?'editorial':'reviews')}>متابعة المعالجة</button>}
       
-      {selected.status!=='published'&&selected.status!=='approved_unlinked'&&<button className="btn-secondary text-xs text-red-700" disabled={saving} onClick={()=>void deleteUnpublished(selected)}>حذف نهائي</button>}
+       {selected.kind==='faq_draft'&&selected.status==='pending'&&<button className="btn-secondary text-xs" disabled={saving||!contentVersion} onClick={()=>void archiveFaqDraft(selected)}>أرشفة المسودة</button>}
+      {!(selected.kind==='faq_draft'&&selected.status==='pending')&&selected.status!=='published'&&selected.status!=='approved_unlinked'&&<button className="btn-secondary text-xs text-red-700" disabled={saving} onClick={()=>void deleteUnpublished(selected)}>حذف نهائي</button>}
       
     </div>
   </section>}

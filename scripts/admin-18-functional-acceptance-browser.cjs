@@ -228,6 +228,71 @@ const groups={
   assert.equal(content.drafts.find(x=>x.q===pending.q).status,'pending');
   checkpoint('Pending FAQ stays in automated processing without manual approval');
 
+  // Archive in the isolated content store only. Verify actual browser controls,
+  // the version-conflict path and public FAQ separation.
+  const staleDraft={q:'سؤال مسودة اختبار تعارض الأرشفة',a:'إجابة اختبار معزولة لتعارض الأرشفة',createdAt:new Date().toISOString(),status:'pending'};
+  const draftSeed=await request('POST','/api/admin/content',{
+    drafts:[...content.drafts,staleDraft],expectedUpdatedAt:content.updatedAt
+  });
+  const beforeFaqs=draftSeed.content.faqs;
+  const beforeDrafts=draftSeed.content.drafts;
+  const fixturePublic=async()=>{
+   const response=await page.request.get(base+'/faq');
+   assert.equal(response.status(),200);
+   const html=await response.text();
+   assert(!html.includes(pending.q)&&!html.includes(staleDraft.q),'private draft text must not render publicly');
+  };
+  await fixturePublic();
+  const viewDraft=async q=>{
+   await page.getByRole('row').filter({has:page.getByText(q,{exact:true})})
+    .getByRole('button',{name:'معاينة وتفاصيل'}).click();
+   const preview=page.getByRole('region',{name:'معاينة المحتوى التفصيلية'});
+   const archive=preview.getByRole('button',{name:'أرشفة المسودة',exact:true});
+   await archive.waitFor();
+   assert.equal(await preview.getByRole('button',{name:'حذف نهائي',exact:true}).count(),0);
+   return {archive,preview};
+  };
+  await page.reload({waitUntil:'domcontentloaded'});
+  await navigate('مركز المحتوى والأثر');
+  let ui=await viewDraft(pending.q);
+  let cancelArchiveDialog=true;
+  page.removeAllListeners('dialog');
+  page.on('dialog',async dialog=>{
+   if(cancelArchiveDialog&&dialog.message().includes('أرشفة هذه المسودة')){
+    cancelArchiveDialog=false;await dialog.dismiss();
+   }else await dialog.accept();
+  });
+  await ui.archive.click();
+  assert.equal(cancelArchiveDialog,false);
+  assert.deepEqual((await request('GET','/api/admin/content')).drafts,beforeDrafts,'Cancelled archive must not mutate storage');
+  const isSave=(resp)=>resp.url()===base+'/api/admin/content'&&resp.request().method()==='POST';
+  const [archiveSave]=await Promise.all([page.waitForResponse(isSave),ui.archive.click()]);
+  assert.equal(archiveSave.status(),200);
+  await ui.preview.waitFor({state:'hidden'});
+  content=await request('GET','/api/admin/content');
+  const afterDrafts=beforeDrafts.map(d=>d.q===pending.q?{...d,status:'rejected'}:d);
+  assert.deepEqual(content.drafts,afterDrafts,'Only the selected status changes');
+  assert.deepEqual(content.faqs,beforeFaqs);
+  await fixturePublic();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await navigate('مركز المحتوى والأثر');
+  await page.getByRole('row').filter({has:page.getByText(pending.q,{exact:true})})
+   .getByRole('cell',{name:/مرفوض \/ مؤرشف/}).waitFor();
+  ui=await viewDraft(staleDraft.q);
+  const otherChange=await request('POST','/api/admin/content',{
+   drafts:afterDrafts.map(d=>d.q===staleDraft.q?{...d,a:d.a+'، إصدار أحدث'}:d),
+   expectedUpdatedAt:content.updatedAt
+  });
+  assert.notEqual(otherChange.content.updatedAt,content.updatedAt);
+  const [staleSave]=await Promise.all([page.waitForResponse(isSave),ui.archive.click()]);
+  assert.equal(staleSave.status(),409);
+  await ui.preview.getByText('تعذّرت الأرشفة. حدّث البيانات ثم حاول مرة أخرى.').waitFor();
+  content=await request('GET','/api/admin/content');
+  assert.deepEqual(content.drafts,otherChange.content.drafts,'Stale archive must preserve all newer content');
+  assert.deepEqual(content.faqs,beforeFaqs);
+  await fixturePublic();
+  checkpoint('FAQ archive cancels safely, archives one row across reload, rejects stale write, public FAQ unchanged');
+
   // Editorial items: validate real preview, revision and safe deletion while
   // leaving production publishing and GitHub task-creation untouched.
   content=await request('GET','/api/admin/content');

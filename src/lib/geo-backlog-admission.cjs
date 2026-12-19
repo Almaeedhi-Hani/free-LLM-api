@@ -11,12 +11,17 @@ function pressure(rows,now){
  }).sort((a,b)=>Date.parse(b.entity_id)-Date.parse(a.entity_id)||Date.parse(a.created_at)-Date.parse(b.created_at));
  const row=valid[0];if(!row)return null;
  const m=row.metadata,b=m?.review?.skill_learning?.backlog,t=m?.review?.translation,a=m?.audit;
- if(b?.version!==1||b.status!=='observed'||t?.storageConfirmed!==true||!['saved_skill_audit','saved_partial_audit'].includes(a?.status))return null;
+ if(b?.version!==1||b.status!=='observed'||t?.storageConfirmed!==true||!['saved_skill_audit','saved_partial_audit','nothing_due'].includes(a?.status))return null;
  // Separate the latest durable inventory from the completeness of the
  // 24h observation window. A missing summary must not reopen admissions
  // when a fresh, independently storage-confirmed inventory is above target.
  const translation=inventory(m,'translation'),audit=inventory(m,'audit');
  if(translation===null||audit===null)return null;
+ // Divergence is a separate queue, not a missing route. Prefer the exact
+ // post-cycle inventory; an older receipt with no updates is only a
+ // conservative admission signal, never proof of completed reconciliation.
+ const divergent=nat(t.remainingDivergent)?t.remainingDivergent:t.updated===0&&nat(t.divergent)?t.divergent:null;
+ if(divergent!==null&&divergent>=50)return {version:1,slot:row.entity_id,active:true,basis:'confirmed_inventory',translation_change:null,audit_change:null,translation_remaining:translation,audit_remaining:audit,divergent_remaining:divergent};
  const validWindow=(w,n)=>w&&w.to===row.entity_id&&Date.parse(w.to)-Date.parse(w.from)===86400000&&nat(w.closing)&&w.closing===n&&w.expected_cycles===8&&nat(w.observed_cycles)&&w.observed_cycles>=1&&w.observed_cycles<=8&&
    (w.opening===null?w.net_change===null:nat(w.opening)&&w.net_change===w.closing-w.opening);
  const tw=b.translation?.last_24h,aw=b.audit?.last_24h;
@@ -32,7 +37,7 @@ function pressure(rows,now){
 }
 function activePressure(p){
  if(p?.version!==1||p.active!==true||!nat(p.translation_remaining)||!nat(p.audit_remaining))return false;
- const aboveTarget=p.translation_remaining>=50||p.audit_remaining>=50;
+ const aboveTarget=p.translation_remaining>=50||p.audit_remaining>=50||(nat(p.divergent_remaining)&&p.divergent_remaining>=50);
  if(p.basis==='confirmed_inventory')return p.translation_change===null&&p.audit_change===null&&aboveTarget;
  return (p.basis===undefined||p.basis==='complete_window')&&Number.isSafeInteger(p.translation_change)&&Number.isSafeInteger(p.audit_change)&&(p.translation_change>0||p.audit_change>0||aboveTarget);
 }
