@@ -359,6 +359,32 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   ]);
   assert.equal(audited.filter(a=>a.result==='specialist_review_required'&&a.phase==='evaluation').length,11);
   assert.equal(JSON.stringify(inventory),snapshot,'skip must not mutate or delete any draft');
+  // The real publication runner must refuse stale translation links before
+  // either write RPC, without changing existing drafts or using providers.
+  const {translationHash:hash,translationEditorialFields:fields,translationPublicationIssue:issue}=require('../.impact-test-build/lib/geo-translation-integrity.js');
+  const source={...normal,id:'ed-translation-source',status:'approved',reviewedAt:normal.createdAt,approval_method:'automated'};
+  const localized={...normal,id:'loc-translation-target',lang:'ar',title:'تنظيم البحث',summary:'ترتيب المعلومات',body:'يمكن للمستثمر تنظيم الأسئلة والمعلومات قبل اتخاذ القرار.'.repeat(3)};
+  const editorialLink={key:'guide:'+source.slug,locale:'en',digest:hash(['en',fields(source)]),targetDigest:hash(fields(localized))};
+  const arabic={q:drafts[6].q,a:drafts[6].a,lang:'ar'};
+  const translatedFaq=faq('How can I prepare my information before a conversation?','low');
+  const faqLink={key:'faq:'+hash(arabic.q),locale:'ar',digest:hash(['ar',[arabic.q,arabic.a]]),targetDigest:hash([translatedFaq.q,translatedFaq.a])};
+  const checkContent={editorialItems:[source],faqs:[arabic],drafts:[]};
+  assert.equal(issue(checkContent,'editorial',{...localized,translation_source:editorialLink}),null);
+  assert.equal(issue(checkContent,'editorial',{...localized,target:'different',translation_source:editorialLink}),'translation_route_changed');
+  assert.equal(issue(checkContent,'editorial',{...localized,translation_source:{...editorialLink,digest:'stale'}}),'translation_source_changed');
+  assert.equal(issue(checkContent,'editorial',{...localized,body:localized.body+' تغيير',translation_source:editorialLink}),'translation_target_changed');
+  assert.equal(issue(checkContent,'faq',{...translatedFaq,translation_source:faqLink}),null);
+  assert.equal(issue(checkContent,'faq',{...translatedFaq,translation_source:{...faqLink,targetDigest:undefined}}),'translation_link_invalid');
+  assert.equal(issue({...checkContent,faqs:[]},'faq',{...translatedFaq,translation_source:faqLink}),'translation_source_unavailable');
+  inventory.editorialItems=[source,{...localized,translation_source:{...editorialLink,digest:'stale'}}];
+  inventory.faqs=[arabic];
+  inventory.drafts=[{...translatedFaq,a:translatedFaq.a+' Extra text.',translation_source:faqLink}];
+  calls.length=0;audited.length=0;
+  const stale=await runGuardedAutoPublishing();
+  assert.equal(stale.published,0);assert.equal(stale.skipped,2);
+  assert.deepEqual(stale.events.map(e=>e.result),['translation_source_changed','translation_target_changed']);
+  assert.equal(calls.length,0);assert.equal(audited.length,2);
+  console.log('PASS shared canonical translation fingerprints; stale source/target rejected by real publisher before write RPCs');
  }finally{
   replacements.forEach(([obj,key],i)=>{obj[key]=previous[i];});
  }
