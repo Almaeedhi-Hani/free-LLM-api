@@ -1,7 +1,8 @@
 import {getContent} from '../../content-store';
 import {translationPublicationIssue} from '../../geo-translation-integrity';
 import {editorialPath} from '../../content-impact';
-import {editorialPublicationIssues,validateEditorialItem} from '../../editorial-workflow';
+import {approvedEditorial,editorialPublicationIssues,validateEditorialItem} from '../../editorial-workflow';
+import {guidePublicationRouteIssue} from '../../guide-route-identity';
 import type {EditorialItem} from '../../editorial-types';
 import {getCompetitorDomains} from '../../source-policy-store';
 import {auditBody} from '../../source-policy';
@@ -72,11 +73,12 @@ export async function runGuardedAutoPublishing(dryRun=false,origin:PublicationOr
    if(!(await recordSkip('editorial',candidate.id,'specialist_review_required')))return storageAuditFailure();
    continue;
   }
-  if(['guide','comparison'].includes(candidate.kind)&&candidate.slug&&candidate.slug===candidate.target&&content.editorialItems.some(x=>x.id!==candidate.id&&x.status==='approved'&&x.auto_published===true&&x.lang===candidate.lang&&['guide','comparison'].includes(x.kind)&&x.target===candidate.target&&x.slug===candidate.slug)){
-   if(!(await recordSkip('editorial',candidate.id,'existing_route_improvement')))return storageAuditFailure();
+  const path=editorialPath(candidate);
+  const routeIssue=guidePublicationRouteIssue(candidate,approvedEditorial(content.editorialItems,candidate.lang),path,process.env.SITE_URL||'https://free-llm-api-1-didl.onrender.com');
+  if(routeIssue){
+   if(!(await recordSkip('editorial',candidate.id,routeIssue)))return storageAuditFailure();
    continue;
   }
-  const path=editorialPath(candidate);
   if(!path||unfinished(candidate)){
    if(!(await recordSkip('editorial',candidate.id,'requires_finished_visitor_copy')))return storageAuditFailure();
    continue;
