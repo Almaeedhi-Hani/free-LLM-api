@@ -92,11 +92,5 @@ assert.throws(()=>validateFeed(raw.replace('government fees, official charges an
 const script=fs.readFileSync('scripts/llm-agent-index.cjs','utf8');
 assert(!script.includes('child_process'),'the index generator cannot invoke a shell');
 assert(script.includes("if(changed)fs.writeFileSync(OUTPUT,next,'utf8')"),'writes only when meaningful content changed');
-const workflow=fs.readFileSync('.github/workflows/llm-feed-optimization.yml','utf8');
-for(const requirement of ['scripts/llm-agent-index.cjs --update','scripts/llm-agent-index.test.cjs',
- 'git diff --check','gh pr create','gh pr merge','npm run build','production-readonly-acceptance.yml']){
- assert(workflow.includes(requirement),'LLM prepublish gate missing: '+requirement);
-}
-assert(workflow.includes("test \"$(git diff --name-only)\" = 'public/llms.txt'"),
- 'LLM code automation may only modify the generated public directory index');
+assert(!fs.existsSync('.github/workflows/llm-feed-optimization.yml'),'retired LLM feed automation workflow must stay deleted');
 console.log('PASS LLM feed quality, published link provenance, multilingual prices, dedup, no-op on timestamp and PR-before-deploy policy');

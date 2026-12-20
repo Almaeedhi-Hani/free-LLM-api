@@ -1,12 +1,16 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
-import { runUnifiedOrchestrator } from '@/lib/geo-agent-orchestrator';
+import { NextResponse } from 'next/server';
 
-export async function GET(req: NextRequest) {
-  const auth = req.headers.get('authorization');
-  const expected = process.env.CRON_SECRET;
-  if (!expected || auth !== `Bearer ${expected}`) {
-    return NextResponse.json({ status: 'unauthorized' }, { status: 401 });
-  }
-  const result = await runUnifiedOrchestrator({ triggeredBy: 'cron-unified' });
-  return NextResponse.json(result);
+// Retired 2026-12-20 by owner decision: the autonomous "secret weapon"
+// automation was removed. Public site, admin review and stored content
+// are unaffected. This endpoint intentionally does no work.
+export const dynamic = 'force-dynamic';
+
+function retired() {
+  return NextResponse.json(
+    { error: 'automation_retired', message: 'This automation endpoint has been retired.' },
+    { status: 410, headers: { 'Cache-Control': 'no-store' } },
+  );
 }
+
+export async function GET() { return retired(); }
+export async function POST() { return retired(); }

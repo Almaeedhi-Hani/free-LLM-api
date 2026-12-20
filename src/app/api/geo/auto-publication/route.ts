@@ -1,23 +1,16 @@
-import {NextRequest,NextResponse} from 'next/server';
-import {timingSafeEqual} from 'crypto';
-import {runGuardedAutoPublishing} from '@/lib/geo-auto-publication';
-import {parsePublicationOrigin} from '@/lib/geo-publication-audit';
-export const dynamic='force-dynamic';
-// Server-to-server only: the same credential already used by the scheduled
-// GEO discovery pipeline. Never accept browser cookies or query-string tokens.
-function authorized(req:NextRequest):boolean{
- const secret=process.env.GEO_API_KEY||'';
- const supplied=req.headers.get('x-geo-api-key')||'';
- const a=Buffer.from(secret),b=Buffer.from(supplied);
- return !!secret&&a.length===b.length&&timingSafeEqual(a,b);
+import { NextResponse } from 'next/server';
+
+// Retired 2026-12-20 by owner decision: the autonomous "secret weapon"
+// automation was removed. Public site, admin review and stored content
+// are unaffected. This endpoint intentionally does no work.
+export const dynamic = 'force-dynamic';
+
+function retired() {
+  return NextResponse.json(
+    { error: 'automation_retired', message: 'This automation endpoint has been retired.' },
+    { status: 410, headers: { 'Cache-Control': 'no-store' } },
+  );
 }
-export async function POST(req:NextRequest){
- if(!authorized(req))return NextResponse.json({error:'unauthorized'},{status:401});
- let origin;
- try{origin=parsePublicationOrigin(req.headers)}catch{
-  return NextResponse.json({error:'invalid_publication_origin'},{status:422});
- }
- const result=await runGuardedAutoPublishing(false,origin);
- const failed=result.status==='storage_unavailable'||result.status==='error';
- return NextResponse.json(result,{status:failed?503:200,headers:{'Cache-Control':'no-store'}});
-}
+
+export async function GET() { return retired(); }
+export async function POST() { return retired(); }
