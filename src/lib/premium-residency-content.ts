@@ -208,9 +208,9 @@ export const steps = [
     "zh": "选择符合资格条件的产品。"
   },
   {
-    "ar": "إنشاء حساب في منصة المركز وتعبئة الطلب وإرفاق الوثائق وسداد رسوم المعالجة المطبقة.",
-    "en": "Create a portal account, complete the form, attach evidence and pay any applicable processing fee.",
-    "zh": "在中心平台创建账户、填写申请、上传证明并缴纳适用的申请处理费。"
+    "ar": "يمكن لمستشارنا مراجعة وضعك، ومقارنة فئات الإقامة المناسبة، وتحديد الوثائق الناقصة قبل تقديم الطلب للمركز. تظل رسوم المعالجة المطبقة مستحقة.",
+    "en": "An adviser can review your circumstances, compare relevant residency categories, and identify missing documents before you apply to the Center. Any applicable processing fee still applies.",
+    "zh": "在向高级居留中心提交申请前，我们的顾问可审查您的情况、比较相关居留类别，并指出还需准备的材料。如有适用的申请处理费，仍须缴纳。"
   },
   {
     "ar": "متابعة الطلب والإجابة عن طلبات الاستيضاح أو المستندات الإضافية.",
