@@ -14,12 +14,12 @@ assert.match(conciseFaqAnswer('How do I establish a foreign company?',legacy,'en
 assert.doesNotMatch(conciseFaqAnswer('How do I establish a foreign company?',legacy,'en'),/SAGIA|investment license/);
 assert.match(conciseFaqAnswer('هل يشترط حضور المستثمر الأجنبي لفتح الحساب؟','تشترط معظم البنوك حضور المفوض.','ar'),/سياسة البنك/);
 assert.match(conciseFaqAnswer('ما المستندات لتأسيس شركة؟','الحصول على رخصة الاستثمار من الهيئة العامة للاستثمار شرط للتأسيس.','ar'),/عقد التأسيس/);
-assert.match(conciseFaqAnswer('How do I renew a Saudi investment license?','Get an investment license from SAGIA first.','en'),/annual-update/);
+assert.match(conciseFaqAnswer('How do I renew a Saudi investment license?','Get an investment license from SAGIA first.','en'),/annual update.*existing registrations/);
 assert.match(conciseFaqAnswer('What should I do after MISA application rejection?','Contact SAGIA immediately.','en'),/authority’s note/);
 const registrationCases=[
  ['What are the required steps for a foreign investor to register with MISA in Saudi Arabia?',
   'Foreign investors must first submit a business plan and proof of capital to the Ministry of Investment (MISA).',
-  'Choose the activity and investor profile, then apply through MISA. Incorporation and any sector approvals follow separately.'],
+  'The MISA pathway depends on your activity and investor profile. Incorporation and sector approvals are separate.'],
  ['What are the conditions for registering a foreign investor in Saudi Arabia?',
   'A foreign investor must register an investment in Saudi Arabia if they own a company or wish to open a bank account.',
   'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.'],
@@ -91,3 +91,51 @@ for(const [lang,head,body1,body2] of [
 assert.equal(conciseGuideSection({h2:'Heading',body:'Standalone paragraph.'},docsTitle,'en').body,'Standalone paragraph.');
 assert(insight.includes('section.body&&<p>{section.body}</p>'));
 console.log('PASS concise AR/EN/ZH paragraphs, safety-critical caveats, FAQ parity and consultation paths');
+
+// Exact public legacy fixtures from each locale; no DB access required.
+for(const [lang,question,legacy,expected] of [
+  [
+    "en",
+    "What are the steps to obtain a MISA investment license in Saudi Arabia?",
+    "Apply for investment registration through the Ministry of Investment’s online portal. The required documents depend on your registration type and activity.",
+    "Incorporation and sector approvals are separate"
+  ],
+  [
+    "ar",
+    "ما هي الخطوات المطلوبة لتسجيل شركة في منصة MISA؟",
+    "قدّم طلب التسجيل الاستثماري إلكترونيًا عبر منصة وزارة الاستثمار. اختر النشاط، واطّلع على قائمة المستندات التي تظهر عند تقديم الطلب حسب نوع التسجيل والنشاط.",
+    "تأسيس الشركة والتراخيص إجراءات مستقلة"
+  ],
+  [
+    "zh",
+    "沙特MISA投资登记需要哪些文件和流程？",
+    "通过沙特投资部官方渠道提交投资登记申请。所需文件随登记类别和经营活动而变化，请以申请页面列出的材料和办理信息为准。",
+    "材料审查"
+  ],
+  [
+    "en",
+    "What are the steps to renew a MISA license in Saudi Arabia?",
+    "Use the Ministry of Investment’s Annual Registration Update service to review and update your registered company details.",
+    "annual update applies to existing registrations"
+  ],
+  [
+    "ar",
+    "ما هي الخطوات الأساسية لتجديد الترخيص الاستثماري (MISA) في السعودية؟",
+    "لتحديث التسجيل الاستثماري، استخدم خدمة التحديث السنوي في بوابة وزارة الاستثمار وراجع بيانات منشأتك المسجلة.",
+    "يخص تسجيلًا قائمًا"
+  ],
+  [
+    "zh",
+    "在沙特阿拉伯续期 MISA 投资许可证需要哪些步骤？",
+    "如果您持有沙特投资登记，请在沙特投资部电子服务平台办理年度更新，核对并更新企业登记资料。办理时以平台提示为准。",
+    "适用于已有登记"
+  ]
+]){
+ const answer=conciseFaqAnswer(question,legacy,lang);
+ assert(answer.includes(expected), lang+': '+answer);
+ assert.notEqual(answer,legacy);
+ assert(Array.from(answer).length<=({ar:140,en:144,zh:59})[lang]);
+}
+assert.equal(conciseFaqAnswer('How do I verify a MISA registration certificate?','Open the official registration inquiry to confirm the registration number.','en'),'Open the official registration inquiry to confirm the registration number.');
+assert.equal(conciseFaqAnswer('What are the steps and fees for MISA investment registration?','Apply online for investment registration. The Ministry sets the fee on approval.','en'),'Apply online for investment registration. The Ministry sets the fee on approval.');
+console.log('PASS live registration FAQ fixtures and protected verification and pricing');
