@@ -46,3 +46,12 @@ test('Premium Residency is discoverable through localized desktop and mobile men
  assert.ok(mobile.includes('label:t.residency,href:pathFor(locale,"/services/premium-residency")'));
  assert.ok(mobile.indexOf('return "residency"')>0 && mobile.indexOf('return "residency"')<mobile.indexOf('if(localPath.startsWith("/services"))'));
 });
+
+
+test('the application preparation step offers optional review in every locale without replacing the Center or fees',()=>{
+ assert.equal(steps.length,4);
+ assert.match(steps[1].ar,/يمكن لمستشارنا.*فئات الإقامة.*الوثائق الناقصة.*للمركز.*رسوم المعالجة/);
+ assert.match(steps[1].en,/adviser can.*residency categories.*missing documents.*Center.*applicable processing fee/);
+ assert.match(steps[1].zh,/居留中心.*顾问可.*居留类别.*材料.*适用的申请处理费/);
+ assert.doesNotMatch(Object.values(steps[1]).join(' '),/إنشاء حساب|إرفاق الوثائق|Create a portal account|attach evidence|创建账户|上传证明/i);
+});
