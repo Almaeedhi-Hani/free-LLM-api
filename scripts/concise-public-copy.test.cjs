@@ -305,3 +305,27 @@ for (const [lang,q,old,replacement] of [
  const [lang,q,old]=["zh","在沙特阿拉伯获取 MISA 许可证的步骤和时间表是什么？","请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。"];
  assert.equal(conciseFaqAnswer(q,old,lang),old);
 }
+
+const dedup=mod.exports.removeRepeatedFormationDocsSummary;
+const formationSummary={
+ ar:'جهّز بيانات النشاط والشركاء والإدارة والعنوان وعقد التأسيس، وشهادة التسجيل والموافقات عند انطباقها.',
+ en:'Prepare activity, shareholder, management and address details, constitutional documents, and applicable registration and approvals.',
+ zh:'准备业务、股东、管理层及地址资料和公司章程，并按适用要求提供投资登记证及审批文件。',
+};
+for(const lang of ['ar','en','zh']){
+ const repeated=formationSummary[lang], slug='foreign-investor-company-documents';
+ const paragraphs=[repeated,'Independent intro.',repeated];
+ const sections=[
+  {h2:'Repeated only',body:repeated,subsections:[]},
+  {h2:'Mixed',body:repeated,subsections:[{h3:'Real detail',body:'Unique qualification.'},{h3:'Repeated',body:repeated}]},
+  {h2:'Unique',body:'Another detail.',subsections:[]},
+ ];
+ const initial=JSON.stringify({paragraphs,sections});
+ const expected={paragraphs:['Independent intro.'],sections:[{h2:'Mixed',body:'',subsections:[{h3:'Real detail',body:'Unique qualification.'}]},sections[2]]};
+ assert.deepEqual(dedup(slug,lang,repeated,paragraphs,sections),lang==='zh'?{paragraphs,sections}:expected);
+ assert.deepEqual(dedup('another-guide',lang,repeated,paragraphs,sections),{paragraphs,sections});
+ assert.deepEqual(dedup(slug,lang,'A different lead.',paragraphs,sections),lang==='zh'?{paragraphs,sections}:{...expected,paragraphs:[repeated,...expected.paragraphs]});
+ assert.equal(JSON.stringify({paragraphs,sections}),initial);
+}
+assert(insight.includes('removeRepeatedFormationDocsSummary(page.slug,lang,lead,preparedParagraphs,preparedSections)'));
+console.log('PASS repeat suppression scoped to exact summaries, with unique paragraphs, subsection details and languages retained');
