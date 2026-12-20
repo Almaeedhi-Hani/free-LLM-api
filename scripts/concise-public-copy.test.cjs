@@ -156,3 +156,9 @@ assert(insight.includes('guideConsultation?.[1]??consultationLabel[lang]'));
 assert.equal((insight.match(/data-insight-consult href/g)||[]).length,1);
 assert(insight.includes('href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}'));
 for(const official of ['registrationCheck','statusInquiry'])assert.ok(insight.indexOf('href={'+official+'.url}')<insight.indexOf('data-insight-consult href')&&insight.includes('href={'+official+'.url}'));
+
+for (const [lang,q,legacy,replacement,reviewed] of [["ar","ما هي الخطوات اللازمة للحصول على ترخيص استثمار من MISA في المملكة العربية السعودية؟","قدّم الطلب عبر منصة وزارة الاستثمار وراجع قائمة المستندات التي تظهر لنوع التسجيل والنشاط الذي اخترته.","مستندات التسجيل الاستثماري تعتمد على فئة التسجيل والنشاط. يمكن مراجعة ملفك مسبقًا لتحديد المستندات المناسبة لحالتك.","تختلف المستندات بحسب النشاط."],["zh","获取沙特阿拉伯MISA投资许可证的步骤是什么？","请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。","投资登记所需材料取决于登记类别及经营活动。申请前可审查您的材料是否适用。","具体要求因情况而异。"]]) {
+ assert.equal(conciseFaqAnswer(q,legacy,lang), replacement);
+ assert.equal(conciseFaqAnswer(q,reviewed,lang), reviewed);
+ assert.notEqual(conciseFaqAnswer(lang==='ar'?'كيف يختلف هذا المسار؟':'这一流程有何区别？',legacy,lang),replacement);
+}
