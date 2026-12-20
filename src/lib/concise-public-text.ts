@@ -116,6 +116,10 @@ const registrationPortalLegacy: Record<PublicCopyLocale, readonly string[]> = {
     "通过沙特投资部官方渠道提交投资登记申请。所需文件随登记类别和经营活动而变化，请以申请页面列出的材料和办理信息为准。"
   ]
 };
+const linkedRegistrationPortalLegacy: Partial<Record<PublicCopyLocale, readonly [string, string, string]>> = {
+ ar: ["ما هي الخطوات اللازمة للحصول على ترخيص استثمار من MISA في المملكة العربية السعودية؟", "قدّم الطلب عبر منصة وزارة الاستثمار وراجع قائمة المستندات التي تظهر لنوع التسجيل والنشاط الذي اخترته.", "مستندات التسجيل الاستثماري تعتمد على فئة التسجيل والنشاط. يمكن مراجعة ملفك مسبقًا لتحديد المستندات المناسبة لحالتك."],
+ zh: ["获取沙特阿拉伯MISA投资许可证的步骤是什么？", "请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。", "投资登记所需材料取决于登记类别及经营活动。申请前可审查您的材料是否适用。"],
+};
 const registrationRenewalLegacy: Record<PublicCopyLocale, readonly string[]> = {
   "en": [
     "Use the Ministry of Investment’s Annual Registration Update service to review and update your registered company details.",
@@ -165,6 +169,8 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
   !registrationWhen.test(question) && !registrationDifference.test(question) &&
   !/(?:verify|verification|تحقق من (?:رقم|شهادة)|核验|验证)/i.test(question);
  if (proceduralRegistration) {
+  const linked = linkedRegistrationPortalLegacy[lang];
+  if (linked && clean(question) === linked[0] && text === linked[1]) return linked[2];
   if (registrationRenewal.test(question) && registrationRenewalLegacy[lang].includes(text)) return briefs.registrationRenewal[lang];
   if (registrationPortalLegacy[lang].includes(text)) {
    if (documentQuestion.test(question)) return briefs.registrationDocs[lang];
