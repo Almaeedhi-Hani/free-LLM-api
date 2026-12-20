@@ -264,3 +264,28 @@ export function conciseGuideSection(
  }));
  return {h2:section.h2,body:subsections.some(sub=>sub.body===intro)?'':intro,subsections};
 }
+
+/** Keep the verified formation-documents summary once across the rendered guide. */
+export function removeRepeatedFormationDocsSummary(
+ slug: string|undefined, lang: PublicCopyLocale, lead: string,
+ paragraphs: string[], sections: ReturnType<typeof conciseGuideSection>[],
+){
+ if(slug!=='foreign-investor-company-documents'||(lang!=='ar'&&lang!=='en'))return {paragraphs,sections};
+ const summary=briefs.formationDocs[lang];
+ let seen=lead===summary;
+ const keep=(text:string)=>{
+  if(text!==summary)return true;
+  if(seen)return false;
+  seen=true;
+  return true;
+ };
+ return {
+  paragraphs:paragraphs.filter(keep),
+  sections:sections.flatMap(section=>{
+   const body=keep(section.body)?section.body:'';
+   const subsections=section.subsections.filter(sub=>keep(sub.body));
+   if(!body&&!subsections.length&&(section.body||section.subsections.length))return [];
+   return [{...section,body,subsections}];
+  }),
+ };
+}
