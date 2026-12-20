@@ -87,14 +87,14 @@ const briefs = {
  entity: {ar:'الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.',en:'A subsidiary is a separate entity. A branch operates the parent’s business and needs an authenticated resolution and manager consent.',zh:'子公司是独立实体。分支机构开展母公司的业务，须有经认证的决议及经理同意。'},
  ownership: {ar:'قد يُتاح التملك الأجنبي الكامل حسب النشاط. بعض الأنشطة مستثناة أو مقيّدة ولها موافقات خاصة.',en:'Full foreign ownership can be available by activity. Excluded or restricted activities and sector requirements still apply.',zh:'是否可由外资全资持有取决于具体业务。部分业务受限制、排除或须经行业审批。'},
  compare: {ar:'قارن نطاق العمل المكتوب ومسؤولية التقديم. اطلب تفصيل الأتعاب والرسوم الحكومية والتوثيق والترجمة قبل الاتفاق.',en:'Compare written scope, who files the application, and what’s excluded. Ask for itemized professional and third-party costs.',zh:'比较书面服务范围、申请提交责任及不包含的事项；签约前索取专业费用和第三方支出的明细。'},
- registrationDocs: {ar:'ابدأ بتحديد نشاطك وصفة المستثمر، ثم راجع قائمة المستندات والموافقات لمسارك في منصة وزارة الاستثمار.',en:'Identify the activity and investor profile, then match your documents and any extra approvals to the MISA registration route.',zh:'先确认业务及投资者身份，再按投资部适用的登记流程核对文件和额外审批。'},
- registrationSteps: {ar:'حدّد النشاط وصفة المستثمر، ثم قدّم طلب التسجيل عبر وزارة الاستثمار. بعده تابع التأسيس والموافقات اللازمة حسب النشاط.',en:'Choose the activity and investor profile, then apply through MISA. Incorporation and any sector approvals follow separately.',zh:'确认业务及投资者身份后，向沙特投资部提交登记。设立公司及行业审批需另行办理。'},
+ registrationDocs: {"ar":"ملف التسجيل يعتمد على النشاط وصفة المستثمر. المراجعة المسبقة توضّح المستندات والموافقات التي تنطبق على حالتك.","en":"Registration documents and approvals depend on your activity and investor profile. A readiness review can identify what applies.","zh":"投资登记所需材料和审批因业务与投资者身份而异。申请前的材料审查有助于明确适用要求。"},
+ registrationSteps: {"ar":"مسار التسجيل لدى وزارة الاستثمار يعتمد على النشاط وصفة المستثمر. تأسيس الشركة والتراخيص إجراءات مستقلة.","en":"The MISA pathway depends on your activity and investor profile. Incorporation and sector approvals are separate.","zh":"投资部登记路径因业务和投资者身份而异。公司设立和行业审批是独立环节。"},
  registrationWhy: {ar:'التسجيل الاستثماري يسبق مزاولة الاستثمار عند انطباقه. الأوراق المالية الخاضعة لنظام السوق المالية مستثناة.',en:'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.',zh:'适用时须在开展投资前办理登记。受《资本市场法》管辖的证券投资除外。'},
  registrationDifference: {ar:'التسجيل الاستثماري لدى وزارة الاستثمار خطوة مستقلة عن السجل التجاري، الذي يصدر بعد إجراءات تأسيس الشركة.',en:'MISA investment registration is separate from commercial registration, which follows the incorporation process.',zh:'投资部的投资登记与商业登记不同；商业登记在完成公司设立手续后取得。'},
- registrationRenewal: {ar:'راجع حالة تسجيلك ومسار التحديث السنوي لدى وزارة الاستثمار. حدّث بيانات المنشأة وجهّز المستندات التي تطلبها المنصة.',en:'Check your registration and annual-update route with MISA. Update company details and prepare documents requested by the portal.',zh:'向投资部核实登记状态及年度更新流程，更新企业资料并按平台提示准备文件。'},
+ registrationRenewal: {"ar":"التحديث السنوي لدى وزارة الاستثمار يخص تسجيلًا قائمًا. تبدأ مراجعة ملفك بتحديد ما تغيّر في بيانات المنشأة وما يلزم تحديثه.","en":"MISA’s annual update applies to existing registrations. A readiness review can identify which company details need updating.","zh":"投资部年度更新适用于已有登记。审查现有登记资料，有助于明确企业信息中需要更新的内容。"},
  registrationRejection: {ar:'طابق بيانات النشاط والملكية مع المستندات، وتحقّق من المطلوب لكل مسار. للطلب المرفوض، ابدأ بملاحظة الجهة في المنصة.',en:'Check that activity and ownership match the supporting documents. If rejected, start with the authority’s note in the portal.',zh:'核对业务和所有权信息是否与支持文件一致。申请被拒时，先查看主管部门在平台中的说明。'},
  officialSite: {ar:'ابدأ من موقع وزارة الاستثمار الرسمي وقارن الرابط والمستندات بالمنشور هناك، لا بملخصات الأطراف الأخرى.',en:'Start from the Ministry of Investment’s official website. Verify links and requirements there rather than relying on third-party summaries.',zh:'从沙特投资部官方网站进入，并在那里确认链接和要求，不要仅依赖第三方摘要。'},
- registrationCheck: {ar:'راجع متطلبات وزارة الاستثمار قبل التقديم. تحقّق من قائمة النشاط والموافقات الإضافية وحدّث مستنداتك وفق المسار المعتمد.',en:'Check the Ministry of Investment’s current activity requirements before applying, including the document list and any extra approvals.',zh:'提交前查阅沙特投资部的最新业务要求，核对文件清单和适用的额外审批。'},
+ registrationCheck: {"ar":"تتحدد جاهزية الملف بحسب النشاط وصفة المستثمر والموافقات اللازمة. المراجعة المسبقة تبيّن ما ينقص ملفك.","en":"A readiness review can identify gaps in your documents and any approvals that depend on your activity and investor profile.","zh":"申请前审查有助于找出材料缺项，并明确业务和投资者身份所对应的审批要求。"},
  inPerson: {ar:'يعتمد الحضور على سياسة البنك والتحقق من المفوّضين. اسأل البنك عن خيارات التحقق قبل تحديد موعدك.',en:'Whether you must attend depends on the bank’s signatory checks. Ask the bank how it verifies identities before booking.',zh:'是否需要到场取决于银行对授权签字人的核验要求。预约前向银行确认可用的核验方式。'},
  nonResident: {ar:'قد ينطبق مسار خاص على شركة غير مقيمة لديها عقد أو مشروع سعودي. راجع البنك لمتطلبات الأهلية والمستندات.',en:'A non-resident company with a Saudi contract or project may have a specific route. Confirm eligibility and documents with the bank.',zh:'持有沙特合同或项目的非居民公司可能有特定开户路径。请向银行确认资格及文件。'},
  timing: {ar:'المدة تختلف حسب الجهة والنشاط واكتمال الملف. تحقّق من المدة الرسمية لمسارك قبل الالتزام بموعد.',en:'Timing depends on the authority, activity and completeness of the application. Check the official timeframe for your route.',zh:'办理时间取决于主管部门、业务和申请材料是否齐全。请核对适用流程的官方办理时间。'},
@@ -102,6 +102,33 @@ const briefs = {
  contracts: {ar:'حدّد الوثيقة والأطراف والغرض منها. راجع الحاجة إلى الترجمة أو التصديق مع مختص مؤهل قبل التقديم.',en:'Identify the document, signers and purpose. Confirm translation or authentication needs with a qualified adviser before submission.',zh:'明确文件、签署人和用途。提交前请合格顾问核查是否需要翻译或认证。'},
  funds: {ar:'حدّد نوع الصندوق ومن سيديره أولًا. تختلف المتطلبات حسب الهيكل والنشاط والجهة المختصة.',en:'Start with the type of fund and who will manage it. Requirements depend on the structure, activity and relevant authority.',zh:'先确定基金类型和管理人。具体要求取决于基金结构、业务和主管部门。'},
 } as const;
+
+// Exact live legacy answers only: preserve reviewed variants and questions with different intent.
+const registrationPortalLegacy: Record<PublicCopyLocale, readonly string[]> = {
+  "en": [
+    "Apply for investment registration through the Ministry of Investment’s online portal. The required documents depend on your registration type and activity."
+  ],
+  "ar": [
+    "قدّم طلب التسجيل الاستثماري في منصة وزارة الاستثمار. تظهر قائمة المستندات حسب نوع التسجيل والنشاط الذي اخترته.",
+    "قدّم طلب التسجيل الاستثماري إلكترونيًا عبر منصة وزارة الاستثمار. اختر النشاط، واطّلع على قائمة المستندات التي تظهر عند تقديم الطلب حسب نوع التسجيل والنشاط."
+  ],
+  "zh": [
+    "通过沙特投资部官方渠道提交投资登记申请。所需文件随登记类别和经营活动而变化，请以申请页面列出的材料和办理信息为准。"
+  ]
+};
+const registrationRenewalLegacy: Record<PublicCopyLocale, readonly string[]> = {
+  "en": [
+    "Use the Ministry of Investment’s Annual Registration Update service to review and update your registered company details.",
+    "For an existing investment registration, use the Annual Registration Update service in the Ministry of Investment’s portal to update the information on file."
+  ],
+  "ar": [
+    "لتحديث التسجيل الاستثماري، استخدم خدمة التحديث السنوي في بوابة وزارة الاستثمار وراجع بيانات منشأتك المسجلة.",
+    "راجع حالة تسجيلك ومسار التحديث السنوي لدى وزارة الاستثمار. حدّث بيانات المنشأة وجهّز المستندات التي تطلبها المنصة."
+  ],
+  "zh": [
+    "如果您持有沙特投资登记，请在沙特投资部电子服务平台办理年度更新，核对并更新企业登记资料。办理时以平台提示为准。"
+  ]
+};
 
 /** Use a conservative, verified route-specific answer if the stored prose cannot be safely shortened. */
 export function conciseFaqAnswer(question: string, value: string, lang: PublicCopyLocale): string {
@@ -133,6 +160,18 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
  const unsafeRegistration = sensitiveOldCopy.test(text) || (registration.test(question + ' ' + text) && /(?:الحصول على|استخراج|تقديم طلب.{0,22})(?:\s+رخصة|\s+ترخيص)|\b(?:obtain|secure|apply for|must get)\b.{0,42}\b(?:misa|investment) licen[cs]|(?:办理|获得|申请).{0,9}投资许可/i.test(text));
  const concise = unsafeRegistration ? fallback[lang] : concisePublicText(value, lang);
  if (bank.test(question) && inPerson.test(question)) return briefs.inPerson[lang];
+ const proceduralRegistration = registration.test(question) && !fee.test(question) && !bank.test(question) &&
+  !timingQuestion.test(question) && !officialSite.test(question) && !registrationRejection.test(question) &&
+  !registrationWhen.test(question) && !registrationDifference.test(question) &&
+  !/(?:verify|verification|تحقق من (?:رقم|شهادة)|核验|验证)/i.test(question);
+ if (proceduralRegistration) {
+  if (registrationRenewal.test(question) && registrationRenewalLegacy[lang].includes(text)) return briefs.registrationRenewal[lang];
+  if (registrationPortalLegacy[lang].includes(text)) {
+   if (documentQuestion.test(question)) return briefs.registrationDocs[lang];
+   if (prepareQuestion.test(question)) return briefs.registrationCheck[lang];
+   return briefs.registrationSteps[lang];
+  }
+ }
  if (concise !== fallback[lang] && !(fee.test(question) && concise !== text)) return concise;
  if (lang === 'ar' && [
   "ما هي التكاليف المتوقعة لتأسيس شركة في السعودية؟",

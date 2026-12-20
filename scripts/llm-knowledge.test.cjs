@@ -42,8 +42,8 @@ assert(!violations(renderKnowledge(next,{kind:'full'},site,[])).length,'All stat
 const {buildFaqEntries}=require('../.llm-knowledge-test-build/lib/faq-center.js');
 const {faqAnchor}=require('../.llm-knowledge-test-build/lib/publication-anchors.js');
 for(const [lang,q,raw,expected,control] of [
- ['zh','在沙特阿拉伯注册外国投资公司到MISA的步骤是什么？','外国投资者首先需向投资部（MISA）提交公司名称预留申请。获批后，准备详细的商业计划书，取得商务部颁发的商业登记证，并在必要时获取当地赞助商。随后将注册申请提交给MISA，包括公司章程、股东信息及资本证明。整个过程通常需要4–6周。','确认业务及投资者身份后，向沙特投资部提交登记。设立公司及行业审批需另行办理。','具体要求因情况而异。'],
- ['en','What are the steps to register a foreign investment company with MISA in Saudi Arabia?','Foreign investors must first submit a company name reservation request to the Ministry of Investment (MISA). After approval, obtain a commercial registration certificate. Next, file the registration application with MISA. The entire process typically takes 4–6 weeks.','Choose the activity and investor profile, then apply through MISA. Incorporation and any sector approvals follow separately.','Requirements depend on your activity.'],
+ ['zh','在沙特阿拉伯注册外国投资公司到MISA的步骤是什么？','外国投资者首先需向投资部（MISA）提交公司名称预留申请。获批后，准备详细的商业计划书，取得商务部颁发的商业登记证，并在必要时获取当地赞助商。随后将注册申请提交给MISA，包括公司章程、股东信息及资本证明。整个过程通常需要4–6周。','投资部登记路径因业务和投资者身份而异。公司设立和行业审批是独立环节。','具体要求因情况而异。'],
+ ['en','What are the steps to register a foreign investment company with MISA in Saudi Arabia?','Foreign investors must first submit a company name reservation request to the Ministry of Investment (MISA). After approval, obtain a commercial registration certificate. Next, file the registration application with MISA. The entire process typically takes 4–6 weeks.','The MISA pathway depends on your activity and investor profile. Incorporation and sector approvals are separate.','Requirements depend on your activity.'],
 ]){
  const rows=[{q,a:raw,lang},{q,a:raw,lang},{q,a:raw+' Check again.',lang},{q:lang==='zh'?'投资前需要考虑什么？':'What should investors consider first?',a:control,lang}];
  const entries=buildFaqEntries(rows,lang);
