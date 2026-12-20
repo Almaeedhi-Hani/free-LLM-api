@@ -22,7 +22,10 @@ const rules: Array<[FaqTopic,RegExp]>=[
 export function normalizeFaq(text:string){
  return text.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ة]/g,'ه').replace(new RegExp('[^\\p{L}\\p{N}]+','gu'),' ').trim();
 }
+// Known explicit formation questions take precedence over legacy answer text.
+const explicitFormationQuestions = new Set(["How can foreign investors set up a company in Saudi Arabia?","What are the basic steps to establish a foreign company in Saudi Arabia?","What are the main steps foreign investors need to take to set up a company in Saudi Arabia?"].map(normalizeFaq));
 function topic(q:string,a:string):FaqTopic{
+ if(explicitFormationQuestions.has(normalizeFaq(q)))return 'formation';
  return rules.find(([,r])=>r.test(q))?.[0]||rules.find(([,r])=>r.test(a))?.[0]||'general';
 }
 export function buildFaqEntries(faqs:readonly {q:string;a:string;lang?:GeoDraftLocale}[],lang:GeoDraftLocale,featured?:{q:string;a:string}):FaqEntry[]{

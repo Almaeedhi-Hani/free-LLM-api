@@ -78,3 +78,11 @@ assert.equal(JSON.stringify(original),snapshot,'feed projection must not modify 
 assert(renderKnowledge(original,{kind:'page',locale:'en',page:'/services/misa-license'},site,[]).includes('Unrelated body en'));
 assert(renderKnowledge(original,{kind:'page',locale:'zh',page:'/services/misa-license'},site,[]).includes('Unrelated body zh'));
 console.log('PASS exact bilingual registration feed hold across URL, locale, topic and full output');
+
+const formationQuestions=["How can foreign investors set up a company in Saudi Arabia?","What are the basic steps to establish a foreign company in Saudi Arabia?","What are the main steps foreign investors need to take to set up a company in Saudi Arabia?"];
+const bankIntent='Can I open a bank account before setting up a company?';
+const bankRows=[...formationQuestions,bankIntent].map(q=>({q,a:'A bank reviews the file based on the business and account type.',lang:'en'}));
+const bankEntries=buildFaqEntries(bankRows,'en');
+assert.deepEqual(bankEntries.map(e=>e.topic),['formation','formation','formation','banking']);
+assert.deepEqual(bankEntries.map(e=>e.q),bankRows.map(r=>r.q));
+assert.deepEqual(bankEntries.map(e=>e.id),bankRows.map(r=>faqAnchor(r.q)));
