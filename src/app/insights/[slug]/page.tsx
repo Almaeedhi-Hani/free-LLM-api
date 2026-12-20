@@ -44,7 +44,7 @@ const guideConsultations: Readonly<Record<string, Record<"ar"|"en"|"zh", readonl
   },
   "misa-license-verification-guide": {
     "ar": [
-      "إذا كانت نتيجة التحقق غير واضحة أو ما طابقت بياناتك، نساعدك في فهمها وتحديد ما يحتاج متابعة.",
+      "إذا كانت نتيجة التحقق غير واضحة أو لم تطابق بياناتك، نساعدك في فهمها وتحديد ما يحتاج متابعة.",
       "ناقش نتيجة التحقق"
     ],
     "en": [
@@ -101,7 +101,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
    {sections.map((section,i)=><section key={i}><h2>{section.h2}</h2>{section.body&&<p>{section.body}</p>}{section.subsections.map((sub,j)=><div key={j}><h3>{sub.h3}</h3>{sub.body&&<p>{sub.body}</p>}</div>)}</section>)}
  </>;
  const detailLabel={ar:'عرض تفاصيل الدليل',en:'Show guide details',zh:'查看指南详情'}[lang];
- const guideConsultation=Object.prototype.hasOwnProperty.call(guideConsultations,page.slug)?guideConsultations[page.slug]?.[lang]:undefined;
+ const guideConsultation=typeof page.slug==='string'&&Object.prototype.hasOwnProperty.call(guideConsultations,page.slug)?guideConsultations[page.slug]?.[lang]:undefined;
  const faqLink={ar:'الأسئلة الشائعة للمستثمرين',en:'Investor FAQs',zh:'投资者常见问题'}[lang];
  return <article className="service-detail service-editorial section-wrap investor-article">
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
