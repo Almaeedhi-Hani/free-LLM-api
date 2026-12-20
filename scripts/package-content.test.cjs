@@ -13,7 +13,7 @@ assert.equal(packageGroups.length,3);
 assert.deepEqual(Object.keys(expected).sort(),packageOffers.map(o=>o.slug).sort());
 for(const o of packageOffers){
   assert.equal(o.price,expected[o.slug],o.slug+" public fee");
-  assert.equal(o.previousPrice-o.price,1000,o.slug+" discount");
+  assert.equal("previousPrice" in o,false,o.slug+" no fake discount");
   assert.equal(o.features.length,3,o.slug+" unique scope");
   for(const lang of ["ar","en","zh"]){
     assert(o.title[lang].length>=7,o.slug+" "+lang+" title");
@@ -37,7 +37,8 @@ for (const lang of ["ar","en","zh"]) {
 const markup = fs.readFileSync("src/components/SchemaMarkup.tsx","utf8");
 assert(!/1010998877|MISA-2024-LIC-9988|\+966110000000/.test(markup),"no fabricated licensing or telephone defaults");
 const llm = fs.readFileSync("src/lib/llm-knowledge.ts","utf8");
-assert(llm.includes("government fees, official charges and taxes are never discounted"),"machine readable fee separation");
+assert(llm.includes("Government fees, official charges and taxes are separate"),"machine readable fee separation");
+assert(!llm.includes("previousPrice"),"no previous price in machine feed");
 const historicalUI = ["src/components/packages/PackageSelection.tsx","src/components/packages/usePackageRequest.ts"].map(p=>fs.readFileSync(p,"utf8")).join("\n");
 for(const marker of ["license-category-grid","license-offer-grid","license-detail"]) assert(historicalUI.includes(marker), "original interactive layout preserved: "+marker);
 assert(!historicalUI.includes("package-offer-card"),"do not replace restored license tiles with SEO card grid");
@@ -45,7 +46,15 @@ for(const field of ["audience[lang]","pitch[lang]","requirements[lang]","exclusi
 assert(historicalUI.includes("packageGroups.find"),"localized investor route narrative");
 assert(!historicalUI.includes("PackageCompare"),"redundant comparison removed");
 assert(!fs.existsSync("src/components/packages/PackageCompare.tsx"),"unused component removed");
-console.log("PASS original interactive design + restored original trilingual editorial copy + ten separately discounted service fees");
+const visible=fs.readFileSync('src/components/packages/VisiblePackagePricing.tsx','utf8');
+for(const slug of ['services-branch','services-scratch','trading-scratch'])assert(visible.includes(slug),'front package '+slug);
+assert(visible.includes('packageOffers.map'),'full ten table crawlable');
+assert(visible.includes('1,955')&&visible.includes('mc.gov.sa'),'gov fees separate with official source');
+assert(!visible.includes('previousPrice'),'no fake discount in visible pricing');
+const landingSrc=fs.readFileSync('src/components/PackagesLanding.tsx','utf8');
+assert(landingSrc.indexOf('<VisiblePackagePricing')<landingSrc.indexOf('<PackageRequest'),'visible pricing before wizard');
+console.log("PASS visible trilingual pricing (3 front + 10 table, gov separate, no discount)");
+console.log("PASS original interactive design + restored original trilingual editorial copy + ten service fees with no fake discount");
 
 {
  const {packageOfferBySlug,packageOfferUrl,packageFeeNote}=require("../.package-test-build/package-offers.js");

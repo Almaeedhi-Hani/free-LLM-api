@@ -3,11 +3,11 @@ export type PackageGroupId = "services" | "trading" | "professional";
 export type Trilingual = Record<PackageLocale, string>;
 export interface PackageGroup { id: PackageGroupId; title: Trilingual; description: Trilingual }
 export interface PackageOffer {
-  slug: string; group: PackageGroupId; id: string; price: number; previousPrice: number;
+  slug: string; group: PackageGroupId; id: string; price: number;
   title: Trilingual; audience: Trilingual; pitch: Trilingual; features: Trilingual[];
   requirements: Trilingual; exclusions: Trilingual; installments: number;
 }
-export const packageUpdatedAt = "2026-11-15";
+export const packageUpdatedAt = "2026-12-20";
 export const packageGroups: PackageGroup[] = [
   {
     "id": "services",
@@ -55,7 +55,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "services",
     "id": "gcc",
     "price": 17000,
-    "previousPrice": 18000,
     "title": {
       "ar": "تأسيس مشروع لمستثمر خليجي",
       "en": "GCC investor formation",
@@ -105,7 +104,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "services",
     "id": "premium",
     "price": 20000,
-    "previousPrice": 21000,
     "title": {
       "ar": "تأسيس لحامل الإقامة المميزة",
       "en": "Premium Residency holder route",
@@ -155,7 +153,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "services",
     "id": "branch",
     "price": 27000,
-    "previousPrice": 28000,
     "title": {
       "ar": "تسجيل فرع لشركة أجنبية قائمة",
       "en": "Existing foreign company branch",
@@ -205,7 +202,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "services",
     "id": "scratch",
     "price": 47000,
-    "previousPrice": 48000,
     "title": {
       "ar": "تخطيط تأسيس كيان جديد من البداية",
       "en": "New entity planning & setup",
@@ -255,7 +251,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "trading",
     "id": "ready",
     "price": 37000,
-    "previousPrice": 38000,
     "title": {
       "ar": "تسجيل نشاط تجاري لشركة قائمة",
       "en": "Trading registration for existing company",
@@ -305,7 +300,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "trading",
     "id": "add",
     "price": 57000,
-    "previousPrice": 58000,
     "title": {
       "ar": "توسيع الأنشطة التجارية لشركة قائمة",
       "en": "Expand existing trading activities",
@@ -355,7 +349,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "trading",
     "id": "scratch",
     "price": 77000,
-    "previousPrice": 78000,
     "title": {
       "ar": "تأسيس مشروع تجاري جديد شامل التخطيط",
       "en": "New trading company: end-to-end planning",
@@ -405,7 +398,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "professional",
     "id": "ready",
     "price": 37000,
-    "previousPrice": 38000,
     "title": {
       "ar": "مكتب مهني قائم يدخل السوق السعودي",
       "en": "Existing professional firm entry",
@@ -455,7 +447,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "professional",
     "id": "add",
     "price": 57000,
-    "previousPrice": 58000,
     "title": {
       "ar": "توسيع نطاق مكتب أو نشاط مهني",
       "en": "Professional practice expansion",
@@ -505,7 +496,6 @@ export const packageOffers: PackageOffer[] = [
     "group": "professional",
     "id": "scratch",
     "price": 87000,
-    "previousPrice": 88000,
     "title": {
       "ar": "تأسيس ممارسة مهنية جديدة من الصفر",
       "en": "New regulated professional practice",
@@ -552,9 +542,9 @@ export const packageOffers: PackageOffer[] = [
   }
 ];
 export const packageDisclosure: Trilingual = {
-  "ar": "الأسعار المعلنة هي أتعاب باقات خدماتنا المهنية فقط بالريال السعودي. أي تخفيض يخص أتعابنا حصريًا، ولا يخفض الرسوم الحكومية أو رسوم الجهات الرسمية أو الضرائب أو رأس المال أو تكاليف الأطراف الخارجية. تعتمد الأهلية ونطاق التنفيذ على النشاط والمستندات والموافقات. يثبت السعر النهائي ومحتوى الخدمة في عرض مكتوب قبل أي التزام.",
-  "en": "Published package prices are our proposed professional service fees in SAR only. Any discount applies exclusively to our service fees, never government/authority charges, taxes, required capital, or third-party costs. Eligibility and scope depend on the activity, documents and approvals. The final scope and fee are confirmed in a written quotation before any commitment.",
-  "zh": "公布的套餐价格仅为我们的拟议专业服务费（沙特里亚尔）。任何折扣只适用于我们的服务费，不适用于政府及主管机构费用、税费、所需资本金或第三方成本。具体资格和服务范围取决于业务、文件与审批；最终价格及服务内容以签署前的书面报价为准。"
+  "ar": "الأسعار المعلنة هي أتعاب باقات خدماتنا المهنية فقط بالريال السعودي، ولا تشمل الرسوم الحكومية أو رسوم الجهات الرسمية أو الضرائب أو رأس المال أو تكاليف الأطراف الخارجية. تعتمد الأهلية ونطاق التنفيذ على النشاط والمستندات والموافقات. يثبت السعر النهائي ومحتوى الخدمة في عرض مكتوب قبل أي التزام.",
+  "en": "Published package prices are our proposed professional service fees in SAR only and exclude government/authority charges, taxes, required capital, and third-party costs. Eligibility and scope depend on the activity, documents and approvals. The final scope and fee are confirmed in a written quotation before any commitment.",
+  "zh": "公布的套餐价格仅为我们的拟议专业服务费（沙特里亚尔），不含政府及主管机构费用、税费、所需资本金或第三方成本。具体资格和服务范围取决于业务、文件与审批；最终价格及服务内容以签署前的书面报价为准。"
 };
 
 // Stable offer identities shared by the public schema and existing interactive UI.

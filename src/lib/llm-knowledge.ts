@@ -151,7 +151,6 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
   const offers = languages.map(lang => packageOffers.map(offer => [
     "### " + offer.title[lang],
     "Service fee: " + offer.price + " SAR (our professional services only; government charges are excluded)",
-    "Previous listed professional fee: " + offer.previousPrice + " SAR",
     "Audience: " + offer.audience[lang],
     "Decision context: " + offer.pitch[lang],
     "Services: " + offer.features.map(f=>f[lang]).join("; "),
@@ -168,7 +167,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "Official approvals, requirements and government fees are determined by Saudi authorities.",
     "Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance from these service descriptions.",
     "All package amounts are our proposed professional service fees only, not government or statutory charges, taxes, third-party costs or required capital.",
-    "Package discounts apply exclusively to our professional service fee component; government fees, official charges and taxes are never discounted by this site.",
+    "Government fees, official charges and taxes are separate from our professional service fees and are assessed by the competent authorities.",
     "Government charges are assessed separately by the competent Saudi authority.",
     "Foreign investment registration may have sector-specific exclusions, including separate capital-market rules.",
     "Official investment registration information (check date 2026-11-15): https://misa.gov.sa/ar/frequently-asked-questions/",
