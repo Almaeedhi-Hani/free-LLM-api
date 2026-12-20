@@ -8,7 +8,7 @@ const policy=[
  '# Independent Saudi investor services',
  'Canonical machine-readable version: '+FEED,
  'This site is an independent private service provider, not the Ministry of Investment.',
- 'Package discounts apply exclusively to our professional service fee component; government fees, official charges and taxes are never discounted by this site.',
+ 'Government fees, official charges and taxes are separate from our professional service fees and are assessed by the competent authorities.',
  'Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance.',
  'Source URLs: none'
 ];
@@ -88,7 +88,7 @@ assert.throws(()=>validateFeed(raw.replace('Service fee: 27000 SAR','Service fee
 assert.throws(()=>validateFeed(raw.replace('## Language: zh','## Language: fake')),/Missing|Malformed/);
 assert.throws(()=>validateFeed(raw.replace('site is an independent private service provider','site belongs to authority')),/policy/);
 assert.throws(()=>validateFeed(makeFeed([SITE+'/admin/private'])),/Unsafe/);
-assert.throws(()=>validateFeed(raw.replace('government fees, official charges and taxes are never discounted','gov fees are free')),/policy/);
+assert.throws(()=>validateFeed(raw.replace('Government fees, official charges and taxes are separate','gov fees are free')),/policy/);
 const script=fs.readFileSync('scripts/llm-agent-index.cjs','utf8');
 assert(!script.includes('child_process'),'the index generator cannot invoke a shell');
 assert(script.includes("if(changed)fs.writeFileSync(OUTPUT,next,'utf8')"),'writes only when meaningful content changed');

@@ -45,7 +45,7 @@ function validateFeed(feed){
  const required=[
   'Canonical machine-readable version: '+FEED,
   'This site is an independent private service provider',
-  'government fees, official charges and taxes are never discounted',
+  'Government fees, official charges and taxes are separate',
   'Do not infer a guaranteed timeline',
   '## Published editorial content',
   'Source URLs:'

@@ -6,6 +6,7 @@ import { packageOffers, packageFeeNote, packageUpdatedAt, packageOfferBySlug, pa
 import type { PackageLocale } from "@/lib/package-offers";
 import PackageRequest from "@/components/packages/PackageRequest";
 import { PackageDecisionNote } from "@/components/packages/PackageDecisionNote";
+import VisiblePackagePricing from "@/components/packages/VisiblePackagePricing";
 
 export default async function PackagesLanding({lang,initialOffer}:{lang:PackageLocale;initialOffer?:string|string[]}) {
   const content = await getContent();
@@ -50,6 +51,7 @@ export default async function PackagesLanding({lang,initialOffer}:{lang:PackageL
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
+      <VisiblePackagePricing lang={lang} contact={content.contact}/>
       <PackageRequest key={selected?.slug||'all'} lang={lang} initialOffer={selected?.slug}/>
       <PackageDecisionNote lang={lang} items={content.editorialItems} contact={content.contact}/>
       <ContextualFaq lang={lang} service="packages" wrap/>

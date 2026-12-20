@@ -28,19 +28,19 @@ export const editorialLabels:Record<PackageLocale,{who:string;story:string;prepa
 };
 export const editorialFAQ:Record<PackageLocale,{q:string;a:string}[]> = {
  ar:[
-  {q:"هل تشمل أتعاب الباقة الرسوم الحكومية؟",a:"لا. السعر مقابل خدماتنا المهنية؛ الرسوم الحكومية والضرائب والتصديقات ورأس المال وتكاليف الأطراف الخارجية منفصلة. التخفيض على أتعابنا فقط."},
+  {q:"هل تشمل أتعاب الباقة الرسوم الحكومية؟",a:"لا. السعر مقابل خدماتنا المهنية؛ الرسوم الحكومية والضرائب والتصديقات ورأس المال وتكاليف الأطراف الخارجية منفصلة."},
   {q:"هل اختيار الباقة يضمن الموافقة؟",a:"لا. الجهة المختصة تراجع أهلية المستثمر والمستندات والنشاط قبل إصدار أي موافقة؛ لا يمكن ضمان النتيجة."},
   {q:"كيف أختار المسار الأنسب؟",a:"نبدأ من النشاط وصفة المستثمر وما إذا كان يمتلك شركة أجنبية قائمة، ثم نحدد الوثائق والجهات المعنية ونطاق العمل."},
   {q:"هل تتغير أتعاب الخدمة أو نطاقها؟",a:"يمكن تخصيص نطاق الخدمة بعد تقييم الحالة، وتُحدد المخرجات والأتعاب النهائية والدفعات في عرض مكتوب قبل الالتزام."}
  ],
  en:[
-  {q:"Are government fees included?",a:"No. Our prices cover professional service fees only. Government charges, taxes, attestations, capital and third-party costs are separate; discounts apply to our fees alone."},
+  {q:"Are government fees included?",a:"No. Our prices cover professional service fees only. Government charges, taxes, attestations, capital and third-party costs are separate."},
   {q:"Does a package guarantee approval?",a:"No. The competent authorities determine eligibility, documents, activity permissions and final outcomes."},
   {q:"How do I select the right route?",a:"We begin with your proposed activity, investor status and any existing foreign company, then outline the relevant authorities, documents and scope."},
   {q:"Can the scope or fees change?",a:"The final deliverables, professional fees and payment stages are agreed in a written quotation before commitment."}
  ],
  zh:[
-  {q:"套餐包含政府费用吗？",a:"不包含。报价仅为我们的专业服务费；政府收费、税费、认证、资本金及第三方费用另计。优惠仅适用于我们的服务费。"},
+  {q:"套餐包含政府费用吗？",a:"不包含。报价仅为我们的专业服务费；政府收费、税费、认证、资本金及第三方费用另计。"},
   {q:"选择套餐就能保证获批吗？",a:"不能。资格、文件、业务活动及最终审批由沙特主管机构决定。"},
   {q:"怎样选择合适的办理路径？",a:"先了解业务、投资者身份与境外公司情况，再明确主管机构、文件及服务范围。"},
   {q:"服务范围和费用可以调整吗？",a:"具体交付内容、专业服务费及付款节点将在确定委托前通过书面报价确认。"}

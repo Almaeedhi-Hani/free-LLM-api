@@ -1,0 +1,20 @@
+.section { color: #202a36; }
+.eyebrow { color: #6b7280; font-size: .85rem; letter-spacing: .04em; margin: 0 0 .5rem; }
+.intro { max-width: 72ch; line-height: 1.9; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.card { position: relative; border: 1px solid #d1d5db; border-radius: 20px; background: #fff; padding: 1.5rem; }
+.recommended { border: 2px solid #b8860b; }
+.badge { position: absolute; top: -0.8rem; inset-inline-start: 1.25rem; background: #b8860b; color: #111827; font-size: .8rem; font-weight: 700; padding: .2rem .7rem; border-radius: 999px; }
+.card h3 { margin: .25rem 0; }
+.subtitle { color: #6b7280; margin: 0 0 1rem; }
+.price { font-size: 2rem; font-weight: 800; margin: 0; }
+.price span { font-size: 1rem; font-weight: 600; }
+.usd { color: #6b7280; margin: .25rem 0 1rem; }
+.note { color: #4b5563; font-size: .92rem; line-height: 1.8; }
+.actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1rem; }
+.cta { background: #b8860b; color: #111827; font-weight: 700; padding: .65rem 1.2rem; border-radius: 20px; text-decoration: none; }
+.tableTitle { margin-top: 2.5rem; }
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; background: #fff; }
+.table th, .table td { border-bottom: 1px solid #e5e7eb; padding: .8rem; text-align: start; }
+.table th { color: #374151; background: #f9fafb; }

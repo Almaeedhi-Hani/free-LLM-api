@@ -12,7 +12,6 @@ for(const required of [
  'content.contact.phoneDisplay',
  'AI knowledge index:',
  'offer.price',
- 'offer.previousPrice',
 ]){
  assert(source.includes(required),'Missing trusted machine-readable feed contract: '+required);
 }
@@ -21,6 +20,7 @@ assert(directory.includes('## Arabic / العربية (ar)')&&directory.includes
 assert(directory.includes('https://free-llm-api-1-didl.onrender.com/api/llm-version'),'Directory links back to canonical feed');
 assert(!source.includes('Human-reviewed editorial improvements'));
 assert(!source.includes('our previous published professional service fee'));
+assert(!source.includes('previousPrice'),'fake discount removed from machine feed');
 assert(!source.includes('].join("\\\\n")'),'literal slash-n separator must not be rendered');
 const packages=fs.readFileSync('src/lib/package-offers.ts','utf8');
 assert(packages.includes('"price": 27000')&&packages.includes('"price": 77000'),'original fee source must be preserved');
