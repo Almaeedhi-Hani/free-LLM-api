@@ -139,3 +139,20 @@ for(const [lang,question,legacy,expected] of [
 assert.equal(conciseFaqAnswer('How do I verify a MISA registration certificate?','Open the official registration inquiry to confirm the registration number.','en'),'Open the official registration inquiry to confirm the registration number.');
 assert.equal(conciseFaqAnswer('What are the steps and fees for MISA investment registration?','Apply online for investment registration. The Ministry sets the fee on approval.','en'),'Apply online for investment registration. The Ministry sets the fee on approval.');
 console.log('PASS live registration FAQ fixtures and protected verification and pricing');
+
+const guideConsultations=JSON.parse(insight.match(/const guideConsultations:[^\n]+ = (\{[\s\S]+?\n\});/)[1]);
+assert.deepEqual(Object.keys(guideConsultations),['misa-registration-process-guide','foreign-investor-company-documents','misa-license-verification-guide']);
+const intents=[[/النشاط|نشاطك/,/ownership/,/股权/],[/مستندات/,/shareholder/,/股东/],[/التحقق/,/verification/,/查验/]];
+Object.values(guideConsultations).forEach((copy,i)=>{
+ assert.deepEqual(Object.keys(copy),['ar','en','zh']);
+ Object.values(copy).forEach(([context,label],j)=>{assert.match(context,intents[i][j]);assert.ok(label.length>4);});
+});
+assert(insight.includes("typeof page.slug==='string'&&Object.prototype.hasOwnProperty.call(guideConsultations,page.slug)"));
+const fallback=Function('guideConsultations','page','lang','return '+insight.match(/const guideConsultation=(.+);/)[1]);
+assert.equal(fallback(guideConsultations,{},'ar'),undefined);
+assert.equal(fallback(guideConsultations,{slug:'constructor'},'en'),undefined);
+assert.deepEqual(fallback(guideConsultations,{slug:'misa-license-verification-guide'},'zh'),guideConsultations['misa-license-verification-guide'].zh);
+assert(insight.includes('guideConsultation?.[1]??consultationLabel[lang]'));
+assert.equal((insight.match(/data-insight-consult href/g)||[]).length,1);
+assert(insight.includes('href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}'));
+for(const official of ['registrationCheck','statusInquiry'])assert.ok(insight.indexOf('href={'+official+'.url}')<insight.indexOf('data-insight-consult href')&&insight.includes('href={'+official+'.url}'));

@@ -13,6 +13,51 @@ import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable,isWhitelistedOfficial} from "@/lib/source-policy";
 import {misaRegistrationCheck,misaStatusInquiry} from "@/lib/misa-status-inquiry";
 import {topicRelatedLiveNodes,siteTopicPath} from "@/lib/content-tree";
+const guideConsultations: Readonly<Record<string, Record<"ar"|"en"|"zh", readonly [string,string]> | undefined>> = {
+  "misa-registration-process-guide": {
+    "ar": [
+      "يمكن لمستشارنا مراجعة نشاطك وهيكل الملكية وتحديد الموافقات التي قد تحتاجها قبل بدء التسجيل.",
+      "ناقش مسار تسجيلك"
+    ],
+    "en": [
+      "An adviser can review your activity and ownership structure and identify approvals you may need before starting registration.",
+      "Discuss your registration route"
+    ],
+    "zh": [
+      "在启动登记前，顾问可协助梳理您的经营活动、股权结构及可能涉及的审批。",
+      "咨询投资登记路径"
+    ]
+  },
+  "foreign-investor-company-documents": {
+    "ar": [
+      "يمكن لفريقنا مراجعة مستندات الشركة والشركاء وتحديد ما ينقص ملفك قبل التقديم.",
+      "اطلب مراجعة مستنداتك"
+    ],
+    "en": [
+      "Our team can review your company and shareholder documents and flag gaps in your file before you apply.",
+      "Request a document review"
+    ],
+    "zh": [
+      "我们的团队可在您提交申请前核对公司与股东材料，并指出缺项。",
+      "预约材料审查"
+    ]
+  },
+  "misa-license-verification-guide": {
+    "ar": [
+      "إذا كانت نتيجة التحقق غير واضحة أو لم تطابق بياناتك، نساعدك في فهمها وتحديد ما يحتاج متابعة.",
+      "ناقش نتيجة التحقق"
+    ],
+    "en": [
+      "If your verification result is unclear or does not match your records, we can help you interpret it and identify what needs follow-up.",
+      "Discuss your verification result"
+    ],
+    "zh": [
+      "如查验结果不清楚或与您的资料不符，我们可协助解读结果并梳理后续事项。",
+      "咨询查验结果"
+    ]
+  }
+};
+
 export const dynamic="force-dynamic";
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
  const {slug}=await params;
@@ -56,6 +101,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
    {sections.map((section,i)=><section key={i}><h2>{section.h2}</h2>{section.body&&<p>{section.body}</p>}{section.subsections.map((sub,j)=><div key={j}><h3>{sub.h3}</h3>{sub.body&&<p>{sub.body}</p>}</div>)}</section>)}
  </>;
  const detailLabel={ar:'عرض تفاصيل الدليل',en:'Show guide details',zh:'查看指南详情'}[lang];
+ const guideConsultation=typeof page.slug==='string'&&Object.prototype.hasOwnProperty.call(guideConsultations,page.slug)?guideConsultations[page.slug]?.[lang]:undefined;
  const faqLink={ar:'الأسئلة الشائعة للمستثمرين',en:'Investor FAQs',zh:'投资者常见问题'}[lang];
  return <article className="service-detail service-editorial section-wrap investor-article">
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
@@ -72,7 +118,8 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
    <p>{statusInquiry.description}</p>
    <a href={statusInquiry.url}>{statusInquiry.label} <ArrowUpRight /></a>
   </section>}
-  <p><a className="action-primary" data-insight-consult href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}>{consultationLabel[lang]} <ArrowUpRight /></a></p>
+  {guideConsultation&&<p data-insight-consult-context>{guideConsultation[0]}</p>}
+  <p><a className="action-primary" data-insight-consult href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}>{guideConsultation?.[1]??consultationLabel[lang]} <ArrowUpRight /></a></p>
   <div className="detail-columns"><section className="investor-guide-body">
    {fullGuide?<details data-insight-details><summary>{detailLabel}</summary><div>{guideDetails}</div></details>:guideDetails}
    {(page.internal_links?.length||page.topic_node_id)&&<nav aria-label={lang==="ar"?"مواضيع مرتبطة":lang==="zh"?"相关主题":"Related investor topics"}>
