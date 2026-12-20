@@ -120,6 +120,35 @@ const linkedRegistrationPortalLegacy: Partial<Record<PublicCopyLocale, readonly 
  ar: ["ما هي الخطوات اللازمة للحصول على ترخيص استثمار من MISA في المملكة العربية السعودية؟", "قدّم الطلب عبر منصة وزارة الاستثمار وراجع قائمة المستندات التي تظهر لنوع التسجيل والنشاط الذي اخترته.", "مستندات التسجيل الاستثماري تعتمد على فئة التسجيل والنشاط. يمكن مراجعة ملفك مسبقًا لتحديد المستندات المناسبة لحالتك."],
  zh: ["获取沙特阿拉伯MISA投资许可证的步骤是什么？", "请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。", "投资登记所需材料取决于登记类别及经营活动。申请前可审查您的材料是否适用。"],
 };
+// Confirmed public copies only; mixed intents are excluded by both this list and the guard.
+const additionalLinkedRegistrationQuestions: Partial<Record<PublicCopyLocale, readonly string[]>> = {
+  "ar": [
+    "ما هي الخطوات الأساسية للحصول على ترخيص وزارة الاستثمار (MISA) في المملكة؟",
+    "ما هي خطوات تسجيل استثمار أجنبي لدى وزارة الاستثمار السعودية (ميسا) في المملكة العربية السعودية؟",
+    "ما هي الخطوات الأساسية للمستثمر الأجنبي للحصول على رخصة استثمار من وزارة الاستثمار في المملكة العربية السعودية؟",
+    "ما هي خطوات التسجيل الاستثماري للمستثمر الأجنبي في السعودية؟",
+    "ما هي الخطوات للحصول على رخصة MISA لشركة أجنبية في السعودية؟",
+    "ما هي الوثائق والخطوات الرئيسية التي يجب إعدادها عند التسجيل في MISA بالمملكة العربية السعودية؟",
+    "ما هي الخطوات الدقيقة التي يجب على المستثمر الأجنبي اتباعها للتسجيل في وزارة الاستثمار (مisa) في المملكة العربية السعودية؟",
+    "ما هي الخطوات والمتطلبات للحصول على رخصة استثمار من وزارة الاستثمار في السعودية؟",
+    "ما هي الخطوات الرئيسية للحصول على ترخيص استثمار من ميسا في المملكة العربية السعودية؟",
+    "ما هي الوثائق والعمليات المطلوبة لتسجيل الاستثمار في MISA بالمملكة العربية السعودية؟",
+    "ما هي الخطوات والمستندات الأساسية المطلوبة لتسجيل ميسا في السعودية؟",
+    "ما هي خطوات تسجيل الاستثمار الأجنبي لدى وزارة الاستثمار (ميسا)؟",
+    "ما هي الخطوات والوثائق المطلوبة للحصول على رخصة MISA للمستثمر الأجنبي في السعودية؟"
+  ],
+  "zh": [
+    "在沙特进行MISA注册时，需要准备哪些关键文件和步骤？",
+    "沙特MISA注册流程需要哪些关键步骤和文件？",
+    "在沙特阿拉伯进行MISA注册时，外国投资者需要准备哪些关键文件和步骤？",
+    "外国投资者如何办理沙特MISA注册流程？",
+    "外国投资者获取 MISA 许可证的流程是什么？",
+    "获取沙特阿拉伯MISA许可证的步骤是什么？",
+    "获取沙特阿拉伯MISA许可证所需的步骤和文件是什么？",
+    "获取MISA许可证的步骤是什么？",
+    "外国投资者在沙特阿拉伯办理 MISA 许可的流程是什么？"
+  ]
+};
 const registrationRenewalLegacy: Record<PublicCopyLocale, readonly string[]> = {
   "en": [
     "Use the Ministry of Investment’s Annual Registration Update service to review and update your registered company details.",
@@ -168,6 +197,8 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
   !timingQuestion.test(question) && !officialSite.test(question) && !registrationRejection.test(question) &&
   !registrationWhen.test(question) && !registrationDifference.test(question) &&
   !/(?:verify|verification|تحقق من (?:رقم|شهادة)|核验|验证)/i.test(question);
+ const verifiedVariant = linkedRegistrationPortalLegacy[lang];
+ if (verifiedVariant && additionalLinkedRegistrationQuestions[lang]?.includes(clean(question)) && text === verifiedVariant[1]) return verifiedVariant[2];
  if (proceduralRegistration) {
   const linked = linkedRegistrationPortalLegacy[lang];
   if (linked && clean(question) === linked[0] && text === linked[1]) return linked[2];
