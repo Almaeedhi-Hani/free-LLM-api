@@ -1,4 +1,4 @@
-import {conciseGuideSection,conciseInsightText,consultationLabel,consultationPath} from '@/lib/concise-public-text';
+import {conciseGuideSection,conciseInsightText,removeRepeatedFormationDocsSummary,consultationLabel,consultationPath} from '@/lib/concise-public-text';
 import {whatsAppUrlForLanguage} from '@/lib/whatsapp-contacts';
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
@@ -92,12 +92,13 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
  const article={"@type":"Article",headline:page.title,description:lead,inLanguage:lang==="zh"?"zh-Hans":lang,url,datePublished:page.reviewedAt,dateModified:page.updatedAt||page.reviewedAt,...(visibleVerified.length?{citation:visibleVerified}:{})};
  const breadcrumbs=identity.breadcrumbs;
  const schema={"@context":"https://schema.org","@graph":[article,breadcrumbs]};
- const paragraphList=page.body.split(/\n\s*\n/).filter(Boolean);
- const sections=(page.sections||[]).map(section=>conciseGuideSection(section,page.title,lang));
+ const preparedParagraphs=page.body.split(/\n\s*\n/).filter(Boolean).map(paragraph=>conciseInsightText(paragraph,page.title,'',lang));
+ const preparedSections=(page.sections||[]).map(section=>conciseGuideSection(section,page.title,lang));
+ const {paragraphs:paragraphList,sections}=removeRepeatedFormationDocsSummary(page.slug,lang,lead,preparedParagraphs,preparedSections);
  const detailCount=paragraphList.length+sections.reduce((count,section)=>count+1+(section.subsections?.length||0),0);
  const fullGuide=detailCount>2;
  const guideDetails=<>
-   {paragraphList.map((paragraph,i)=><p key={i}>{conciseInsightText(paragraph,page.title,'',lang)}</p>)}
+   {paragraphList.map((paragraph,i)=><p key={i}>{paragraph}</p>)}
    {sections.map((section,i)=><section key={i}><h2>{section.h2}</h2>{section.body&&<p>{section.body}</p>}{section.subsections.map((sub,j)=><div key={j}><h3>{sub.h3}</h3>{sub.body&&<p>{sub.body}</p>}</div>)}</section>)}
  </>;
  const detailLabel={ar:'عرض تفاصيل الدليل',en:'Show guide details',zh:'查看指南详情'}[lang];
