@@ -59,3 +59,15 @@ assert(worker.includes('selectLocaleEvidence('),"each language gets distinct res
 assert(worker.includes('promptForLocale('),"OpenCode must receive site-tree-informed briefs");
 assert(!worker.includes('evidenceItems.slice(0, 8)'),"first eight evidence anti-pattern removed");
 console.log("PASS bounded trilingual OpenCode research plus parent-child topic schema and evidence-aware publishing strategy");
+
+// The visitor-copy rule must reach every locale and the validation repair lane.
+for (const locale of LANGS) {
+  const normal = JSON.parse(promptForDirectLocale(locale,evidence.slice(0,2)));
+  const repaired = JSON.parse(promptForDirectLocale(locale,evidence.slice(0,2),{drafts:[{index:0,reason:'quality'}]}));
+  const rule = normal.instructions.find(line=>line.startsWith('Consultation-first visitor copy:'));
+  assert(rule && rule.includes('optional case-specific help') && rule.includes('evidenced service scope'));
+  assert(rule.includes('Never imply our service is required or guarantee'));
+  assert(repaired.instructions.includes(rule));
+  assert(promptForLocale(locale,evidence.slice(0,2)).includes(rule));
+  assert(JSON.stringify(normal).length<=15500);
+}
