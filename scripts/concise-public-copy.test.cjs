@@ -147,7 +147,11 @@ Object.values(guideConsultations).forEach((copy,i)=>{
  assert.deepEqual(Object.keys(copy),['ar','en','zh']);
  Object.values(copy).forEach(([context,label],j)=>{assert.match(context,intents[i][j]);assert.ok(label.length>4);});
 });
-assert(insight.includes('hasOwnProperty.call(guideConsultations,page.slug)'));
+assert(insight.includes("typeof page.slug==='string'&&Object.prototype.hasOwnProperty.call(guideConsultations,page.slug)"));
+const fallback=Function('guideConsultations','page','lang','return '+insight.match(/const guideConsultation=(.+);/)[1]);
+assert.equal(fallback(guideConsultations,{},'ar'),undefined);
+assert.equal(fallback(guideConsultations,{slug:'constructor'},'en'),undefined);
+assert.deepEqual(fallback(guideConsultations,{slug:'misa-license-verification-guide'},'zh'),guideConsultations['misa-license-verification-guide'].zh);
 assert(insight.includes('guideConsultation?.[1]??consultationLabel[lang]'));
 assert.equal((insight.match(/data-insight-consult href/g)||[]).length,1);
 assert(insight.includes('href={whatsAppUrlForLanguage(content.contact,lang)||consultationPath[lang]}'));
