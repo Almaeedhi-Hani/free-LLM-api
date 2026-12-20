@@ -2,14 +2,16 @@
 import {useEffect,useMemo,useState} from 'react';
 import {faqLabels,faqTopics,filterFaqs,type FaqEntry,type FaqTopic} from '@/lib/faq-center';
 import type {GeoDraftLocale} from '@/lib/geo-draft-quality';
+import {selectCompactFaqPreview} from '@/lib/compact-faq-preview';
 import styles from './FaqExplorer.module.css';
 import {consultationLabel,consultationPath} from '@/lib/concise-public-text';
 
-export default function FaqExplorer({entries,lang,compact=false,initialTopic='all',hubHref}:{entries:FaqEntry[];lang:GeoDraftLocale;compact?:boolean;initialTopic?:FaqTopic|'all';hubHref?:string}){
+export default function FaqExplorer({entries,lang,compact=false,initialTopic='all',hubHref,distinctDefaultAnswers=false}:{entries:FaqEntry[];lang:GeoDraftLocale;compact?:boolean;initialTopic?:FaqTopic|'all';hubHref?:string;distinctDefaultAnswers?:boolean}){
  const t=faqLabels[lang], [query,setQuery]=useState(''),[category,setCategory]=useState<FaqTopic|'all'>(initialTopic),[limit,setLimit]=useState(compact?6:12);
  const pageSize=compact?6:12;
  const filtered=useMemo(()=>filterFaqs(entries,query,category),[entries,query,category]);
- const visible=new Set(filtered.slice(0,limit).map(x=>x.id));
+ const preview=selectCompactFaqPreview(filtered,limit,compact&&distinctDefaultAnswers&&!query.trim()&&category===initialTopic);
+ const visible=new Set(preview.map(x=>x.id));
  useEffect(()=>{
   if(compact)return;
   const openHash=()=>{
@@ -36,7 +38,7 @@ export default function FaqExplorer({entries,lang,compact=false,initialTopic='al
   <p className={styles.result} role="status">{filtered.length} {t.count}</p>
   {!filtered.length&&<div className={styles.empty}>{t.none}<button type="button" onClick={()=>{setQuery('');choose('all')}}>{t.clear}</button></div>}
   <div className={styles.questions}>
-   {(compact?filtered.slice(0,limit):entries).map(e=><details className={styles.question} key={e.id} id={e.id} hidden={!visible.has(e.id)} style={{order:filtered.findIndex(x=>x.id===e.id)}}><summary><span><small>{t.categories[e.topic]}</small>{e.q}</span><span aria-hidden="true" className={styles.plus}/></summary><div className={styles.answer}><p data-faq-answer>{e.a}</p><a className={styles.consult} href={consultationPath[lang]}>{consultationLabel[lang]}</a>{entries.some(other=>other.id!==e.id&&other.topic===e.topic)&&<div className={styles.related}><strong>{t.related}</strong>{entries.filter(other=>other.id!==e.id&&other.topic===e.topic).slice(0,2).map(other=><a key={other.id} href={(compact&&hubHref?hubHref:'')+'#'+other.id}>{other.q}</a>)}</div>}</div></details>)}
+   {(compact?preview:entries).map(e=><details className={styles.question} key={e.id} id={e.id} hidden={!visible.has(e.id)} style={{order:(compact?preview:filtered).findIndex(x=>x.id===e.id)}}><summary><span><small>{t.categories[e.topic]}</small>{e.q}</span><span aria-hidden="true" className={styles.plus}/></summary><div className={styles.answer}><p data-faq-answer>{e.a}</p><a className={styles.consult} href={consultationPath[lang]}>{consultationLabel[lang]}</a>{entries.some(other=>other.id!==e.id&&other.topic===e.topic)&&<div className={styles.related}><strong>{t.related}</strong>{entries.filter(other=>other.id!==e.id&&other.topic===e.topic).slice(0,2).map(other=><a key={other.id} href={(compact&&hubHref?hubHref:'')+'#'+other.id}>{other.q}</a>)}</div>}</div></details>)}
   </div>
   {!compact&&filtered.length>limit&&<button type="button" className={styles.more} onClick={()=>setLimit(v=>v+12)}>{t.more} ({Math.min(12,filtered.length-limit)})</button>}
   {compact&&hubHref&&<a className={styles.hubLink} href={hubHref}>{t.viewAll} ({entries.length})</a>}

@@ -14,6 +14,6 @@ export default async function ContextualFaq({lang,service,hint,entries,wrap=fals
  const title=related?{ar:'أسئلة مرتبطة بهذا الموضوع',en:'Questions about this topic',zh:'与本主题相关的问题'}[lang]:faqLabels[lang].title;
  return <section className={wrap?'section-wrap service-related':'service-related'} aria-label={title}>
   <h2>{title}</h2>
-  <FaqExplorer entries={ordered} lang={lang} compact initialTopic={initialTopic} hubHref={localizedPath(lang,'/faq')}/>
+  <FaqExplorer entries={ordered} lang={lang} compact distinctDefaultAnswers={lang==='ar'&&service==='misa-license'} initialTopic={initialTopic} hubHref={localizedPath(lang,'/faq')}/>
  </section>;
 }
