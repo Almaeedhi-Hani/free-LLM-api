@@ -13,7 +13,7 @@ export async function PremiumResidencyPage(){
   const {lang,whatsapp,l,copy,routeContact,sections,fee,schema}=await loadResidencyModel();
   return <article className={"service-detail service-editorial section-wrap "+styles.page}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
-    <a className="breadcrumb" href={localizedPath(lang)+"#services"}>{lang==="ar"?"خدمات المستثمرين":lang==="zh"?"投资者服务":"Investor services"} / {l.title[lang]}</a>
+    <a className="breadcrumb" href={localizedPath(lang)+"#services"}>{lang==="ar"?"جسور الاستثمار":lang==="zh"?"聚桥投资":"Jusur Investment"} / {l.title[lang]}</a>
     <ResidencyHero lang={lang} l={l} whatsapp={whatsapp}/>
     <ResidencyAssessment lang={lang} whatsapp={whatsapp}/>
     <nav className="service-quick-nav" aria-label={lang==="ar"?"أقسام الصفحة":lang==="zh"?"页面目录":"Page sections"}>{sections.map(([id,label])=><a key={id} href={"#"+id}>{label[lang]}</a>)}</nav>

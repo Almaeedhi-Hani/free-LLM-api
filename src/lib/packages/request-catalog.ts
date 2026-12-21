@@ -4,16 +4,16 @@ import type {PackageLocale} from "@/lib/package-offers";
 export type License="services"|"trading"|"professional";
 export type Offer={id:string;name:string;ar:string;price:number;days?:string;installments?:number;features:string[]};
 export const catalog:Record<License,{ar:string;en:string;zh:string;description:string;offers:Offer[]}>={
-services:{ar:"الترخيص الاستثماري الخدمي",en:"Services Investment License",zh:"服务类投资登记",description:"الاستشارات، تقنية المعلومات، التسويق، الضيافة، التعليم، الصيانة والخدمات اللوجستية.",offers:[
+services:{ar:"التسجيل الاستثماري الخدمي",en:"Services Investment Registration",zh:"服务类投资登记",description:"الاستشارات، تقنية المعلومات، التسويق، الضيافة، التعليم، الصيانة والخدمات اللوجستية.",offers:[
 {id:"gcc",name:"GCC citizens",ar:"مواطنو دول الخليج",price:packageOffers.find(o=>o.slug==="services-gcc")!.price,days:"Advisor to confirm",installments:2,features:[]},
 {id:"premium",name:"Premium Residency Holders",ar:"حاملو الإقامة المميزة",price:packageOffers.find(o=>o.slug==="services-premium")!.price,days:"Advisor to confirm",installments:2,features:[]},
 {id:"branch",name:"Saudi Branch Setup",ar:"تأسيس فرع سعودي",price:packageOffers.find(o=>o.slug==="services-branch")!.price,days:"Advisor to confirm",installments:2,features:[]},
 {id:"scratch",name:"Saudi Branch from Scratch",ar:"تأسيس فرع سعودي من الصفر",price:packageOffers.find(o=>o.slug==="services-scratch")!.price,days:"Advisor to confirm",installments:3,features:[]}]},
-trading:{ar:"الترخيص الاستثماري التجاري",en:"Trading Investment License",zh:"贸易类投资登记",description:"الاستيراد والبيع بالجملة وتجارة المنتجات، وبعض الأنشطة الأخرى بحسب الأهلية.",offers:[
+trading:{ar:"التسجيل الاستثماري التجاري",en:"Trading Investment Registration",zh:"贸易类投资登记",description:"الاستيراد والبيع بالجملة وتجارة المنتجات، وبعض الأنشطة الأخرى بحسب الأهلية.",offers:[
 {id:"ready",name:"Branches ready",ar:"الفروع جاهزة",price:packageOffers.find(o=>o.slug==="trading-ready")!.price,days:"Advisor to confirm",installments:2,features:[]},
 {id:"add",name:"Add branches",ar:"إضافة فروع",price:packageOffers.find(o=>o.slug==="trading-add")!.price,days:"Advisor to confirm",installments:3,features:[]},
 {id:"scratch",name:"From scratch",ar:"التأسيس من الصفر",price:packageOffers.find(o=>o.slug==="trading-scratch")!.price,days:"Advisor to confirm",installments:3,features:[]}]},
-professional:{ar:"الترخيص الاستثماري المهني",en:"Professional Investment License",zh:"专业类投资登记",description:"الهندسة والعمارة والمحاسبة والمحاماة والاستشارات المهنية وفق متطلبات النشاط.",offers:[
+professional:{ar:"التسجيل الاستثماري المهني",en:"Professional Investment Registration",zh:"专业类投资登记",description:"الهندسة والعمارة والمحاسبة والمحاماة والاستشارات المهنية وفق متطلبات النشاط.",offers:[
 {id:"ready",name:"Branches ready",ar:"الفروع جاهزة",price:packageOffers.find(o=>o.slug==="professional-ready")!.price,days:"Advisor to confirm",installments:2,features:[]},
 {id:"add",name:"Add branches",ar:"إضافة فروع",price:packageOffers.find(o=>o.slug==="professional-add")!.price,days:"Advisor to confirm",installments:3,features:[]},
 {id:"scratch",name:"From scratch",ar:"التأسيس من الصفر",price:packageOffers.find(o=>o.slug==="professional-scratch")!.price,days:"Advisor to confirm",installments:3,features:[]}]}

@@ -79,9 +79,9 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
 export function packageMetadata(lang: "ar" | "en" | "zh"): Metadata {
   const path = localizedPath(lang, "/packages");
   const titles = {
-    ar: "باقات تأسيس الشركات والتراخيص الاستثمارية في السعودية | خدمات المستثمرين",
-    en: "Saudi Company Formation Packages & Fees | Investor Services",
-    zh: "沙特公司设立及投资许可服务套餐与价格｜投资者服务",
+    ar: "باقات تأسيس الشركات والتسجيل الاستثماري في السعودية | جسور الاستثمار",
+    en: "Saudi Company Formation Packages & Fees | Jusur Investment",
+    zh: "沙特公司设立及投资登记服务套餐与价格｜聚桥投资",
   };
   const descriptions = {
     ar: "قارن 10 باقات لخدمات تأسيس الشركات والتسجيل الاستثماري والتراخيص التجارية والمهنية. أسعار الخدمة والمزايا والوثائق والاستثناءات واضحة، مع تقييم للأهلية قبل العرض النهائي.",

@@ -14,7 +14,7 @@ export async function generateMetadata():Promise<Metadata>{
  const live=(["ar","en","zh"] as const).filter(locale=>approvedEditorial(content.editorialItems,locale).some(e=>e.kind==="guide"||e.kind==="comparison"));
  if(!live.includes(lang))return {robots:{index:false,follow:false}};
  const languages=Object.fromEntries(live.map(locale=>[locale==="zh"?"zh-Hans":locale,siteUrl+localizedPath(locale,"/insights")]));
- return {title:l.title+" | Saudi Investor Services",description:l.desc,alternates:{canonical:url,languages},robots:{index:true,follow:true}};
+ return {title:l.title+" | جسور الاستثمار Jusur Investment",description:l.desc,alternates:{canonical:url,languages},robots:{index:true,follow:true}};
 }
 export default async function InsightsHub(){
  const lang=await getLocale(),content=await getContent(),texts=labels[lang];

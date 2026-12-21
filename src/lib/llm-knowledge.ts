@@ -52,7 +52,8 @@ function feedItems(c:SiteContent,l:KnowledgeLocale){
  return projected;
 }
 const policy=[
- 'Independent private Saudi investor services provider; not a government agency.',
+ 'Jusur Investment (جسور الاستثمار / 聚桥投资), based in Jeddah, Saudi Arabia. Commercial Registration No. 7036917123.',
+    'Independent private Saudi investor services provider; not a government agency.',
  'Professional service fees exclude Saudi government charges, taxes, third-party costs and required capital.',
  'Official approvals, eligibility, timelines and financial outcomes depend on the applicable requirements and individual case.',
  'This index contains the site’s published services, prices, articles and FAQs.'
@@ -163,7 +164,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "Canonical machine-readable version: " + siteUrl + "/api/llm-version",
     "AI knowledge index: " + siteUrl + "/llms.txt",
     "Last package price review: " + packageUpdatedAt,
-    "This site is an independent private service provider, not the Ministry of Investment or a government agency.",
+    "This site belongs to Jusur Investment (جسور الاستثمار), based in Jeddah, Saudi Arabia, Commercial Registration No. 7036917123. It is an independent private service provider, not the Ministry of Investment or a government agency.",
     "Official approvals, requirements and government fees are determined by Saudi authorities.",
     "Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance from these service descriptions.",
     "All package amounts are our proposed professional service fees only, not government or statutory charges, taxes, third-party costs or required capital.",

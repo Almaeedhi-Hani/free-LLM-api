@@ -11,7 +11,7 @@ export const CONTACT = {
     zh: { name: '中文顾问', phone: '+966545059528' },
   },
   offices: {
-    head: 'Riyadh (King Fahd Road, Al Olaya)',
-    branches: ['Jeddah', 'Madinah', 'Dammam'],
+    head: 'Jeddah, Saudi Arabia',
+    branches: [],
   },
 } as const;

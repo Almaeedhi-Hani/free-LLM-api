@@ -58,7 +58,7 @@ export const products: ResidencyProduct[] = [
       "zh": "永久居留，前两年须满足附加条件"
     },
     "eligibility": {
-      "ar": "استثمار مؤهل لا يقل عن 7 ملايين ريال لحصة المتقدم، مع إثبات الملكية والترخيص الاستثماري واستيفاء شرط التوظيف لعشرة موظفين والمحافظة على الاستثمار والتوظيف وفق ضوابط المركز.",
+      "ar": "استثمار مؤهل لا يقل عن 7 ملايين ريال لحصة المتقدم، مع إثبات الملكية والتسجيل الاستثماري (أو الترخيص السابق الساري) واستيفاء شرط التوظيف لعشرة موظفين والمحافظة على الاستثمار والتوظيف وفق ضوابط المركز.",
       "en": "Qualifying investment of at least SAR 7 million attributable to the applicant, ownership and investment licence evidence, and compliance with the ten-employee and investment/employment maintenance conditions.",
       "zh": "申请人所占合资格投资不少于700万沙特里亚尔，提供股权及投资许可证明，并按中心规定满足10名员工及持续投资和雇佣条件。"
     },

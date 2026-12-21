@@ -67,7 +67,7 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
  if(!identity)return {robots:{index:false,follow:false}};
  const url=identity.url;
  const languageAlternates=Object.fromEntries((["ar","en","zh"] as const).filter(l=>Boolean(publicGuide(content.editorialItems,l,slug))).map(l=>[l==="zh"?"zh-Hans":l,siteUrl+localizedPath(l,"/insights/"+page.slug)]));
- return {title:page.title+" | Saudi Investor Services",description:page.summary,alternates:{canonical:url,languages:languageAlternates,types:{'text/markdown':siteUrl+'/llms/'+lang+'/insights/'+page.slug+'.md'}},openGraph:{title:page.title,description:page.summary,url},robots:{index:true,follow:true}};
+ return {title:page.title+" | جسور الاستثمار Jusur Investment",description:page.summary,alternates:{canonical:url,languages:languageAlternates,types:{'text/markdown':siteUrl+'/llms/'+lang+'/insights/'+page.slug+'.md'}},openGraph:{title:page.title,description:page.summary,url},robots:{index:true,follow:true}};
 }
 export default async function InsightDetail({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params;

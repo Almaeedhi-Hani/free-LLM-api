@@ -3,6 +3,7 @@ import CookieSettingsButton from "@/components/CookieSettingsButton";
 import NextStepCard from "./NextStepCard";
 import NonHomeFooterCard from "./NonHomeFooterCard";
 import {copy,services} from "@/lib/service-catalog";
+import {IDENTITY} from "@/lib/identity";
 import type {getContent} from "@/lib/content-store";
 type Contact=Awaited<ReturnType<typeof getContent>>["contact"];
 
@@ -20,6 +21,8 @@ export default function SiteFooter({lang,contact,whatsappHref}:{lang:Locale;cont
                 {t.brand}
               </a>
               <p>{t.tagline}</p>
+              <p>{IDENTITY.city[lang]}</p>
+              <p>{IDENTITY.crLabel[lang]}</p>
             </div>
             <div>
               <h2>{t.nav}</h2>

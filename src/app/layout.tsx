@@ -11,9 +11,9 @@ import { approvedEditorial } from "@/lib/editorial-workflow";
 import { getLocale } from "@/lib/site-language";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "خدمات المستثمرين | Investor Services · Saudi Arabia",
+  title: "جسور الاستثمار | Jusur Investment · Saudi Arabia",
   description:
-    "معلومات موثّقة عن الاستثمار وتأسيس الشركات في السعودية. Sourced guidance for investing and establishing a business in Saudi Arabia.",
+    "جسور الاستثمار — جدة. معلومات موثّقة عن الاستثمار وتأسيس الشركات في السعودية. Jusur Investment, Jeddah: sourced guidance for investing and establishing a business in Saudi Arabia.",
   metadataBase: new URL(
     process.env.SITE_URL || "https://free-llm-api-1-didl.onrender.com",
   ),

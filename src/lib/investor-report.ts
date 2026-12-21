@@ -1,5 +1,5 @@
 import {investorEvents,type InvestorEvent} from "./investor-events";
-export const pageLabels={home:"الرئيسية",packages:"الباقات",insights:"الأدلة",insight:"المقالات", "misa-license":"الترخيص الاستثماري","company-formation":"تأسيس الشركات","corporate-banking":"الحسابات البنكية","contract-drafting":"صياغة العقود","premium-residency":"الإقامة المميزة","investment-funds":"الصناديق الاستثمارية"} as const;
+export const pageLabels={home:"الرئيسية",packages:"الباقات",insights:"الأدلة",insight:"المقالات", "misa-license":"التسجيل الاستثماري","company-formation":"تأسيس الشركات","corporate-banking":"الحسابات البنكية","contract-drafting":"صياغة العقود","premium-residency":"الإقامة المميزة","investment-funds":"الصناديق الاستثمارية"} as const;
 export const localeLabels={ar:"العربية",en:"الإنجليزية",zh:"الصينية"} as const;
 export const eventLabels:Record<InvestorEvent,string>={page_view:"مشاهدات الصفحات",whatsapp_click:"نقرات واتساب",call_click:"نقرات الاتصال",packages_open:"فتح الباقات",category_open:"فتح التصنيف",offer_choose:"اختيار الباقة",request_start:"بدء الطلب",assessment_complete:"إكمال تقييم الإقامة"};
 type Row={day:string;page:string;locale:string;total:number};
