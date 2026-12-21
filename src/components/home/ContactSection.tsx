@@ -1,5 +1,5 @@
 import ArrowUpRight from "@/components/ArrowUpRight";
-import {whatsAppUrlForLanguage} from "@/lib/whatsapp-contacts";
+import {whatsAppFreeConsultation} from "@/lib/whatsapp-contacts";
 import type { HomeModel } from "@/lib/home/model";
 
 export default function ContactSection({lang, t, content}: Pick<HomeModel, "lang" | "t" | "content">) {
@@ -14,7 +14,7 @@ export default function ContactSection({lang, t, content}: Pick<HomeModel, "lang
         <div className="contact-actions">
           <a
             className="action-primary"
-            href={whatsAppUrlForLanguage(content.contact,lang)||"#contact"}
+            href={whatsAppFreeConsultation(content.contact,lang)||"#contact"}
             target="_blank"
             rel="noopener noreferrer"
           >

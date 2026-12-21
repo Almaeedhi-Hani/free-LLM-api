@@ -52,3 +52,19 @@ export function whatsAppServiceInquiry(
  url.searchParams.set('text',message);
  return url.toString();
 }
+
+/** Free-consultation inquiry with a static label only. Opening the link does not send a message. */
+export function whatsAppFreeConsultation(
+ contact: WhatsAppContact, language: WhatsAppLanguage
+): string | null {
+ const href = whatsAppUrlForLanguage(contact, language);
+ if (!href) return null;
+ const message = {
+  ar: 'مرحبًا، أود حجز استشارة مجانية عن تأسيس شركة في السعودية. نشاطي وجنسية المستثمر والشكل القانوني المقترح هي: ',
+  en: 'Hello, I would like a free consultation about setting up a company in Saudi Arabia. My activity, investor nationality and proposed legal form are: ',
+  zh: '您好，我想预约一次关于在沙特设立公司的免费咨询。我的业务活动、投资者国籍及拟采用的法律形式是：',
+ }[language];
+ const url = new URL(href);
+ url.searchParams.set('text', message);
+ return url.toString();
+}
