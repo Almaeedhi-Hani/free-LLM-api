@@ -75,15 +75,10 @@ const gateway=require('./geo-direct-model-providers.cjs');
  assert.equal((await generate('public',ids[0],
   {env,fetchFn:async()=>({ok:true,status:200,json:async()=>({candidates:[]})})})).error,
   'invalid_model_response');
- const wf=fs.readFileSync('.github/workflows/geo-analysis.yml','utf8');
+ assert(!fs.existsSync('.github/workflows/geo-analysis.yml'),'retired GEO workflow must stay deleted');
  const runner=fs.readFileSync('scripts/opencode-geo-analysis.js','utf8');
- for(const p of PROVIDERS)assert(wf.includes('secrets.'+p.key),'GitHub secret not wired: '+p.key);
- assert(!wf.includes('secrets.NVIDIA_API_KEY'),'developer-only NVIDIA credentials not injected into production workflow');
- assert(wf.includes('GEO_LLM_MODE: direct'),'scheduled analysis must use direct providers');
- assert(!wf.includes('curl -fsSL https://opencode.ai'),'no unverified remote CLI install in schedule');
  assert(runner.includes("await agent.runAgent(prompt,model,")&&runner.includes("await direct.generate(prompt,model,{timeoutMs,strictQuota:true,onRequest:()=>used++})"),'verified OpenCode first, strict-quota direct fallback');
  assert(runner.includes("if(trial.data||trial.requests>0||!agent.isLocalFailure(trial.error))return trial;"),'no repeated charged or quota-blocked inference');
  assert(runner.includes("if(direct&&!candidateModels.length)"),'no models is partial, never a fake success');
- assert(wf.includes("scheduled-event-slot.cjs --kind=geo"),'Saudi cadence must use nominal event time');
- console.log('PASS three direct-model provider contracts, immutable free-plan models, error handling, no secret leaks, cadence preserved');
+ console.log('PASS three direct-model provider contracts, immutable free-plan models, error handling, no secret leaks, weapon workflow retired');
 })().catch(e=>{console.error(e);process.exitCode=1});

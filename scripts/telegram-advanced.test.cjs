@@ -241,7 +241,7 @@ test('semantic shadow contract binds trilingual claim coverage to source passage
  assert(runner.includes('rpc/geo_skill_publication_contract_version')&&runner.includes('rpc/geo_commit_skill_publication')&&runner.includes('rpc/geo_commit_skill_faq'));
  const ui=fs.readFileSync('src/components/admin/impact/PublicationControls.tsx','utf8');
  assert(!ui.includes('دون اشتراط مصدرين')&&!ui.includes('لا يلزم مصدران'));
- assert(ui.includes('الكتالوج المعتمد')&&ui.includes('changeSensitive(!autoStatus?.allow_high_risk)'));
+ assert(ui.includes('النشر الآلي المحكوم بالمصادر')&&ui.includes('يبقى المحتوى الحساس مسودة حتى يراجعه مختص ويعتمده يدويًا'),'sensitive content stays draft pending specialist review');
  });
 
  test('changed official topic mapping rechecks historical no-candidate records once within the existing batch',()=>{
@@ -352,9 +352,9 @@ test('known fee-boundary FAQ uses actual deployed disclosure and remains exact-p
  const worker=fs.readFileSync('src/lib/telegram-ops-advanced-evidence.ts','utf8');
  assert(worker.includes('autoPublicationBlockReason(verified,true)===null')&&worker.includes('reviewContentPolicy(x)'));
  assert(fs.readFileSync('src/lib/telegram-ops-advanced.ts','utf8').includes('review_preflight.archived===true'));
- const central=fs.readFileSync('src/app/api/cron-central/route.ts','utf8');assert(central.includes("if(task==='master')await review"));
- const master=fs.readFileSync('.github/workflows/v3-production-orchestrator.yml','utf8');assert(master.includes('publication_owned_by_master: true'));
- assert(fs.readFileSync('.github/workflows/geo-analysis.yml','utf8').includes('!inputs.publication_owned_by_master'));
+ const central=fs.readFileSync('src/app/api/cron-central/route.ts','utf8');assert(central.includes('automation_retired')&&central.includes('status: 410'),'cron-central retired 410');
+ assert(!fs.existsSync('.github/workflows/v3-production-orchestrator.yml'),'retired orchestrator must stay deleted');
+ assert(!fs.existsSync('.github/workflows/geo-analysis.yml'),'retired GEO workflow must stay deleted');
 });
 test('backlog priority preserves useful visitor output and bounded validation repairs',()=>{
  const fs=require('node:fs');

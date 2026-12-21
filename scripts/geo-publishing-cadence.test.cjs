@@ -1,14 +1,10 @@
 'use strict';
+// Weapon retired 2026-12-20: no auto-publication cadence; route 410, quota code kept.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const workflow=fs.readFileSync('.github/workflows/geo-auto-publication-daily.yml','utf8');
-const matches=[...workflow.matchAll(/cron:\s*['"]([0-9]{1,2})\s+([0-9]+(?:-[0-9]+\/2)?)\s+\*\s+\*\s+\*['"]/g)];
-assert.equal(matches.length,0,'publisher has no independent cron while unified testing is active');
-assert(workflow.includes('node scripts/scheduled-event-slot.cjs --kind=publication'),'four-hour phase must use the nominal GitHub event, not runner clock');
-assert(workflow.includes("if: steps.cadence.outputs.run == 'true'"),'no publishing at skipped slots');
-assert(workflow.includes('--retry 0'),'no ambiguous publisher POST retries');
-assert(workflow.includes('geo-auto-publication-daily'),'serialized publisher execution');
-assert(workflow.includes('/api/geo/auto-publication'),'only authenticated publisher endpoint is invoked');
+assert(!fs.existsSync('.github/workflows/geo-auto-publication-daily.yml'),'retired publisher workflow must stay deleted');
+const route=fs.readFileSync('src/app/api/geo/auto-publication/route.ts','utf8');
+assert(route.includes('automation_retired')&&route.includes('status: 410'),'auto-publication route retired 410');
 const controls=['runner','policy-store','citations','official-evidence','types'].map(name=>fs.readFileSync('src/lib/geo/publication/'+name+'.ts','utf8')).join('\n');
 assert(controls.includes('daily_limit')||controls.includes('maxDailyPages'),'publisher must obey database quota');
-console.log('PASS GEO frequent publish eligibility checks with unchanged 24h DB quota, serialized execution and no retries');
+console.log('PASS GEO auto-publication retired: workflow deleted, route 410, DB quota code retained');

@@ -118,7 +118,7 @@ const registrationPortalLegacy: Record<PublicCopyLocale, readonly string[]> = {
 };
 const linkedRegistrationPortalLegacy: Partial<Record<PublicCopyLocale, readonly [string, string, string]>> = {
  ar: ["ما هي الخطوات اللازمة للحصول على ترخيص استثمار من MISA في المملكة العربية السعودية؟", "قدّم الطلب عبر منصة وزارة الاستثمار وراجع قائمة المستندات التي تظهر لنوع التسجيل والنشاط الذي اخترته.", "مستندات التسجيل الاستثماري تعتمد على فئة التسجيل والنشاط. يمكن مراجعة ملفك مسبقًا لتحديد المستندات المناسبة لحالتك."],
- zh: ["获取沙特阿拉伯MISA投资许可证的步骤是什么？", "请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。", "投资登记所需材料取决于登记类别及经营活动。申请前可审查您的材料是否适用。"],
+ zh: ["获取沙特阿拉伯MISA投资登记的步骤是什么？", "请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。", "投资登记所需材料取决于登记类别及经营活动。申请前可审查您的材料是否适用。"],
 };
 // Confirmed public copies only; mixed intents are excluded by both this list and the guard.
 const additionalLinkedRegistrationQuestions: Partial<Record<PublicCopyLocale, readonly string[]>> = {

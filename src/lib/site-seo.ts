@@ -24,13 +24,13 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const title = intentTitle ?? (service
     ? `${service.title[lang]} ${lang === "ar" ? "في السعودية" : lang === "zh" ? "｜沙特阿拉伯" : "in Saudi Arabia"} | ${copy[lang].brand}`
     : {
-        ar: "تأسيس الشركات وخدمات المستثمرين في السعودية | التسجيل الاستثماري",
-        en: "Saudi Arabia Company Formation & Investor Services | Investment Registration",
-        zh: "沙特公司设立与投资者服务｜投资登记与企业银行开户",
+        ar: "تأسيس شركة أجنبية في السعودية | جسور الاستثمار",
+        en: "Foreign Company Formation in Saudi Arabia | Jusur Investment",
+        zh: "沙特公司注册与外国投资者服务｜聚桥投资",
       }[lang]);
   const intentDescription = service?.slug === "misa-license"
-    ? { ar: "التسجيل الاستثماري لدى وزارة الاستثمار حل محل الترخيص السابق. تعرّف على خطوات التسجيل والمستندات والموافقات اللازمة بحسب نشاطك.",
-        en: "Prepare for MISA investment registration in Saudi Arabia: steps, documents by investor type, and activity-specific approvals.",
+    ? { ar: "نتولى طلب التسجيل الاستثماري لدى وزارة الاستثمار (رخصة MISA سابقًا) من تجهيز الملف إلى الشهادة، بنطاق مكتوب ومتابعة واضحة.",
+        en: "We handle your Saudi investment registration (formerly the MISA licence) from file preparation to certificate, with a written scope.",
         zh: "了解外国投资者向沙特投资部（MISA）办理投资登记的流程、不同投资者所需材料，以及因业务活动而异的审批要求。" }[lang]
     : service?.slug === "company-formation"
       ? { ar: "خطوات تأسيس شركة في السعودية للمستثمر الأجنبي: اختر بين شركة محلية وفرع أجنبي، وجهّز مستندات التأسيس، وتعرّف على ما بعد إصدار السجل.",
@@ -40,9 +40,9 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const description =
     intentDescription || service?.summary[lang] ||
     {
-      ar: "دليل الاستثمار وتأسيس الشركات في السعودية: التسجيل الاستثماري لدى MISA، الحسابات البنكية، العقود والإقامة المميزة. متطلبات ورسوم موثّقة بمصادر رسمية.",
-      en: "Plan company formation in Saudi Arabia: MISA investment registration, corporate banking, contracts and Premium Residency, with official sources and scoped fee guidance.",
-      zh: "了解沙特公司设立、MISA投资登记、企业银行开户、合同及高级居留。提供官方来源、材料清单及明确范围的费用说明。",
+      ar: "من التسجيل الاستثماري إلى السجل التجاري والحساب البنكي: خطوات ومستندات وباقات بأسعار ظاهرة، واستشارة مجانية عبر واتساب من جدة.",
+      en: "From MISA investment registration to commercial registration and banking: steps, documents, openly priced packages, free WhatsApp consultation.",
+      zh: "从MISA投资注册到商业登记与银行开户：流程、材料与价格透明的套餐，WhatsApp免费咨询，中文沟通。",
     }[lang];
   const canonical = siteUrl + localizedPath(lang, path);
   return {
@@ -79,14 +79,14 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
 export function packageMetadata(lang: "ar" | "en" | "zh"): Metadata {
   const path = localizedPath(lang, "/packages");
   const titles = {
-    ar: "باقات تأسيس الشركات والتسجيل الاستثماري في السعودية | جسور الاستثمار",
-    en: "Saudi Company Formation Packages & Fees | Jusur Investment",
-    zh: "沙特公司设立及投资登记服务套餐与价格｜聚桥投资",
+    ar: "باقات التأسيس: 27,000 و47,000 و77,000–87,000 ر.س | جسور الاستثمار",
+    en: "Formation Packages: SAR 27,000 / 47,000 / 77,000–87,000 | Jusur",
+    zh: "沙特公司注册套餐价格：服务费与政府费分开｜聚桥投资",
   };
   const descriptions = {
-    ar: "قارن 10 باقات لخدمات تأسيس الشركات والتسجيل الاستثماري والتراخيص التجارية والمهنية. أسعار الخدمة والمزايا والوثائق والاستثناءات واضحة، مع تقييم للأهلية قبل العرض النهائي.",
-    en: "Compare 10 Saudi company-formation, investment-registration, trading and professional service packages. Transparent service fees, eligibility, deliverables and exclusions.",
-    zh: "比较沙特公司设立、投资登记、贸易及专业服务的十种套餐。了解服务费用、资格、交付内容及不包含的项目。",
+    ar: "قارن باقات تأسيس الشركات والتسجيل الاستثماري: ماذا تشمل كل باقة وماذا تستثني، وأتعاب الخدمة منفصلة عن الرسوم الحكومية.",
+    en: "Compare Saudi company-formation packages: what each includes and excludes, with service fees kept separate from government fees.",
+    zh: "比较设立套餐包含与不包含的项目：服务费27,000至87,000沙特里亚尔，政府费用单独列明，不做固定人民币换算。",
   };
   const canonical = siteUrl + path;
   return {
