@@ -45,16 +45,6 @@ const {PROVIDERS,freeOpenRouterModels,capability,statusClass,probe,run}=require(
   'requests may use only fixed HTTPS provider endpoints');
  const bad=await probe(async()=>({ok:false,status:402}), 'nvidia',PROVIDERS.nvidia.models[0],env.NVIDIA_API_KEY);
  assert.equal(bad.outcome,'credits_required','never retry using a paid provider');
- const workflow=fs.readFileSync('.github/workflows/geo-provider-capability-smoke.yml','utf8');
- assert(workflow.includes("geo-provider-capability-smoke.cjs"));
- assert(workflow.includes('secrets.NVIDIA_API_KEY')&&workflow.includes('secrets.OPENROUTER_API_KEY'));
- assert(!workflow.includes('SUPABASE_SERVICE_ROLE_KEY'));
- assert(!workflow.split('Run isolated semantic benchmark')[0].includes('GEO_API_KEY'));
- assert(workflow.includes("github.event_name == 'workflow_dispatch' && inputs.semantic_review && inputs.free_accounts_verified"));
- assert.match(workflow,/push:\n    branches: \[main\]\n    paths:\n      - 'scripts\/geo-openrouter-account-benchmark\.cjs'/,'Only the explicit commissioning script may trigger a main push check');
- assert(workflow.includes("github.event_name == 'workflow_dispatch' && !inputs.semantic_review"));
- assert(workflow.includes("github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1"));
- assert(!workflow.includes('schedule:')&&!workflow.includes('geo-analysis.js'));
- assert(workflow.includes('workflow_dispatch'));
+ assert(!fs.existsSync('.github/workflows/geo-provider-capability-smoke.yml'),'retired provider-probe workflow must stay deleted');
  console.log('PASS: NVIDIA and OpenRouter safe models, strict zero pricing, no writes, no secret leaks, bounded calls');
 })().catch(e=>{console.error(e);process.exitCode=1});
