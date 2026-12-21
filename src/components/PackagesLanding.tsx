@@ -21,8 +21,8 @@ export default async function PackagesLanding({lang,initialOffer}:{lang:PackageL
         "@type":"CollectionPage", "@id": url, url,
         name: {
           ar:"باقات تأسيس الشركات والتسجيل الاستثماري في السعودية",
-          en:"Saudi company formation and investment licence packages",
-          zh:"沙特公司设立及投资许可服务套餐",
+          en:"Saudi company formation and investment registration packages",
+          zh:"沙特公司设立及投资登记服务套餐",
         }[lang],
         inLanguage: lang==="zh"?"zh-Hans":lang,
         dateModified: packageUpdatedAt,

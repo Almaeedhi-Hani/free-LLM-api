@@ -7,8 +7,8 @@ type LocalizedLines=Record<Locale,readonly string[]>;
 const eligibility:Record<string,LocalizedLines>={
   investor:{
     ar:["استثمار مؤهل لا يقل عن 7 ملايين ريال لحصة المتقدم، مع إثبات الملكية والترخيص.","استوفِ شروط 10 موظفين، واستمرار الاستثمار والتوظيف."],
-    en:["The applicant's qualifying share is at least SAR 7 million. Provide ownership and investment licence evidence.","Meet the ten-employee requirement and maintain investment and employment."],
-    zh:["申请人所占合资格投资至少700万里亚尔，并提交股权及投资许可证明。","须满足10名员工要求，并持续符合投资和雇佣条件。"],
+    en:["The applicant's qualifying share is at least SAR 7 million. Provide ownership and investment registration evidence (or a valid former licence).","Meet the ten-employee requirement and maintain investment and employment."],
+    zh:["申请人所占合资格投资至少700万里亚尔，并提交股权及投资登记证明（或仍有效的原许可证）。","须满足10名员工要求，并持续符合投资和雇佣条件。"],
   },
   entrepreneur:{
     ar:["الفئة الأولى: تمويل معتمد من 400 ألف ريال وحصة 20% على الأقل.","الفئة الثانية: تمويل 15 مليون ريال، وحصة 10% على الأقل، و10 وظائف في كل سنة من أول سنتين.","يلزم الترخيص الريادي وتوصية المستثمر."],
