@@ -3,9 +3,9 @@ import { localizedPath, type Locale } from "@/lib/site-language";
 import { copy } from "@/lib/service-catalog";
 
 const heroCopy = {
-  ar: { title: "استثمر في السعودية.", accent: "بثقة ووضوح.", topic: "تأسيس الشركات وخدمات المستثمرين في السعودية", primary: "اطلب استشارة", secondary: "استعرض الباقات" },
-  en: { title: "Invest in Saudi Arabia.", accent: "With confidence.", topic: "Company formation & investor services in Saudi Arabia", primary: "Request a Consultation", secondary: "Explore Packages" },
-  zh: { title: "投资沙特阿拉伯，", accent: "清晰规划，自信前行。", topic: "沙特公司设立与投资者服务", primary: "预约咨询", secondary: "查看服务套餐" },
+  ar: { title: "استثمر في السعودية.", accent: "بثقة ووضوح.", topic: "تأسيس الشركات وخدمات المستثمرين في السعودية", primary: "استشارة مجانية", secondary: "استعرض الباقات" },
+  en: { title: "Invest in Saudi Arabia.", accent: "With confidence.", topic: "Company formation & investor services in Saudi Arabia", primary: "Free Consultation", secondary: "Explore Packages" },
+  zh: { title: "投资沙特阿拉伯，", accent: "清晰规划，自信前行。", topic: "沙特公司设立与投资者服务", primary: "免费咨询", secondary: "查看服务套餐" },
 } as const;
 
 /** Monochrome editorial hero; real Riyadh architecture, locally hosted responsive poster. */
