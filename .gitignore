@@ -33,3 +33,6 @@ content-store.json
 .visibility-test-build/
 
 .ai-radar-test-build/
+
+.*-test-build/
+tsconfig.tsbuildinfo
