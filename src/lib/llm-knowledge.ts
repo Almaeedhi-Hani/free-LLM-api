@@ -209,7 +209,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
 }
 export function renderKnowledge(c:SiteContent,sel:KnowledgeSelection,siteUrl:string,domains:string[]|null=null):string|null{
  if(sel.kind==='full')return renderFull(c,siteUrl,domains);
- const head=['# Invest in Saudi — '+(sel.kind==='index'?'AI knowledge index':sel.topic||sel.page||sel.locale||'Knowledge'),...policy,'Index: '+siteUrl+'/llms.txt'];
+ const head=['# جسور الاستثمار | Jusur Investment | 聚桥投资 — '+(sel.kind==='index'?'AI knowledge index':sel.topic||sel.page||sel.locale||'Knowledge'),...policy,'Index: '+siteUrl+'/llms.txt'];
  if(sel.kind==='index'){
   const routes=LOCALES.flatMap(l=>[
    {p:'/',l},{p:'/faq',l},{p:'/packages',l},...services.map(s=>({p:'/services/'+s.slug,l})),
