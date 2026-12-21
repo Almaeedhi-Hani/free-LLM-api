@@ -1,6 +1,7 @@
 import ArrowUpRight from "@/components/ArrowUpRight";
 import {whatsAppFreeConsultation} from "@/lib/whatsapp-contacts";
 import type { HomeModel } from "@/lib/home/model";
+import {IDENTITY} from "@/lib/identity";
 
 export default function ContactSection({lang, t, content}: Pick<HomeModel, "lang" | "t" | "content">) {
   return (
@@ -10,6 +11,7 @@ export default function ContactSection({lang, t, content}: Pick<HomeModel, "lang
           <p className="eyebrow">{t.contact}</p>
           <h2>{t.reach}</h2>
           <p>{t.reachText}</p>
+          <p>{IDENTITY.name[lang]} · {IDENTITY.city[lang]} · {IDENTITY.crLabel[lang]}</p>
         </div>
         <div className="contact-actions">
           <a

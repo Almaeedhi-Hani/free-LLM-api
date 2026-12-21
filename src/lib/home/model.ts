@@ -3,6 +3,7 @@ import { getLocale, localizedPath } from "@/lib/site-language";
 import { copy, services } from "@/lib/service-catalog";
 import {getPublicContent as getContent} from "@/lib/public-content";
 import {buildFaqEntries,featuredFaqs} from "@/lib/faq-center";
+import {IDENTITY} from "@/lib/identity";
 
 /** Server-only homepage data preparation and structured data. */
 export async function loadHomeModel() {
@@ -24,6 +25,18 @@ export async function loadHomeModel() {
         url: siteUrl,
         inLanguage: ["ar", "en", "zh-Hans"],
       }] : []),
+      {
+        "@type": "ProfessionalService",
+        "@id": siteUrl + "/#organization",
+        name: IDENTITY.name[lang],
+        alternateName: [IDENTITY.name.ar, IDENTITY.name.en, IDENTITY.name.zh],
+        url: siteUrl,
+        telephone: content.contact.phone,
+        identifier: {"@type":"PropertyValue",name:"Commercial registration number",value:IDENTITY.crNumber},
+        address: {"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},
+        areaServed: {"@type":"Country",name:"Saudi Arabia"},
+        description: t.intro,
+      },
       {
         "@type": "CollectionPage",
         url: siteUrl + localizedPath(lang),

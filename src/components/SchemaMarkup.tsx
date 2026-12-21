@@ -22,7 +22,7 @@ function JsonLd({data}:{data:unknown}) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{__html:json(data)}}/>;
 }
 export const ProfessionalServiceSchema: React.FC<ProfessionalServiceProps> = ({
-  name = "خدمات المستثمرين وتأسيس الشركات في السعودية",
+  name = "جسور الاستثمار — تأسيس الشركات في السعودية",
   description = "خدمات خاصة لمساعدة المستثمرين على تقييم متطلبات تأسيس الشركات والأنشطة في المملكة. الموافقات والرسوم الرسمية تحددها الجهات المختصة.",
   url, telephone, crNumber, misaLicense, latitude, longitude, sameAs
 }) => {
@@ -66,7 +66,7 @@ export const MultilingualGraphSchema: React.FC<MultilingualGraphSchemaProps> = (
     faqs.length?[page,service,faq]:[page,service]}}/>;
 };
 export const ServiceSchema: React.FC<ServiceSchemaProps> = ({
-  name,description,providerName="Saudi Investor Services",
+  name,description,providerName="Jusur Investment",
   areaServed="Saudi Arabia",serviceType="Corporate and investor support",
   requirements=[],stages=[]
 }) => {

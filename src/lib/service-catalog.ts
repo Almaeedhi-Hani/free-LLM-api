@@ -100,7 +100,7 @@ export const services: {
 ];
 export const copy = {
   ar: {
-    brand: "خدمات المستثمرين",
+    brand: "جسور الاستثمار",
     tagline: "وضوح في الرؤية. ثقة في الانطلاقة.",
     nav: "الخدمات",
     journey: "رحلة التأسيس",
@@ -140,7 +140,7 @@ export const copy = {
     adminContent: "معلومات إضافية من فريق المحتوى",
   },
   en: {
-    brand: "Investor Services",
+    brand: "Jusur Investment",
     tagline: "Clear vision. Confident beginnings.",
     nav: "Services",
     journey: "Your journey",
@@ -186,7 +186,7 @@ export const copy = {
     adminContent: "Additional information from our content team",
   },
   zh: {
-    brand: "投资者服务",
+    brand: "聚桥投资",
     tagline: "清晰愿景，自信启航。",
     nav: "服务",
     journey: "设立流程",
