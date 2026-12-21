@@ -163,28 +163,17 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
  assert(upgrade.includes("v_risk<>'low' AND NOT coalesce(v_sensitive,false)"),
   'High-risk publishing must remain explicitly owner-enabled');
  assert(upgrade.includes('geo_faq_publication_events'),'Auditable FAQ publication and rollback required');
- const daily=fs.readFileSync('.github/workflows/geo-auto-publication-daily.yml','utf8');
- const publicationCrons=Array.from(daily.matchAll(/- cron: '(\d+) (\d+) \* \* \*'/g))
-   .map(m=>[Number(m[1]),Number(m[2])]);
- assert.deepEqual(publicationCrons,[],
-    'publisher standalone cron removed; unified master owns scheduled tests');
- assert(daily.includes('node scripts/scheduled-event-slot.cjs --kind=publication'),
-   'publisher must select post-Nov22 slots from immutable GitHub event metadata, not runner clock');
+ // Weapon retired 2026-12-20: publisher workflow deleted, route 410.
+ assert(!fs.existsSync('.github/workflows/geo-auto-publication-daily.yml'),'retired publisher workflow must stay deleted');
  assert(worker.includes('daily_limit'),'increased checks must continue to use the existing DB rolling 24-hour quota');
- assert(daily.includes('/api/geo/auto-publication')&&!daily.includes('opencode-geo-analysis.js'),
-  'publication polling should not invoke the GEO research provider');
- assert(daily.includes("curl --fail-with-body --retry 0"),'never retry ambiguous network publication');
  const publicPage=fs.readFileSync('src/app/insights/[slug]/page.tsx','utf8');
  assert(!publicPage.includes('not independently verified') &&
   publicPage.includes('page.cited_sources') &&
   publicPage.includes('lang==="ar"?"المراجع"'),
   'articles should retain real citation links under a neutral heading without a visitor-facing verification notice or false verified status');
- const scheduled=fs.readFileSync('.github/workflows/geo-analysis.yml','utf8');
- assert(scheduled.includes('Guarded automatic publication after a successful GEO cycle'));
- assert(scheduled.includes('curl --fail-with-body --retry 0'),'never retry ambiguous publication');
+ assert(!fs.existsSync('.github/workflows/geo-analysis.yml'),'retired GEO workflow must stay deleted');
  const cron=fs.readFileSync('src/app/api/geo/auto-publication/route.ts','utf8');
- assert(cron.includes("req.headers.get('x-geo-api-key')"));
- assert(!cron.includes('export async function GET'),'no unsecured GET publishing');
+ assert(cron.includes('automation_retired')&&cron.includes('status: 410'),'auto-publication route retired 410');
  const admin=fs.readFileSync('src/app/api/admin/geo-publication/route.ts','utf8');
  assert(admin.includes("body.confirm!=='ENABLE_GUARDED_AUTOMATIC_PUBLICATION'"));
  assert(admin.includes("body.confirm!=='ROLLBACK_GEO_PUBLICATION'"));
@@ -252,16 +241,6 @@ const {parsePublicationOrigin,publicationAuditPayload,appendPublicationAudit}=re
   else process.env.SUPABASE_URL=previousUrl;
   if(previousKey===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   else process.env.SUPABASE_SERVICE_ROLE_KEY=previousKey;
- }
- const w01=fs.readFileSync('.github/workflows/geo-analysis.yml','utf8');
- for(const [workflow,kind] of [[w01,'W01'],[daily,'W03']]){
-  assert(workflow.includes('-H "x-geo-source-workflow: '+kind+'"'),
-   kind+' must label the authenticated publisher request');
-  for(const name of ['x-geo-github-run-id','x-geo-github-run-attempt','x-geo-github-event'])
-   assert(workflow.includes('-H "'+name+': '),kind+' missing immutable run metadata '+name);
-  assert(workflow.includes('/api/geo/auto-publication'));
-  assert(workflow.includes('curl --fail-with-body --retry 0'),
-   kind+' must not blindly retry an ambiguous write');
  }
  const auditWorker=['runner','policy-store','citations','official-evidence','types'].map(name=>fs.readFileSync('src/lib/geo/publication/'+name+'.ts','utf8')).join('\n');
  for(const rpc of ['rpc/geo_commit_skill_publication','rpc/geo_commit_skill_faq']){

@@ -382,25 +382,11 @@ assert(!readbackReportBody.includes('SUPABASE_SERVICE_ROLE_KEY not configured'),
  'server-mediated successful readback must not claim missing secret');
 
 
-const workflows=[
- '.github/workflows/geo-analysis.yml',
- '.github/workflows/market-radar.yml',
- '.github/workflows/geo-auto-publication-daily.yml',
- '.github/workflows/gsc-daily-sync.yml',
- '.github/workflows/llm-feed-optimization.yml',
- '.github/workflows/autonomous-site-maintenance.yml'
-];
-for(const name of workflows) {
- const text=require('node:fs').readFileSync(name,'utf8');
- assert(text.includes("vars.V3_MASTER_PAUSED != 'true'"),'missing master pause condition: '+name);
-}
-for(const [name,old] of [
- ['.github/workflows/market-radar.yml','MARKET_RADAR_PAUSED'],
- ['.github/workflows/llm-feed-optimization.yml','LLM_INDEX_PAUSED'],
- ['.github/workflows/autonomous-site-maintenance.yml','AUTODEV_PAUSED']
-]){
- assert(require('node:fs').readFileSync(name,'utf8').includes(old),'legacy pause flag lost: '+name);
-}
+// Weapon retired 2026-12-20 (PR #635): stage workflows must stay deleted;
+// only the independent GSC check workflow remains.
+for(const name of ['geo-analysis.yml','market-radar.yml','geo-auto-publication-daily.yml','llm-feed-optimization.yml','autonomous-site-maintenance.yml'])
+ assert(!require('node:fs').existsSync('.github/workflows/'+name),'retired workflow returned: '+name);
+assert(require('node:fs').existsSync('.github/workflows/gsc-daily-sync.yml'),'GSC check workflow kept');
 const pausedClient=createClient({repository:'org/repo',token:'fake-token',fetchImpl:async (url,opts)=>{
  const u=new URL(url);
  if(u.pathname.endsWith('/actions/variables/V3_MASTER_PAUSED'))

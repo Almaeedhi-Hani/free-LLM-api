@@ -91,10 +91,9 @@ for(const invariant of ['question.length<15','ques.total<8','answer.length<90','
 }
 assert(draftQualityReason(enQ,enA+' guaranteed approval')==='unverified_guarantee');
 
-const workflow=fs.readFileSync('.github/workflows/geo-analysis.yml','utf8');
+assert(!fs.existsSync('.github/workflows/geo-analysis.yml'),'retired GEO workflow must stay deleted');
 const runner=fs.readFileSync('scripts/opencode-geo-analysis.js','utf8');
 const planner=fs.readFileSync('scripts/geo-opencode-planner.cjs','utf8');
-assert(workflow.includes('GEO_LLM_MODE: direct'));
 assert(runner.includes("require('./geo-generated-output-guard.cjs').prepareGoals"));
 assert(runner.includes("require('./geo-generated-output-guard.cjs').screenEditorial"));
 assert(planner.includes('Never omit priority')&&planner.includes('NEVER use page or article'));

@@ -19,25 +19,11 @@ assert(shouldRun({now:d('2026-11-29T13:00:00Z'),slot:'even'}),'four-hour mode pe
 assert(shouldRun({now:d('2026-11-25T05:00:00Z'),slot:'even',event:'workflow_dispatch'}),'manual may override cadence');
 assert(shouldRun({now:d('2026-11-25T05:00:00Z'),slot:'even',event:'push'}),'workflow-file rollout may override');
 assert.throws(()=>shouldRun({slot:'foo'}),/Invalid cadence slot/);
-for(const [path,kind,minute,hours] of [
- ['geo-analysis.yml','geo',0,[1,3,5,7,9,11,13,15,17,19,21,23]],
- ['market-radar.yml','market',55,[0,2,4,6,8,10,12,14,16,18,20,22]],
- ['geo-auto-publication-daily.yml','publication',50,[1,3,5,7,9,11,13,15,17,19,21,23]],
- ['llm-feed-optimization.yml','llm',10,[0,2,4,6,8,10,12,14,16,18,20,22]],
- ['autonomous-site-maintenance.yml','maintenance',35,[0,2,4,6,8,10,12,14,16,18,20,22]],
-]){
- const src=fs.readFileSync('.github/workflows/'+path,'utf8');
- assert(src.includes('node scripts/scheduled-event-slot.cjs --kind='+kind),
-   'Scheduled events must not use runner wall clock in '+path);
- assert(src.includes('steps.cadence.outputs.run'),'Missing guarded job steps in '+path);
- const matches=Array.from(src.matchAll(/- cron: '(\d+) (\d+) \* \* \*'/g))
-   .map(x=>[Number(x[1]),Number(x[2])]);
- assert.deepEqual(matches,[],'GitHub native schedule paused during Supabase cutover: '+path);
+const retiredWorkflows=['v3-production-orchestrator.yml', 'geo-analysis.yml', 'geo-auto-publication-daily.yml', 'market-radar.yml', 'autonomous-site-maintenance.yml', 'llm-feed-optimization.yml'];
+for(const f of retiredWorkflows) assert(!fs.existsSync('.github/workflows/'+f),'Retired weapon workflow must stay deleted: '+f);
+for(const r of ['cron-agent','cron-central','cron-market','cron-unified','geo/auto-publication','geo/worker-notify']){
+  const src=fs.readFileSync('src/app/api/'+r+'/route.ts','utf8');
+  assert(src.includes('automation_retired')&&src.includes('status: 410'),'Retired route must stay 410: '+r);
 }
-const llm=fs.readFileSync('.github/workflows/llm-feed-optimization.yml','utf8');
-assert(llm.includes('node scripts/llm-agent-index.cjs --update'));
-assert(llm.includes('node scripts/llm-agent-index.test.cjs'));
-assert(llm.includes('gh pr create')&&llm.includes('gh pr merge'));
-assert(llm.includes('npm run build'),'publish only after build passes');
 require('./gsc-scheduled-slot.test.cjs');
-console.log('PASS Saudi time switch Nov22, 2h burst->4h persistent cadence, shared gate and LLM quality guard');
+console.log('PASS cadence gate units; retired weapon workflows stay deleted');

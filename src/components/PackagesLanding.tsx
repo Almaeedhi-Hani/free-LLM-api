@@ -20,7 +20,7 @@ export default async function PackagesLanding({lang,initialOffer}:{lang:PackageL
       {
         "@type":"CollectionPage", "@id": url, url,
         name: {
-          ar:"باقات تأسيس الشركات والتراخيص الاستثمارية في السعودية",
+          ar:"باقات تأسيس الشركات والتسجيل الاستثماري في السعودية",
           en:"Saudi company formation and investment licence packages",
           zh:"沙特公司设立及投资许可服务套餐",
         }[lang],

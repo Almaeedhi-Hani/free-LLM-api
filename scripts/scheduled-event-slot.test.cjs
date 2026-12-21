@@ -74,40 +74,8 @@ assert.equal(independentRadarDue('2026-11-23T06:51:10.000Z').allowed,false);
  const w02Rerun=await chooseEventSlot({kind:'market',event:'schedule',schedule:W02_ONE_OFF_CRON,runId:'777',attempt:'2'},assert.fail);
  assert.equal(w02Rerun.run,false,'Rerunning schedule never repeats provider calls');
 
- for(const [file,kind,minute,hours] of [
-  ['market-radar.yml','market',55,[0,2,4,6,8,10,12,14,16,18,20,22]],
-  ['geo-analysis.yml','geo',0,[1,3,5,7,9,11,13,15,17,19,21,23]]
- ]){
-  const workflow=fs.readFileSync('.github/workflows/'+file,'utf8');
-  const matches=Array.from(workflow.matchAll(/- cron: '(\d+) (\d+) \* \* \*'/g)).map(x=>[Number(x[1]),Number(x[2])]);
-  assert.deepEqual(matches,[],file+' has no GitHub schedule');
-  assert.deepEqual([...workflow.matchAll(/- cron: '([^']+)'/g)].map(m=>m[1]),[],
-   'No native schedule remains for '+file);
-  assert(workflow.includes('node scripts/scheduled-event-slot.cjs --kind='+kind));
-  assert(workflow.includes('CADENCE_EVENT_CRON: ${{ github.event.schedule }}'));
-  assert(workflow.includes('GH_TOKEN: ${{ github.token }}'));
-  assert(workflow.includes('  actions: read'));
-  assert(workflow.includes("if: steps.cadence.outputs.run == 'true'"));
-  assert(workflow.includes('cancel-in-progress: false'));
- }
- const expanded=[
-  ['geo-auto-publication-daily.yml','publication',50,[1,3,5,7,9,11,13,15,17,19,21,23]],
-  ['llm-feed-optimization.yml','llm',10,[0,2,4,6,8,10,12,14,16,18,20,22]],
-  ['autonomous-site-maintenance.yml','maintenance',35,[0,2,4,6,8,10,12,14,16,18,20,22]],
- ];
- for(const [file,kind,minute,hours] of expanded){
-  const workflow=fs.readFileSync('.github/workflows/'+file,'utf8');
-  const schedules=Array.from(workflow.matchAll(/- cron: '(\d+) (\d+) \* \* \*'/g))
-    .map(x=>[Number(x[1]),Number(x[2])]);
-  assert.deepEqual(schedules,[],file+' must not retain standalone cron');
-  assert(workflow.includes('node scripts/scheduled-event-slot.cjs --kind='+kind));
-  assert(workflow.includes('CADENCE_EVENT_CRON: ${{ github.event.schedule }}'));
-  assert(workflow.includes('GH_TOKEN: ${{ github.token }}'));
-  assert(workflow.includes("if: steps.cadence.outputs.run == 'true'"));
-  assert(workflow.includes('cancel-in-progress: false'));
-  assert(!workflow.includes('node scripts/scheduled-cadence-gate.cjs --slot='),
-    'wall-clock cadence must not skip delayed real events');
- }
+ for(const file of ['market-radar.yml','geo-analysis.yml','geo-auto-publication-daily.yml','llm-feed-optimization.yml','autonomous-site-maintenance.yml'])
+  assert(!fs.existsSync('.github/workflows/'+file),'retired weapon workflow must stay deleted: '+file);
  const latePublish=eventSlot('publication','50 13 * * *','2026-11-19T14:43:14.000Z');
  assert.equal(latePublish.instant,'2026-11-19T13:50:00.000Z');
  assert(latePublish.allowed,'nominal W03 publication must survive a late start');
