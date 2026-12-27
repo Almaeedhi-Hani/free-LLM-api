@@ -39,7 +39,7 @@ const nextConfig = {
     return out;
   },
   async rewrites(){
-    return {beforeFiles:[{source:'/llms.txt',destination:'/api/llm-index'}],afterFiles:[],fallback:[]};
+    return {beforeFiles:[{source:'/llms.txt',destination:'/api/llm-index'},{source:'/wakeelak',destination:'/wakeelak/index.html'}],afterFiles:[],fallback:[]};
   },
   async headers(){
     const value='</llms.txt>; rel="describedby"; type="text/plain", </llms-full.txt>; rel="alternate"; type="text/plain"';
