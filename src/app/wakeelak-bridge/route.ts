@@ -6,53 +6,38 @@ const HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>جسر تسليم وكيلك الذكي</title>
+<title>ارفع الفيديو</title>
 <style>
   body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0b1020;color:#eef1ff;margin:0;padding:24px}
-  main{max-width:640px;margin:0 auto;background:#141b33;border:1px solid #2a3560;border-radius:20px;padding:24px}
-  h1{font-size:22px;margin:0 0 6px} p{color:#aab4d8;line-height:1.8;margin:0 0 18px}
-  label{display:block;margin:14px 0 6px;font-weight:600}
-  input,textarea{width:100%;box-sizing:border-box;background:#0b1020;color:#eef1ff;border:1px solid #2a3560;border-radius:12px;padding:12px;font:inherit}
-  textarea{min-height:90px;resize:vertical}
-  button{width:100%;margin-top:20px;background:#6d4bd8;color:#fff;border:0;border-radius:999px;padding:14px;font:inherit;font-weight:700;cursor:pointer}
+  main{max-width:520px;margin:8vh auto;background:#141b33;border:1px solid #2a3560;border-radius:20px;padding:28px;text-align:center}
+  h1{font-size:24px;margin:0 0 20px}
+  input[type=file]{width:100%;box-sizing:border-box;background:#0b1020;color:#eef1ff;border:1px dashed #4a5aa0;border-radius:14px;padding:22px 12px;font:inherit}
+  button{width:100%;margin-top:16px;background:#6d4bd8;color:#fff;border:0;border-radius:999px;padding:16px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
   button:disabled{opacity:.5}
-  #out{white-space:pre-wrap;margin-top:16px;line-height:1.8}
+  #out{margin-top:18px;font-size:20px;font-weight:700}
   .ok{color:#5ee0a0}.err{color:#ff8f8f}
 </style>
 </head>
 <body>
 <main>
-  <h1>جسر تسليم وكيلك الذكي</h1>
-  <p>ارفع الفيديو الجاهز وبياناته هنا، وسيستلمه Muse للمراجعة والنشر بعد موافقة هاني. الحد الأقصى للفيديو 40MB والغلاف 5MB.</p>
+  <h1>ارفع الفيديو</h1>
   <form id="f">
-    <label>رمز التسليم</label>
-    <input name="token" type="password" required autocomplete="off">
-    <label>اسم الأداة</label>
-    <input name="tool" required maxlength="200" placeholder="مثال: ccusage — رواتب">
-    <label>الفيديو MP4</label>
     <input name="video" type="file" accept="video/mp4" required>
-    <label>الغلاف (اختياري)</label>
-    <input name="cover" type="file" accept="image/jpeg,image/png">
-    <label>الكابشن الجاهز</label>
-    <textarea name="caption" maxlength="4000"></textarea>
-    <label>نص التعليق الصوتي</label>
-    <textarea name="voiceover" maxlength="8000"></textarea>
-    <label>تقرير فحص الفريمات وأي قصور</label>
-    <textarea name="report" maxlength="16000"></textarea>
-    <button id="b" type="submit">تسليم الفيديو</button>
+    <button id="b" type="submit">إرسال</button>
   </form>
   <div id="out"></div>
 </main>
 <script>
 const f=document.getElementById('f'),b=document.getElementById('b'),out=document.getElementById('out');
+const k=new URLSearchParams(location.search).get('k')||'';
 f.addEventListener('submit',async(e)=>{
-  e.preventDefault(); b.disabled=true; out.className=''; out.textContent='جارٍ الرفع… قد يأخذ وقتًا حسب حجم الفيديو.';
+  e.preventDefault(); b.disabled=true; out.className=''; out.textContent='جارٍ الرفع…';
   try{
-    const r=await fetch('/api/wakeelak/bridge/upload',{method:'POST',body:new FormData(f)});
-    const d=await r.json().catch(()=>({}));
-    if(r.ok&&d.ok){out.className='ok';out.textContent='تم التسليم بنجاح. رقم التسليم: '+d.delivery.id+' — سيستلمه Muse للمراجعة.';f.reset();}
-    else{out.className='err';out.textContent='فشل الرفع: '+(d.error||('HTTP '+r.status));}
-  }catch(err){out.className='err';out.textContent='فشل الاتصال بالخادم، حاول مرة أخرى.';}
+    const fd=new FormData(f); fd.append('token',k);
+    const r=await fetch('/api/wakeelak/bridge/upload',{method:'POST',body:fd});
+    if(r.ok){out.className='ok';out.textContent='وصل ✓';f.reset();}
+    else{out.className='err';out.textContent='ما وصل، حاول مرة ثانية';}
+  }catch(err){out.className='err';out.textContent='ما وصل، حاول مرة ثانية';}
   b.disabled=false;
 });
 </script>

@@ -28,7 +28,6 @@ export async function POST(req: Request) {
   const report = text(form.get('report'), 16000);
   const video = form.get('video');
   const cover = form.get('cover');
-  if (!tool) return NextResponse.json({ error: 'tool is required' }, { status: 400 });
   if (!(video instanceof File) || video.size === 0) {
     return NextResponse.json({ error: 'video file is required' }, { status: 400 });
   }
