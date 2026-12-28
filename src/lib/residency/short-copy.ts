@@ -43,7 +43,7 @@ export const residencyFeeSummary:LocalizedLines={
 export const residencySupportSummary:LocalizedLines={
   ar:["ناقش المسار المناسب وجاهزية مستنداتك مع مستشار، واعرف نطاق الدعم قبل الاتفاق.","سعر باقتك يثبت في عرض مكتوب. لسنا المركز ولا نضمن الموافقة."],
   en:["Ask an adviser about your route, documents and the support available before you commit.","Your package price is confirmed in a written quotation. We are not the Center and cannot guarantee approval."],
-  zh:["签约前与顾问讨论适合的路径、文件准备和可提供的支持。","套餐价格以书面报价确认。我们不是高级居留中心，也不保证获批。"],
+  zh:["签约前与顾问讨论适合的路径、文件准备和可提供的支持。","套餐价格以书面报价确认。我们陪您备齐材料，最终决定由高级居留中心作出。"],
 };
 
 /** Keep mandated conditions intact, but present detailed checklist clauses in small groups. */
