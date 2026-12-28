@@ -101,7 +101,7 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});return exports;};
  const {services}=load('src/lib/service-catalog.ts'),{guides,serviceGuideLabels,guideLabels}=load('src/lib/service-guides.ts');
  const misa=services.find(s=>s.slug==='misa-license'),guide=guides['misa-license'];
- for(const [lang,article,exception,sequence] of [['ar','المادة السابعة','الأوراق المالية','بعد إشعار اكتمال التسجيل'],['en','Article 7','securities investments','After notification of completed investment registration'],['zh','第7条','证券投资除外','收到投资登记完成通知后']]){
+ for(const [lang,article,exception,sequence] of [['ar','المادة السابعة','الأوراق المالية','بعد إشعار اكتمال التسجيل'],['en','Article 7','securities investments','After notification of completed investment registration'],['zh','第7条','证券投资有其专门路径','收到投资登记完成通知后']]){
   assert(misa.summary[lang].includes(article)&&misa.summary[lang].includes(exception));
   assert(guide.insight[lang].includes(sequence));
   assert(/10/.test(guide.budget[lang])&&/5/.test(guide.budget[lang]));
