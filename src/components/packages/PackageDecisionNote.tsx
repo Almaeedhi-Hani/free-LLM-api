@@ -6,9 +6,9 @@ import {localizedPath} from "@/lib/site-language";
 import {whatsAppServiceInquiry} from "@/lib/whatsapp-contacts";
 
 const copy={
-  ar:{service:"باقات التأسيس",title:"ما الذي يشمله سعر الباقة؟",fee:"الأسعار بالريال السعودي، وهي أتعاب خدماتنا المهنية فقط.",exclude:"الرسوم الحكومية والضرائب ورأس المال وتكاليف الأطراف الأخرى منفصلة.",scope:"نراجع النشاط وصفة المستثمر والموافقات، ونحدد النطاق والأتعاب والدفعات في عرض مكتوب قبل الالتزام.",cta:"استشرنا قبل اختيار الباقة"},
-  en:{service:"company formation packages",title:"What is included in the package price?",fee:"Prices in SAR cover our professional fees only.",exclude:"Government and authority charges, taxes, capital and third-party costs are separate.",scope:"We check activity, investor status and approvals. A written quote confirms scope, fees and payments before you commit.",cta:"Ask an adviser before choosing"},
-  zh:{service:"公司设立套餐",title:"套餐价格包含哪些费用？",fee:"标价以沙特里亚尔计，仅包含我们的专业服务费。",exclude:"政府及主管部门收费、税费、资本金与第三方费用另计。",scope:"我们核对业务、投资者身份和审批要求，并在委托前书面确认范围、费用及付款安排。",cta:"选择套餐前咨询顾问"},
+  ar:{service:"باقات التأسيس",title:"ما الذي يشمله سعر الباقة؟",fee:"الأسعار بالريال السعودي: هذه الباقة بهذا السعر.",exclude:"ما تشمله كل باقة وما تستثنيه مكتوب في نطاقها.",scope:"نراجع النشاط وصفة المستثمر والموافقات، ونحدد الباقة وسعرها والدفعات في عرض مكتوب قبل الالتزام.",cta:"استشرنا قبل اختيار الباقة"},
+  en:{service:"company formation packages",title:"What is included in the package price?",fee:"Prices in SAR: one package, one price.",exclude:"What each package includes and excludes is written in its scope.",scope:"We check activity, investor status and approvals. A written quote confirms the package, its price and payments before you commit.",cta:"Ask an adviser before choosing"},
+  zh:{service:"公司设立套餐",title:"套餐价格包含哪些内容？",fee:"标价以沙特里亚尔计：一个套餐一个价格。",exclude:"每款套餐包含与不包含的项目均在范围中书面列明。",scope:"我们核对业务、投资者身份和审批要求，并在委托前书面确认套餐、价格及付款安排。",cta:"选择套餐前咨询顾问"},
 };
 export function PackageDecisionNote({lang,items,contact}:{lang:PackageLocale;items:EditorialItem[];contact:Parameters<typeof whatsAppServiceInquiry>[0]}) {
   const c=copy[lang];

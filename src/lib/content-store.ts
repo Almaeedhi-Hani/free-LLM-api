@@ -2,6 +2,7 @@ import fs from 'fs';
 import type {AdminReview} from './admin-content-review';
 import { type EditorialItem,type ReviewPreflight } from './editorial-types';
 import path from 'path';
+import { packagePriceDeep } from './package-price-copy';
 import {
   StorageConflictError,
   StorageUnavailableError,
@@ -199,8 +200,8 @@ type PublicReadState={snapshot?:PublicSnapshot;flight?:{source:string;key:string
 const publicGlobal=globalThis as typeof globalThis&{__geoPublicReadV1?:PublicReadState};
 function publicProjection(c:SiteContent):SiteContent{
   return {
-    goldenParagraph:c.goldenParagraph,faqs:c.faqs.slice(),keywords:c.keywords.slice(),
-    drafts:[],editorialItems:c.editorialItems.filter(e=>e.status==='approved'),
+    goldenParagraph:packagePriceDeep(c.goldenParagraph),faqs:packagePriceDeep(c.faqs.slice()),keywords:c.keywords.slice(),
+    drafts:[],editorialItems:packagePriceDeep(c.editorialItems.filter(e=>e.status==='approved')),
     contact:c.contact,agent:{...DEFAULT_CONTENT.agent},cookiePolicy:c.cookiePolicy,
     searchIntegrations:c.searchIntegrations,updatedAt:c.updatedAt,
   };

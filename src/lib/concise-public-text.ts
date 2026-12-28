@@ -42,9 +42,9 @@ const banking = {
  zh: '准备公司、授权签字人和实际受益人资料。要求取决于公司情况和银行政策，开户不保证获批。',
 } as const;
 const fees = {
- ar: 'الأتعاب المهنية منفصلة عن الرسوم الحكومية والضرائب ورأس المال. يعتمد الإجمالي على النشاط ونطاق العمل والمستندات المطلوبة.',
- en: 'Professional fees are separate from government fees, taxes and capital. The total depends on activity, scope and required documents.',
- zh: '专业费用与政府规费、税费和资本金分开。总额取决于业务、服务范围和所需文件。',
+ ar: 'اختر باقتك بسعرها المعلن: 27,000 أو 47,000 أو 77,000–87,000 ريال. يعتمد اختيار الباقة على النشاط ونطاق العمل والمستندات المطلوبة.',
+ en: 'Pick your package at its published price: SAR 27,000, 47,000 or 77,000–87,000. Which package fits depends on activity, scope and required documents.',
+ zh: '按公布价格选择套餐：27,000、47,000或77,000—87,000里亚尔。适合哪款取决于业务、范围和所需文件。',
 } as const;
 
 /** Keep complete statements only: never chop a sentence or present a lead without its conditions. */
@@ -86,7 +86,7 @@ const briefs = {
  formationPlan: {ar:'حدّد النشاط والشكل القانوني والملكية قبل تجهيز المستندات. تحقّق من مسار التسجيل والموافقات الخاصة بالنشاط.',en:'Choose the activity, entity and ownership before preparing paperwork. Confirm the registration route and activity-specific approvals.',zh:'先确定业务、实体形式和所有权，再准备文件，并核实投资登记流程及行业审批要求。'},
  entity: {ar:'الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.',en:'A subsidiary is a separate entity. A branch operates the parent’s business and needs an authenticated resolution and manager consent.',zh:'子公司是独立实体。分支机构开展母公司的业务，须有经认证的决议及经理同意。'},
  ownership: {ar:'قد يُتاح التملك الأجنبي الكامل حسب النشاط. بعض الأنشطة مستثناة أو مقيّدة ولها موافقات خاصة.',en:'Full foreign ownership can be available by activity. Excluded or restricted activities and sector requirements still apply.',zh:'是否可由外资全资持有取决于具体业务。部分业务受限制、排除或须经行业审批。'},
- compare: {ar:'قارن نطاق العمل المكتوب ومسؤولية التقديم. اطلب تفصيل الأتعاب والرسوم الحكومية والتوثيق والترجمة قبل الاتفاق.',en:'Compare written scope, who files the application, and what’s excluded. Ask for itemized professional and third-party costs.',zh:'比较书面服务范围、申请提交责任及不包含的事项；签约前索取专业费用和第三方支出的明细。'},
+ compare: {ar:'قارن سعر الباقة ونطاق العمل المكتوب ومسؤولية التقديم وما المستثنى قبل الاتفاق.',en:'Compare package price, written scope, who files the application, and what is excluded before you agree.',zh:'比较套餐价格、书面服务范围、申请提交责任及不包含的事项。'},
  registrationDocs: {"ar":"ملف التسجيل يعتمد على النشاط وصفة المستثمر. المراجعة المسبقة توضّح المستندات والموافقات التي تنطبق على حالتك.","en":"Registration documents and approvals depend on your activity and investor profile. A readiness review can identify what applies.","zh":"投资登记所需材料和审批因业务与投资者身份而异。申请前的材料审查有助于明确适用要求。"},
  registrationSteps: {"ar":"مسار التسجيل لدى وزارة الاستثمار يعتمد على النشاط وصفة المستثمر. تأسيس الشركة والتراخيص إجراءات مستقلة.","en":"The MISA pathway depends on your activity and investor profile. Incorporation and sector approvals are separate.","zh":"投资部登记路径因业务和投资者身份而异。公司设立和行业审批是独立环节。"},
  registrationWhy: {ar:'التسجيل الاستثماري يسبق مزاولة الاستثمار عند انطباقه. الأوراق المالية الخاضعة لنظام السوق المالية مستثناة.',en:'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.',zh:'适用时须在开展投资前办理登记。受《资本市场法》管辖的证券投资除外。'},

@@ -36,14 +36,14 @@ export function residencyEligibilityLines(product:Product,lang:Locale):readonly 
 }
 
 export const residencyFeeSummary:LocalizedLines={
-  ar:["المقابل الحكومي يُدفع للمركز بعد الموافقة، وليس التكلفة الكاملة.","الاستثمار والعقار والمعالجة والتأمين الطبي وأتعابنا منفصلة. وقد تتغير الشروط والرسوم."],
-  en:["Pay the government product fee to the Center after approval. It is not the total cost.","Investment, property, processing, insurance and our professional fees are separate. Terms and fees can change."],
-  zh:["获批后向中心支付政府产品费，这不是全部费用。","投资、房产、处理、医疗保险及专业服务费另计。条件和费用可能调整。"],
+  ar:["سعر منتج الإقامة يثبت عند الموافقة على الطلب.","اختر باقتك بسعرها المعلن، وقد تتغير الشروط والأسعار."],
+  en:["The residency product price is confirmed when the application is approved.","Pick your package at its published price. Terms and prices can change."],
+  zh:["居留产品价格在申请获批时确定。","按公布价格选择套餐。条件和价格可能调整。"],
 };
 export const residencySupportSummary:LocalizedLines={
-  ar:["ناقش المسار المناسب وجاهزية مستنداتك مع مستشار، واعرف نطاق الدعم قبل الاتفاق.","أتعاب الاستشارة منفصلة. لسنا المركز ولا نضمن الموافقة."],
-  en:["Ask an adviser about your route, documents and the support available before you commit.","Professional fees are separate. We are not the Center and cannot guarantee approval."],
-  zh:["签约前与顾问讨论适合的路径、文件准备和可提供的支持。","专业服务另收费。我们不是高级居留中心，也不保证获批。"],
+  ar:["ناقش المسار المناسب وجاهزية مستنداتك مع مستشار، واعرف نطاق الدعم قبل الاتفاق.","سعر باقتك يثبت في عرض مكتوب. لسنا المركز ولا نضمن الموافقة."],
+  en:["Ask an adviser about your route, documents and the support available before you commit.","Your package price is confirmed in a written quotation. We are not the Center and cannot guarantee approval."],
+  zh:["签约前与顾问讨论适合的路径、文件准备和可提供的支持。","套餐价格以书面报价确认。我们不是高级居留中心，也不保证获批。"],
 };
 
 /** Keep mandated conditions intact, but present detailed checklist clauses in small groups. */
