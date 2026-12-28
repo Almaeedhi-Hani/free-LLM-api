@@ -14,9 +14,9 @@ export default function CinematicHero({lang, consultationHref}: {lang: Locale; c
   const h = heroCopy[lang];
   return (
     <section className="cinematic-hero" aria-labelledby="cinematic-title">
-      <picture className="cinematic-art" aria-hidden="true">
+      <picture className="cinematic-art">
         <source media="(max-width: 760px)" srcSet="/media/riyadh-monochrome-mobile.webp" />
-        <img src="/media/riyadh-monochrome.webp" alt="" width={1600} height={1067} fetchPriority="high" decoding="async" />
+        <img src="/media/riyadh-monochrome.webp" alt={lang==="ar"?"أبراج الرياض، عاصمة المملكة العربية السعودية":lang==="zh"?"沙特阿拉伯首都利雅得的城市建筑":"Riyadh skyline, capital of Saudi Arabia"} width={1600} height={1067} fetchPriority="high" decoding="async" />
       </picture>
       <div className="cinematic-scrim" aria-hidden="true" />
       <div className="cinematic-inner">

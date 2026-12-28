@@ -27,6 +27,8 @@ export default function SiteFooter({lang,contact,whatsappHref}:{lang:Locale;cont
             <div>
               <h2>{t.nav}</h2>
               <a href={localizedPath(lang,"/faq")}>{lang==="ar"?"الأسئلة الشائعة":lang==="zh"?"常见问题":"FAQs"}</a>
+              <a href={localizedPath(lang,"/guides/company-formation-cost")}>{lang==="ar"?"تكلفة تأسيس شركة":lang==="zh"?"设立费用":"Formation cost"}</a>
+              <a href={localizedPath(lang,"/guides/jeddah-company-formation")}>{lang==="ar"?"تأسيس شركة في جدة":lang==="zh"?"在吉达设立公司":"Setting up in Jeddah"}</a>
               <a href={localizedPath(lang,"/packages")}>{lang==="ar"?"الباقات":lang==="zh"?"服务套餐":"Packages"}</a>
               {serviceList.map((s) => (
                 <a

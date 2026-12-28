@@ -1,0 +1,13 @@
+.guide-page{max-width:880px;margin:0 auto;padding:7rem 1.25rem 4rem;line-height:1.9}
+.guide-page h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.25;margin:.5rem 0 1rem}
+.guide-page h2{margin:2.2rem 0 .6rem;font-size:1.5rem}
+.guide-page p,.guide-page li{font-size:1.05rem}
+.guide-lead{font-size:1.2rem!important}
+.guide-table{width:100%;border-collapse:collapse;margin:1rem 0}
+.guide-table th,.guide-table td{border:1px solid #d8d2c2;padding:.7rem;text-align:start}
+.guide-calc{border:1px solid #d8d2c2;border-radius:18px;padding:1.25rem;margin:2rem 0;background:#faf8f1}
+.guide-calc select{display:block;margin-top:.5rem;padding:.7rem;border-radius:10px;width:100%}
+.guide-calc dl div{display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-top:1px solid #e4ddca}
+.guide-links{display:flex;flex-wrap:wrap;gap:.7rem;margin:2rem 0}
+.guide-links a{border:1px solid #163f38;border-radius:999px;padding:.55rem 1rem;text-decoration:none}
+.guide-note{border-inline-start:4px solid #b3924c;padding:.5rem 1rem;background:#fbf7ea}

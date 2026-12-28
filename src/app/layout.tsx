@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: "جسور الاستثمار | Jusur Investment · Saudi Arabia",
   description:
     "جسور الاستثمار — جدة. معلومات موثّقة عن الاستثمار وتأسيس الشركات في السعودية. Jusur Investment, Jeddah: sourced guidance for investing and establishing a business in Saudi Arabia.",
+  icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
   metadataBase: new URL(
     process.env.SITE_URL || "https://free-llm-api-1-didl.onrender.com",
   ),
