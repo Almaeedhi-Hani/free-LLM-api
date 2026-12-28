@@ -5,6 +5,7 @@ import { siteUrl } from "@/lib/site-seo";
 import {getPublicReadContent as getContent} from "@/lib/content-store";
 import {approvedEditorial} from "@/lib/editorial-workflow";
 import {residencyContentReviewedAt} from "@/lib/premium-residency-content";
+import {GAP_LANGS,gapPaths,gapUrl,gapAlternates} from "@/lib/gap-languages";
 export const dynamic = "force-dynamic";
 // The shared public HTML and localized knowledge copy were revised on this date.
 const copyRevision='2026-12-05';
@@ -45,6 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           ar: siteUrl + path,
           en: siteUrl + localizedPath("en", path),
           "zh-Hans": siteUrl + localizedPath("zh", path),
+          ...(gapPaths.includes(path.replace(/^\//,""))?Object.fromEntries(GAP_LANGS.map(l=>[l,gapUrl(l,path.replace(/^\//,""))])):{}),
         },
       },
     })),
@@ -56,5 +58,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hubLocales = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison"));
   const hubLanguages=Object.fromEntries(hubLocales.map(lang=>[lang==="zh"?"zh-Hans":lang,siteUrl+localizedPath(lang,"/insights")]));
   const hubEntries = hubLocales.map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:latest([content.updatedAt]),changeFrequency:"weekly" as const,priority:0.75,alternates:{languages:hubLanguages}}));
-  return [...baseEntries,...hubEntries,...guideEntries];
+  const gapEntries=GAP_LANGS.flatMap(lang=>gapPaths.map(path=>({url:gapUrl(lang,path),lastModified:"2026-12-28",changeFrequency:"weekly" as const,priority:path===""?0.95:0.8,alternates:{languages:gapAlternates(path)}})));
+  return [...baseEntries,...hubEntries,...guideEntries,...gapEntries];
 }

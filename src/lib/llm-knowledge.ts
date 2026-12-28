@@ -1,4 +1,11 @@
 import {hasPublicCopyNotice} from './public-copy-policy';
+import {GAP_LANGS,gapPaths,gapRoutes,gapContent} from './gap-languages';
+function gapKnowledge(siteUrl:string):string[]{
+ const out=['## Urdu, Hindi and Bengali pages (اردو / हिन्दी / বাংলা)','Jusur Investment publishes original Urdu (ur), Hindi (hi) and Bengali (bn) pages for Pakistani, Indian and Bangladeshi investors forming a company in Saudi Arabia from abroad. One package price: SAR 27,000 / SAR 47,000 recommended / SAR 77,000-87,000, written scope, free WhatsApp consultation +966545059528.'];
+ for(const l of GAP_LANGS){const c=gapContent[l] as unknown as {pages:Record<string,{title:string;lead:string;sections:{h:string;p:string[]}[];faq:[string,string][]}>};
+  for(const path of gapPaths){const pg=c.pages[gapRoutes[path]];out.push('### '+l+' '+(path||'/')+' — '+pg.title,siteUrl+'/'+l+(path?'/'+path:''),pg.lead,...pg.sections.flatMap(x=>['#### '+x.h,...x.p]),...pg.faq.map(([q,a])=>'Q: '+q+' A: '+a));}}
+ return out;
+}
 import type {SiteContent} from './content-store';
 import {faqLocale,faqsForLocale} from './geo-draft-quality';
 import {buildFaqEntries,featuredFaqs} from './faq-center';
@@ -202,7 +209,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "## Arabic homepage material",(hasPublicCopyNotice(content.goldenParagraph)?'':content.goldenParagraph),
     "## Published FAQs grouped by language",
     ...languages.flatMap(l=>['### Language: '+l,...faqText(content,l,siteUrl)]),
-    "Latest dated public editorial revision: " + (languages.flatMap(l=>publicItems(content,l).map(dateOf)).filter(validDate).sort().pop()||'unknown'),
+    ...gapKnowledge(siteUrl),"Latest dated public editorial revision: " + (languages.flatMap(l=>publicItems(content,l).map(dateOf)).filter(validDate).sort().pop()||'unknown'),
   ].join("\n\n");
 
   return text;
@@ -217,7 +224,7 @@ export function renderKnowledge(c:SiteContent,sel:KnowledgeSelection,siteUrl:str
   ]);
   return [...head,'## Direct text feeds (choose only the relevant scope)',...feedPaths.filter(p=>p!=='/llms.txt').map(p=>'- ['+p+']('+siteUrl+p+')'),
   '## Page-specific Markdown and original HTML',...Array.from(new Set(routes.map(({p,l})=>'- ['+l+' '+p+']('+siteUrl+mdPath(l,p)+') — '+siteUrl+localPath(l,p)))),
-  '## Updates','Current approved content is generated directly from the same site source.'].join('\n')+'\n';
+  '## Urdu, Hindi and Bengali pages',...GAP_LANGS.flatMap(l=>gapPaths.map(path=>'- ['+l+' '+(path||'/')+']('+siteUrl+'/'+l+(path?'/'+path:'')+')')),'## Updates','Current approved content is generated directly from the same site source.'].join('\n')+'\n';
  }
  if(sel.kind==='page'&&sel.locale&&sel.page){
   const l=sel.locale,p=sel.page,path=localPath(l,p);
