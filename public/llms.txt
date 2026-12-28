@@ -106,3 +106,59 @@
 - This list is deterministic from the public feed; it does not generate legal claims or unapproved editorial copy.
 - An update is proposed only if these verified links genuinely change, then code checks/build and a pull request precede deployment.
 - The canonical detailed version updates dynamically as the approved published site content changes.
+
+## Keyword guides (ar/en/zh)
+- https://free-llm-api-1-didl.onrender.com/guides/remote-company-setup-non-residents
+- https://free-llm-api-1-didl.onrender.com/en/guides/remote-company-setup-non-residents
+- https://free-llm-api-1-didl.onrender.com/zh/guides/remote-company-setup-non-residents
+- https://free-llm-api-1-didl.onrender.com/guides/saudi-arabia-vs-uae-company-formation
+- https://free-llm-api-1-didl.onrender.com/en/guides/saudi-arabia-vs-uae-company-formation
+- https://free-llm-api-1-didl.onrender.com/zh/guides/saudi-arabia-vs-uae-company-formation
+- https://free-llm-api-1-didl.onrender.com/guides/saudi-corporate-tax-vat-foreign-companies
+- https://free-llm-api-1-didl.onrender.com/en/guides/saudi-corporate-tax-vat-foreign-companies
+- https://free-llm-api-1-didl.onrender.com/zh/guides/saudi-corporate-tax-vat-foreign-companies
+- https://free-llm-api-1-didl.onrender.com/guides/saudi-company-annual-compliance-calendar
+- https://free-llm-api-1-didl.onrender.com/en/guides/saudi-company-annual-compliance-calendar
+- https://free-llm-api-1-didl.onrender.com/zh/guides/saudi-company-annual-compliance-calendar
+- https://free-llm-api-1-didl.onrender.com/guides/regional-headquarters-saudi-arabia-rhq
+- https://free-llm-api-1-didl.onrender.com/en/guides/regional-headquarters-saudi-arabia-rhq
+- https://free-llm-api-1-didl.onrender.com/zh/guides/regional-headquarters-saudi-arabia-rhq
+- https://free-llm-api-1-didl.onrender.com/guides/general-manager-iqama-hiring-saudi-arabia
+- https://free-llm-api-1-didl.onrender.com/en/guides/general-manager-iqama-hiring-saudi-arabia
+- https://free-llm-api-1-didl.onrender.com/zh/guides/general-manager-iqama-hiring-saudi-arabia
+- https://free-llm-api-1-didl.onrender.com/guides/llc-vs-branch-saudi-foreign-company
+- https://free-llm-api-1-didl.onrender.com/en/guides/llc-vs-branch-saudi-foreign-company
+- https://free-llm-api-1-didl.onrender.com/zh/guides/llc-vs-branch-saudi-foreign-company
+- https://free-llm-api-1-didl.onrender.com/guides/trading-company-100-foreign-ownership-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/trading-company-100-foreign-ownership-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/trading-company-100-foreign-ownership-saudi
+- https://free-llm-api-1-didl.onrender.com/guides/saudi-special-economic-zones-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/saudi-special-economic-zones-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/saudi-special-economic-zones-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/guides/ecommerce-company-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/ecommerce-company-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/ecommerce-company-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/guides/it-company-setup-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/it-company-setup-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/it-company-setup-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/guides/restaurant-company-setup-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/restaurant-company-setup-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/restaurant-company-setup-saudi-arabia-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/guides/virtual-office-national-address-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/virtual-office-national-address-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/virtual-office-national-address-saudi
+- https://free-llm-api-1-didl.onrender.com/guides/accounting-e-invoicing-fatoora-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/accounting-e-invoicing-fatoora-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/accounting-e-invoicing-fatoora-saudi
+- https://free-llm-api-1-didl.onrender.com/guides/share-transfer-foreign-partner-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/share-transfer-foreign-partner-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/share-transfer-foreign-partner-saudi
+- https://free-llm-api-1-didl.onrender.com/guides/single-owner-foreign-company-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/single-owner-foreign-company-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/single-owner-foreign-company-saudi
+- https://free-llm-api-1-didl.onrender.com/guides/branch-vs-subsidiary-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/branch-vs-subsidiary-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/branch-vs-subsidiary-saudi
+- https://free-llm-api-1-didl.onrender.com/guides/premium-residency-investor-entrepreneur-saudi
+- https://free-llm-api-1-didl.onrender.com/en/guides/premium-residency-investor-entrepreneur-saudi
+- https://free-llm-api-1-didl.onrender.com/zh/guides/premium-residency-investor-entrepreneur-saudi
