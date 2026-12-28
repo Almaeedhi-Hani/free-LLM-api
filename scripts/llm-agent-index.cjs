@@ -45,7 +45,7 @@ function validateFeed(feed){
  const required=[
   'Canonical machine-readable version: '+FEED,
   'This site is an independent private service provider',
-  'Government fees, official charges and taxes are separate',
+  'One package, one price',
   'Do not infer a guaranteed timeline',
   '## Published editorial content',
   'Source URLs:'
@@ -73,8 +73,8 @@ function validateFeed(feed){
   for(const slug of SLUGS)if(!services.includes(SITE+prefix+'/services/'+slug))
     throw Error('Known service missing from '+lang+': '+slug);
   if(offers.length<2)throw Error('No bilingual/trilingual package offers for '+lang);
-  if(!block.includes('Service fee: 27000 SAR')||!block.includes('Service fee: 77000 SAR'))
-   throw Error('Fee/source invariants failed for '+lang);
+  if(!block.includes('Package price: 27000 SAR')||!block.includes('Package price: 77000 SAR'))
+   throw Error('Package price/source invariants failed for '+lang);
   sections[lang]={services,offers};
  }
  const begin=feed.indexOf('## Published editorial content');
@@ -88,7 +88,7 @@ function validateFeed(feed){
 // Markdown aliases instead of committing an unused static file every tick.
 function validateLiveIndex(index,verified){
  if(typeof index!=='string'||index.length<300||index.length>1000000||index.includes('\uFFFD'))throw Error('Dynamic LLM index missing or invalid');
- if(!index.startsWith('# Invest in Saudi — AI knowledge index')||!index.includes('not a government agency')||!index.includes('Professional service fees exclude Saudi government charges'))throw Error('Dynamic index policy missing');
+ if(!index.startsWith('# Invest in Saudi — AI knowledge index')||!index.includes('not a government agency')||!index.includes('Packages at published prices'))throw Error('Dynamic index policy missing');
  const paths=require('../src/lib/llm-discovery.cjs').PATHS.filter(p=>p!=='/llms.txt');
  for(const p of paths)if(!index.split(/\r?\n/).includes('- ['+p+']('+SITE+p+')'))throw Error('Missing dynamic feed '+p);
  const routes=new Map();

@@ -237,25 +237,25 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  const ts=require('typescript'),vm=require('node:vm');const exports={};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
  const bank=exports.guides['corporate-banking'];
- for(const [lang,resident,nonresident,guarantee,fees] of [['ar','للشركة المقيمة','غير المقيمة','لا ضمان','رسوم حكومية'],['en','company resident','non-resident','no guarantee','government fees'],['zh','居民公司','非居民','不保证','政府收费']]){
+ for(const [lang,resident,nonresident,guarantee,fees] of [['ar','للشركة المقيمة','غير المقيمة','لا ضمان','باقتك بسعرها المعلن'],['en','company resident','non-resident','no guarantee','package at its published price'],['zh','居民公司','非居民','不保证','按公布价格选择套餐']]){
   assert(bank.prepare[0][lang].includes(resident));assert(bank.insight[lang].includes(nonresident));
   assert(bank.insight[lang].includes('300.1.3')&&bank.insight[lang].includes('300.2'));
   assert(bank.budget[lang].includes(guarantee)&&bank.budget[lang].includes(fees));
  }
  for(const url of ['https://rulebook.sama.gov.sa/en/30013-resident-companies','https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons','https://rulebook.sama.gov.sa/en/entiresection/3634'])assert(bank.references.some(r=>r.url===url));
- console.log('PASS banking guidance distinguishes resident/non-resident routes, risk-based ownership checks, fee separation and no approval/time guarantees in AR/EN/ZH');
+ console.log('PASS banking guidance distinguishes resident/non-resident routes, risk-based ownership checks, package pricing and no approval/time guarantees in AR/EN/ZH');
 }
 
 {
  const ts=require('typescript'),vm=require('node:vm'),exports={};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
  const misa=exports.guides['misa-license'];
- for(const [lang,portal,fee,bank] of [['ar','إلكترونيًا','أتعاب الاستشارة','دون افتراض'],['en','online','advisory fees','does not guarantee'],['zh','在线提交','咨询服务费','不保证']]){
+ for(const [lang,portal,fee,bank] of [['ar','إلكترونيًا','باقتك بسعرها المعلن','دون افتراض'],['en','online','package at its published price','does not guarantee'],['zh','在线提交','按公布价格选择套餐','不保证']]){
   assert.equal(misa.prepare.length,3);assert(misa.prepare[2][lang].includes(portal));assert(misa.budget[lang].includes(fee));assert(misa.insight[lang].includes(bank));
   assert(misa.budget[lang].includes('10')&&misa.budget[lang].includes('5'));
  }
  for(const url of ['https://misa.gov.sa/activities/e-services/','https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'])assert(misa.references.some(r=>r.url===url));
- console.log('PASS registration application checklist, notification-based fees and non-guaranteed bank preparation in AR/EN/ZH');
+ console.log('PASS registration application checklist, package pricing and non-guaranteed bank preparation in AR/EN/ZH');
 }
 
 {
