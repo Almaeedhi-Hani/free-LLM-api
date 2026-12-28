@@ -32,7 +32,7 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
   const title = intentTitle ?? (service
     ? `${service.title[lang]} ${lang === "ar" ? "في السعودية" : lang === "zh" ? "｜沙特阿拉伯" : "in Saudi Arabia"} | ${copy[lang].brand}`
     : {
-        ar: "تأسيس شركة أجنبية في السعودية | جسور الاستثمار",
+        ar: "تأسيس شركة أجنبية في السعودية من جدة | جسور الاستثمار",
         en: "Foreign Company Formation in Saudi Arabia | Jusur Investment",
         zh: "沙特公司注册与外国投资者服务｜聚桥投资",
       }[lang]);

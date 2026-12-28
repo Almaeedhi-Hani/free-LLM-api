@@ -33,7 +33,7 @@ function latest(values: (string | undefined)[]): string {
 }
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const content = await getContent();
-  const paths = ["/", "/packages", "/faq", ...services.map((s) => `/services/${s.slug}`)];
+  const paths = ["/", "/packages", "/faq", "/guides/company-formation-cost", "/guides/jeddah-company-formation", "/guides/chinese-investor-guide", "/cities/riyadh", "/cities/dammam", "/cities/khobar", "/cities/makkah", "/cities/madinah", "/cities/taif", ...services.map((s) => `/services/${s.slug}`)];
   const baseEntries = paths.flatMap((path) =>
     (["ar", "en", "zh"] as const).map((lang) => ({
       url: siteUrl + localizedPath(lang, path),
