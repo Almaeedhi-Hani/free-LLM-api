@@ -92,8 +92,9 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
       siteName: copy[lang].brand,
       type: "website",
       locale: { ar: "ar_SA", en: "en_US", zh: "zh_CN" }[lang],
+      images: [{url:siteUrl+"/media/riyadh-monochrome.webp",width:1600,height:1067,alt:"Jusur Investment — Saudi Arabia"}],
     },
-    twitter: { card: "summary", title, description },
+    twitter: { card: "summary_large_image", title, description, images: [siteUrl+"/media/riyadh-monochrome.webp"] },
     robots: {
       index: true,
       follow: true,
@@ -109,12 +110,12 @@ export function packageMetadata(lang: "ar" | "en" | "zh"): Metadata {
   const titles = {
     ar: "باقات التأسيس: 27,000 و47,000 و77,000–87,000 ر.س | جسور الاستثمار",
     en: "Formation Packages: SAR 27,000 / 47,000 / 77,000–87,000 | Jusur",
-    zh: "沙特公司注册套餐：27,000、47,000、77,000—87,000里亚尔｜聚桥投资",
+    zh: "沙特公司注册套餐价格：服务费与政府费分开｜聚桥投资",
   };
   const descriptions = {
-    ar: "قارن باقات تأسيس الشركات والتسجيل الاستثماري بأسعارها: الأساسية 27,000 والموصى بها 47,000 والشاملة 77,000–87,000 ريال، وماذا تشمل كل باقة وماذا تستثني.",
-    en: "Compare Saudi company-formation packages by price: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000–87,000 — what each includes and excludes.",
-    zh: "比较设立套餐价格与包含项目：基础档27,000、推荐档47,000、综合档77,000—87,000沙特里亚尔，不做固定人民币换算。",
+    ar: "قارن باقات تأسيس الشركات والتسجيل الاستثماري: ماذا تشمل كل باقة وماذا تستثني، وأتعاب الخدمة منفصلة عن الرسوم الحكومية.",
+    en: "Compare Saudi company-formation packages: what each includes and excludes, with service fees kept separate from government fees.",
+    zh: "比较设立套餐包含与不包含的项目：服务费27,000至87,000沙特里亚尔，政府费用单独列明，不做固定人民币换算。",
   };
   const canonical = siteUrl + path;
   return {
@@ -128,7 +129,8 @@ export function packageMetadata(lang: "ar" | "en" | "zh"): Metadata {
         "x-default": siteUrl + "/packages",
       },
     },
-    openGraph: { title: titles[lang], description: descriptions[lang], url: canonical, type:"website", locale: {ar:"ar_SA",en:"en_US",zh:"zh_CN"}[lang] },
+    openGraph: { title: titles[lang], description: descriptions[lang], url: canonical, type:"website", locale: {ar:"ar_SA",en:"en_US",zh:"zh_CN"}[lang], images: [{url:siteUrl+"/media/riyadh-monochrome.webp",width:1600,height:1067,alt:"Jusur Investment — Saudi Arabia"}] },
+    twitter: { card: "summary_large_image", title: titles[lang], description: descriptions[lang], images: [siteUrl+"/media/riyadh-monochrome.webp"] },
     robots: { index:true, follow:true, "max-snippet": -1 },
   };
 }
