@@ -11,7 +11,7 @@ export const publicServiceBrief: Record<string, Brief> = {
     ],
     insight:[
       {ar:"بعد إشعار اكتمال التسجيل الاستثماري، تابع السجل التجاري وتراخيص النشاط. تختلف الشروط لحامل الإقامة المميزة ورائد الأعمال.",en:"After completed investment registration, proceed with commercial registration and relevant licences. Premium Residency holders and entrepreneurs have separate routes.",zh:"收到投资登记完成通知后办理商业登记及行业许可。高级居留持有人与创业者适用不同途径。"},
-      {ar:"ابدأ تجهيز الحساب البنكي للشركة حسب متطلبات البنك؛ التسجيل لا يضمن فتح الحساب.",en:"Start corporate bank account preparation with your bank. Registration does not guarantee account opening.",zh:"另按银行要求准备企业银行开户资料；投资登记不保证开户。"},
+      {ar:"ابدأ تجهيز الحساب البنكي للشركة حسب متطلبات البنك؛ قرار فتح الحساب للبنك، ونجهّز ملفك بأقوى صورة.",en:"Start corporate bank account preparation with your bank. The bank makes the account-opening decision, and we prepare your file at its strongest.",zh:"另按银行要求准备企业银行开户资料；开户由银行决定，我们为您备齐最有力的材料。"},
     ],
     budget:[
       {ar:"اختر باقتك بسعرها المعلن: 27,000 أو 47,000 أو 77,000–87,000 ريال، ونطاقها مكتوب قبل الالتزام.",en:"Pick your package at its published price: SAR 27,000, 47,000 or 77,000–87,000, scope in writing before commitment.",zh:"按公布价格选择套餐：27,000、47,000或77,000—87,000里亚尔，范围在委托前书面确认。"},
