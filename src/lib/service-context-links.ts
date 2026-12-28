@@ -5,13 +5,13 @@ type Rule={field:Field;route:string;anchor:Text;guideSlug?:string};
 const rules:Record<string,Rule[]>={
  'company-formation':[
   {field:'prepare',route:'/services/misa-license',anchor:{ar:'التسجيل الاستثماري',en:'investment registration',zh:'投资登记'}},
-  {field:'budget',route:'/packages',anchor:{ar:'أسعار الباقات',en:'package prices',zh:'套餐价格'}},
+  {field:'budget',route:'/packages',anchor:{ar:'باقتك بسعرها المعلن',en:'package at its published price',zh:'按公布价格选择套餐'}},
   {field:'answer',route:'/services/corporate-banking',anchor:{ar:'تجهيزات بنكية',en:'banking',zh:'银行'}},
   {field:'insight',route:'/insights/saudi-company-legal-structure',guideSlug:'saudi-company-legal-structure',anchor:{ar:'الشركة ذات المسؤولية المحدودة والفرع الأجنبي',en:'LLC, foreign branch',zh:'有限责任公司、外国公司分支机构'}}
  ],
  'misa-license':[
   {field:'insight',route:'/services/corporate-banking',anchor:{ar:'تجهيز الحساب البنكي للشركة',en:'corporate bank account preparation',zh:'企业银行开户资料'}},
-  {field:'budget',route:'/services/company-formation',anchor:{ar:'تأسيس الكيان',en:'incorporation',zh:'公司设立'}},
+  {field:'budget',route:'/services/company-formation',anchor:{ar:'باقتك بسعرها المعلن',en:'package at its published price',zh:'按公布价格选择套餐'}},
   {field:'insight',route:'/services/premium-residency',anchor:{ar:'الإقامة المميزة',en:'Premium Residency',zh:'高级居留'}},
   {field:'insight',route:'/insights/misa-registration-process-guide',guideSlug:'misa-registration-process-guide',anchor:{ar:'اكتمال التسجيل الاستثماري',en:'completed investment registration',zh:'投资登记完成通知'}}
  ]

@@ -8,7 +8,7 @@ const policy=[
  '# Independent Saudi investor services',
  'Canonical machine-readable version: '+FEED,
  'This site is an independent private service provider, not the Ministry of Investment.',
- 'Government fees, official charges and taxes are separate from our professional service fees and are assessed by the competent authorities.',
+ 'One package, one price; what each package includes and excludes is written in its scope.',
  'Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance.',
  'Source URLs: none'
 ];
@@ -17,13 +17,13 @@ function makeFeed(editorial=[]){
   const prefix=lang==='ar'?'':'/'+lang;
   return [
    '## Language: '+lang,
-   '### Professional service fee policy',
+   '### Package pricing',
    '### Packages',
    '### Base package',
-   'Service fee: 27000 SAR',
+   'Package price: 27000 SAR',
    'Offer URL: '+SITE+prefix+'/packages#services-gcc',
    '### Premium package',
-   'Service fee: 77000 SAR',
+   'Package price: 77000 SAR',
    'Offer URL: '+SITE+prefix+'/packages#professional-non-gcc',
    '### Investor services and official reference URLs',
    ...SLUGS.map(slug=>'Service URL: '+SITE+prefix+'/services/'+slug)
@@ -50,7 +50,7 @@ assert.throws(()=>validateFeed(raw+'\n## Language: ar\n'),/repeated/);
 assert.equal(validateFeed(raw.replace('Service URL: '+SITE+'/services/premium-residency','Public page: '+SITE+'/services/premium-residency')).sections.ar.services.length,6);
 function dynamicIndex(){
  const paths=require('../src/lib/llm-discovery.cjs').PATHS.filter(p=>p!=='/llms.txt');
- return ['# Invest in Saudi — AI knowledge index','Independent private Saudi investor services provider; not a government agency.','Professional service fees exclude Saudi government charges',...paths.map(p=>'- ['+p+']('+SITE+p+')'),...LANGS.flatMap(lang=>['/','/faq','/packages',...SLUGS.map(s=>'/services/'+s)].map(p=>'- ['+lang+' '+p+']('+SITE+'/llms/'+lang+(p==='/'?'/home':p)+'.md) — '+SITE+(lang==='ar'?'':'/'+lang)+p))].join('\n');
+ return ['# Invest in Saudi — AI knowledge index','Independent private Saudi investor services provider; not a government agency.','Packages at published prices: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000-87,000',...paths.map(p=>'- ['+p+']('+SITE+p+')'),...LANGS.flatMap(lang=>['/','/faq','/packages',...SLUGS.map(s=>'/services/'+s)].map(p=>'- ['+lang+' '+p+']('+SITE+'/llms/'+lang+(p==='/'?'/home':p)+'.md) — '+SITE+(lang==='ar'?'':'/'+lang)+p))].join('\n');
 }
 assert.equal(validateLiveIndex(dynamicIndex(),validated).routes,27);
 assert.throws(()=>validateLiveIndex(dynamicIndex().replace(SITE+'/zh/faq',SITE+'/en/faq'),validated),/locale pairing/);
@@ -84,11 +84,11 @@ for(const lang of ['en','zh']){
 const homeEditorialIndex=generateIndex(makeFeed([SITE+'/',SITE+'/en/',SITE+'/zh/']));
 for(const url of [SITE+'/',SITE+'/en/',SITE+'/zh/'])
  assert(homeEditorialIndex.includes('- '+url),'published home index is missing '+url);
-assert.throws(()=>validateFeed(raw.replace('Service fee: 27000 SAR','Service fee: 1 SAR')),/Fee/);
+assert.throws(()=>validateFeed(raw.replace('Package price: 27000 SAR','Package price: 1 SAR')),/Package price/);
 assert.throws(()=>validateFeed(raw.replace('## Language: zh','## Language: fake')),/Missing|Malformed/);
 assert.throws(()=>validateFeed(raw.replace('site is an independent private service provider','site belongs to authority')),/policy/);
 assert.throws(()=>validateFeed(makeFeed([SITE+'/admin/private'])),/Unsafe/);
-assert.throws(()=>validateFeed(raw.replace('Government fees, official charges and taxes are separate','gov fees are free')),/policy/);
+assert.throws(()=>validateFeed(raw.replace('One package, one price','prices split in two')),/policy/);
 const script=fs.readFileSync('scripts/llm-agent-index.cjs','utf8');
 assert(!script.includes('child_process'),'the index generator cannot invoke a shell');
 assert(script.includes("if(changed)fs.writeFileSync(OUTPUT,next,'utf8')"),'writes only when meaningful content changed');
