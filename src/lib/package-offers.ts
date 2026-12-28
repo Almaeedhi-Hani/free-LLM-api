@@ -30,7 +30,7 @@ export const packageGroups: PackageGroup[] = [
       "zh": "贸易类投资"
     },
     "description": {
-      "ar": "لأنشطة التجارة والاستيراد والجملة بحسب متطلبات النشاط وقيود الملكية والتراخيص.",
+      "ar": "لأنشطة التجارة والاستيراد والجملة بحسب متطلبات النشاط وضوابط الملكية والتراخيص.",
       "en": "For trading, wholesale and import activities, subject to activity-specific ownership and licensing rules.",
       "zh": "适用于贸易、批发及进口业务，须符合具体行业和所有权要求。"
     }
@@ -93,7 +93,7 @@ export const packageOffers: PackageOffer[] = [
       "zh": "投资者身份证明、拟开展业务及股东资料。"
     },
     "exclusions": {
-      "ar": "نطاق الباقة لا يشمل التراخيص القطاعية أو الإقامة.",
+      "ar": "التراخيص القطاعية أو الإقامة تُرتّب بشكل مستقل حسب حالتك، ونطاق باقتك مكتوب بوضوح قبل أي التزام.",
       "en": "Package scope excludes sector licences and residency.",
       "zh": "套餐范围不含行业许可及居留手续。"
     },
@@ -143,7 +143,7 @@ export const packageOffers: PackageOffer[] = [
     },
     "exclusions": {
       "ar": "رسوم الإقامة وأي تجديد أو موافقات إضافية خارج هذه الباقة.",
-      "en": "Residency fees, renewals and additional approvals are not included.",
+      "en": "Residency fees, renewals and additional approvals are arranged separately to suit your case; your package scope is in writing before any commitment.",
       "zh": "不含居留费用、续期及其他审批费用。"
     },
     "installments": 2
@@ -289,7 +289,7 @@ export const packageOffers: PackageOffer[] = [
       "zh": "拟开展业务、境外登记和股权结构。"
     },
     "exclusions": {
-      "ar": "نطاق الباقة لا يشمل تراخيص الاستيراد القطاعية أو الجمارك.",
+      "ar": "تراخيص الاستيراد القطاعية أو الجمارك تُرتّب بشكل مستقل حسب حالتك، ونطاق باقتك مكتوب بوضوح قبل أي التزام.",
       "en": "Package scope excludes sector import licences and customs.",
       "zh": "套餐范围不含行业进口许可与海关事项。"
     },
@@ -338,7 +338,7 @@ export const packageOffers: PackageOffer[] = [
       "zh": "现有许可、拟新增业务及股权资料。"
     },
     "exclusions": {
-      "ar": "نطاق الباقة لا يشمل التصاريح الاستثنائية أو تجهيزات التشغيل.",
+      "ar": "التصاريح الاستثنائية أو تجهيزات التشغيل تُرتّب بشكل مستقل حسب حالتك، ونطاق باقتك مكتوب بوضوح قبل أي التزام.",
       "en": "Package scope excludes exceptional permits and operational setup.",
       "zh": "套餐范围不含特殊许可与运营筹备。"
     },
@@ -387,7 +387,7 @@ export const packageOffers: PackageOffer[] = [
       "zh": "股权结构、业务、境外资料及资本信息。"
     },
     "exclusions": {
-      "ar": "نطاق الباقة لا يشمل رأس المال المطلوب أو الخدمات الخارجية.",
+      "ar": "رأس المال المطلوب أو الخدمات الخارجية تُرتّب بشكل مستقل حسب حالتك، ونطاق باقتك مكتوب بوضوح قبل أي التزام.",
       "en": "Package scope excludes required capital and outsourced services.",
       "zh": "套餐范围不含所需资本金与外包服务。"
     },
@@ -437,7 +437,7 @@ export const packageOffers: PackageOffer[] = [
     },
     "exclusions": {
       "ar": "رسوم الترخيص المهني والعضويات والاختبارات الخارجية غير مشمولة.",
-      "en": "Professional licensing, memberships and examinations are excluded.",
+      "en": "Professional licensing, memberships and examinations are arranged separately to suit your case.",
       "zh": "不含专业许可、会员费及考试费用。"
     },
     "installments": 2
@@ -485,7 +485,7 @@ export const packageOffers: PackageOffer[] = [
       "zh": "现有许可、新服务及合伙人结构。"
     },
     "exclusions": {
-      "ar": "نطاق الباقة لا يشمل الاعتماد المهني الجديد أو الاختبارات.",
+      "ar": "الاعتماد المهني الجديد أو الاختبارات تُرتّب بشكل مستقل حسب حالتك، ونطاق باقتك مكتوب بوضوح قبل أي التزام.",
       "en": "Package scope excludes new accreditations and exams.",
       "zh": "套餐范围不含新增资格认证或考试事项。"
     },
@@ -534,7 +534,7 @@ export const packageOffers: PackageOffer[] = [
       "zh": "专业领域、资质、股东国籍及预算。"
     },
     "exclusions": {
-      "ar": "نطاق الباقة لا يشمل رأس المال أو الاعتماد أو الموارد التشغيلية.",
+      "ar": "رأس المال أو الاعتماد أو الموارد التشغيلية تُرتّب بشكل مستقل حسب حالتك، ونطاق باقتك مكتوب بوضوح قبل أي التزام.",
       "en": "Package scope excludes capital, accreditation and operational resources.",
       "zh": "套餐范围不含资本金、认证及运营成本。"
     },

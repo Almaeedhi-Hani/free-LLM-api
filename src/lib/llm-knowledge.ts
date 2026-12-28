@@ -156,7 +156,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "Decision context: " + offer.pitch[lang],
     "Services: " + offer.features.map(f=>f[lang]).join("; "),
     "What to prepare: " + offer.requirements[lang],
-    "Not included: " + offer.exclusions[lang],
+    "Arranged separately: " + offer.exclusions[lang],
     "Offer URL: " + siteUrl + (lang==="ar"?"":"/"+lang) + "/packages#" + offer.slug,
   ].join("\n")));
   const text = [

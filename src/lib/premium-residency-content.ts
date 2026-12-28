@@ -164,9 +164,9 @@ export const benefits = [
     "zh": "可在私营部门工作，但须遵守仅限沙特公民从事的职业规定。"
   },
   {
-    "ar": "ممارسة الأعمال وتملك العقار أو الانتفاع به ضمن الأنظمة والقيود المطبقة.",
-    "en": "Business and property rights subject to applicable laws and restrictions.",
-    "zh": "依照相关法律及限制开展商业活动、持有或使用房产。"
+    "ar": "ممارسة الأعمال وتملك العقار أو الانتفاع به ضمن الأنظمة والأنظمة المطبقة.",
+    "en": "Business and property rights subject to applicable laws and specific requirements.",
+    "zh": "依照相关法律开展商业活动、持有或使用房产。"
   },
   {
     "ar": "الإعفاء من المقابل المالي المقرر على الوافدين والمرافقين وفق النظام.",
@@ -208,8 +208,8 @@ export const steps = [
     "zh": "选择符合资格条件的产品。"
   },
   {
-    "ar": "يمكن لمستشارنا مراجعة وضعك، ومقارنة فئات الإقامة المناسبة، وتحديد الوثائق الناقصة قبل تقديم الطلب للمركز. تظل رسوم المعالجة المطبقة مستحقة.",
-    "en": "An adviser can review your circumstances, compare relevant residency categories, and identify missing documents before you apply to the Center. Any applicable processing fee still applies.",
+    "ar": "يمكن لمستشارنا مراجعة وضعك، ومقارنة فئات الإقامة المناسبة، وتحديد الوثائق المتبقية قبل تقديم الطلب للمركز. تظل رسوم المعالجة المطبقة مستحقة.",
+    "en": "An adviser can review your circumstances, compare relevant residency categories, and identify the remaining documents before you apply to the Center. Any applicable processing fee still applies.",
     "zh": "在向高级居留中心提交申请前，我们的顾问可审查您的情况、比较相关居留类别，并指出还需准备的材料。如有适用的申请处理费，仍须缴纳。"
   },
   {
@@ -245,7 +245,7 @@ export const faqs = [
     "a": {
       "ar": "لا. سعر منتج الإقامة سعر المنتج نفسه، والاستثمار أو العقار مسار مستقل تختاره بحسب المنتج.",
       "en": "No. The residency product price is the price of the product itself; investment or property is a separate route you choose by product.",
-      "zh": "不包含。居留产品价格即产品本身的价格；投资或房产是按产品选择的独立路径。"
+      "zh": "居留产品价格即产品本身的价格；投资或房产是按产品选择的独立路径。"
     }
   },
   {
@@ -268,8 +268,8 @@ export const faqs = [
     },
     "a": {
       "ar": "يمكن شمول أفراد الأسرة المؤهلين وفق تعريف الأسرة والضوابط الرسمية، بما فيها شروط الإعالة والعمر والعمل للوالدين.",
-      "en": "Eligible family members may be covered under the official family definition and conditions, including dependency, age and parental employment restrictions.",
-      "zh": "符合官方家庭定义及条件的家属可以纳入，包括受抚养、年龄及父母就业限制。"
+      "en": "Eligible family members may be covered under the official family definition and conditions, including dependency, age and parental employment specific requirements.",
+      "zh": "符合官方家庭定义及条件的家属可以纳入，包括受抚养、年龄及父母就业条件。"
     }
   },
   {
@@ -293,7 +293,7 @@ export const faqs = [
     "a": {
       "ar": "لا. يمكن مناقشة احتياجك ونطاق الدعم قبل التعاقد؛ الموافقة من اختصاص المركز.",
       "en": "No. We can discuss your needs and the scope of support before engagement; approval rests with the Center.",
-      "zh": "不保证。可在签约前讨论您的需求及支持范围，审批由中心负责。"
+      "zh": "由主管部门决定。可在签约前讨论您的需求及支持范围，审批由中心负责。"
     }
   }
 ];
@@ -386,7 +386,7 @@ export const labels = {
   "supportBody": {
     "ar": "تواصل معنا لمناقشة المنتج الأنسب لحالتك، ومراجعة جاهزية المستندات وتحديد باقتك وسعرها قبل الاتفاق. لا نمثل مركز الإقامة المميزة ولا نضمن الموافقة.",
     "en": "Contact us to discuss the appropriate product, document readiness and your package and its price before agreeing on an engagement. We are not the Premium Residency Center and do not guarantee approval.",
-    "zh": "联系我们讨论适合您的产品、材料准备情况，以及您的套餐与价格，签约前确认。我们并非高级居留中心，也不保证审批通过。"
+    "zh": "联系我们讨论适合您的产品、材料准备情况，以及您的套餐与价格，签约前确认。我们并非高级居留中心，也由主管部门决定审批通过。"
   },
   "cta": {
     "ar": "استفسر عن أهليتك",
@@ -498,7 +498,7 @@ export const productReadiness:Record<string,Readiness>={
    {ar:'البيع على الخارطة: وحدة سكنية واحدة بقيمة 4,000,000 ريال على الأقل من مطور معتمد، وسداد الأكبر من 1,000,000 ريال أو 10%، دون تمويل عقاري أو رهن.',en:'Off-plan: one residential unit worth at least SAR 4,000,000 from an approved developer, with the greater of SAR 1,000,000 or 10% paid, without mortgage financing or pledge.',zh:'期房：从获认可开发商购买一套至少4,000,000里亚尔的住宅，已付款达到1,000,000里亚尔或10%中的较高者，不得使用按揭融资或抵押。'}
   ],
   prepare:[{ar:'راجع صك الملكية أو وثيقة الانتفاع والتقييم العقاري وحالة الرهن؛ وللبيع على الخارطة جهّز العقد وإيصالات السداد وتحقق من اعتماد المطور.',en:'Review title or usufruct records, property valuation and encumbrance status. For off-plan purchases, prepare the agreement and payment evidence and verify developer approval.',zh:'核对产权或用益权文件、房产估值及抵押状态；期房需准备购房合同和付款凭证，并核实开发商认可资质。'}],
-  check:{ar:'الإقامة مرتبطة باستمرار الشروط العقارية، ويخضع البيع أو إنهاء الانتفاع لضوابط الاستبدال والمهل.',en:'Residence is tied to continued property eligibility; sale or ending usufruct is subject to replacement rules and deadlines.',zh:'居留取决于持续满足房产条件；出售或终止用益权受置换规则及期限限制。'}
+  check:{ar:'الإقامة مرتبطة باستمرار الشروط العقارية، ويخضع البيع أو إنهاء الانتفاع لضوابط الاستبدال والمهل.',en:'Residence is tied to continued property eligibility; sale or ending usufruct is subject to replacement rules and deadlines.',zh:'居留取决于持续满足房产条件；出售或终止用益权适用置换规则及期限。'}
  },
  exceptional:{
   criteria:[

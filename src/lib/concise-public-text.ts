@@ -15,10 +15,10 @@ export const consultationPath = {ar: '/#contact', en: '/en#contact', zh: '/zh#co
 const limit = {ar: 140, en: 144, zh: 59} as const;
 const lengths = (value: string) => Array.from(value).length;
 const clean = (value: string) => value.trim().replace(/\s+/g, ' ');
-const condition = /\d|[%٪]|\b(?:except|unless|only|if|not|cannot|without|varies|depends|approval|subject to|may|however|eligib)\b|(?:إلا|حسب|بحسب|باستثناء|شريطة|بشرط|عند|تختلف|لا |قد |يعتمد|الموافقات)|(?:除外|但|如果|须|视|不|审批|批准|可能|取决于)/i;
+const condition = /\d|[%٪]|\b(?:except|unless|only|if|not|cannot|without|varies|depends|approval|subject to|may|however|eligib)\b|(?:إلا|حسب|بحسب|باستثناء|شريطة|بشرط|عند|تختلف|لا |قد |يعتمد|الموافقات)|(?:有其专门路径|但|如果|须|视|不|审批|批准|可能|取决于)/i;
 const sensitiveOldCopy = /\bSAGIA\b|الهيئة العامة للاستثمار|沙特投资总局|沙特商业注册局/i;
 const registrationRenewal = /(?:تجديد|تحديث سنوي|renew|annual update|续期|续办|年度更新)/i;
-const registrationRejection = /(?:رفض|مرفوض|أخطاء|أخطاء|rejection|reject|mistakes|被拒|拒绝|常见错误)/i;
+const registrationRejection = /(?:رفض|مرفوض|أخطاء|أخطاء|rejection|reject|mistakes|被拒|拒绝|关键要点)/i;
 const registrationDifference = /(?:الفرق|بدل|مقابل|different|difference|instead of|区别|差异|取代)/i;
 const registrationWhen = /(?:متى|هل يجب|هل يحتاج|لماذا|when does|do foreign investors need|why does|何时|是否需要|为什么)/i;
 const officialSite = /(?:المصدر الرسمي|موقع رسمي|تحقق.{0,22}موقع|official (?:website|source|government)|verify.{0,20}website|官方来源|政府网站)/i;
@@ -37,9 +37,9 @@ const registrationAnswer = {
  zh: '请查阅沙特投资部的投资登记流程。所需文件和额外审批取决于业务和投资者身份。',
 } as const;
 const banking = {
- ar: 'جهّز وثائق الشركة والمفوّضين والمستفيد الحقيقي. تختلف المتطلبات حسب وضع الشركة وسياسة البنك، ولا يُضمن فتح الحساب.',
- en: 'Prepare company, signatory and beneficial ownership records. Requirements depend on company status and the bank; approval is not guaranteed.',
- zh: '准备公司、授权签字人和实际受益人资料。要求取决于公司情况和银行政策，开户不保证获批。',
+ ar: 'جهّز وثائق الشركة والمفوّضين والمستفيد الحقيقي. تختلف المتطلبات حسب وضع الشركة وسياسة البنك، وقرار فتح الحساب للبنك، ونجهّز ملفك بأقوى صورة.',
+ en: 'Prepare company, signatory and beneficial ownership records. Requirements depend on company status and the bank; the bank decides, and we prepare your file at its strongest.',
+ zh: '准备公司、授权签字人和实际受益人资料。要求取决于公司情况和银行政策，开户由银行决定，我们为您备齐最有力的材料。',
 } as const;
 const fees = {
  ar: 'اختر باقتك بسعرها المعلن: 27,000 أو 47,000 أو 77,000–87,000 ريال. يعتمد اختيار الباقة على النشاط ونطاق العمل والمستندات المطلوبة.',
@@ -85,20 +85,20 @@ const briefs = {
  formationDocs: {ar:'جهّز بيانات النشاط والشركاء والإدارة والعنوان وعقد التأسيس، وشهادة التسجيل والموافقات عند انطباقها.',en:'Prepare activity, shareholder, management and address details, constitutional documents, and applicable registration and approvals.',zh:'准备业务、股东、管理层及地址资料和公司章程，并按适用要求提供投资登记证及审批文件。'},
  formationPlan: {ar:'حدّد النشاط والشكل القانوني والملكية قبل تجهيز المستندات. تحقّق من مسار التسجيل والموافقات الخاصة بالنشاط.',en:'Choose the activity, entity and ownership before preparing paperwork. Confirm the registration route and activity-specific approvals.',zh:'先确定业务、实体形式和所有权，再准备文件，并核实投资登记流程及行业审批要求。'},
  entity: {ar:'الشركة التابعة كيان مستقل. الفرع يمارس نشاط الشركة الأم ويحتاج قرارًا مصدّقًا وموافقة المدير.',en:'A subsidiary is a separate entity. A branch operates the parent’s business and needs an authenticated resolution and manager consent.',zh:'子公司是独立实体。分支机构开展母公司的业务，须有经认证的决议及经理同意。'},
- ownership: {ar:'قد يُتاح التملك الأجنبي الكامل حسب النشاط. بعض الأنشطة مستثناة أو مقيّدة ولها موافقات خاصة.',en:'Full foreign ownership can be available by activity. Excluded or restricted activities and sector requirements still apply.',zh:'是否可由外资全资持有取决于具体业务。部分业务受限制、排除或须经行业审批。'},
- compare: {ar:'قارن سعر الباقة ونطاق العمل المكتوب ومسؤولية التقديم وما المستثنى قبل الاتفاق.',en:'Compare package price, written scope, who files the application, and what is excluded before you agree.',zh:'比较套餐价格、书面服务范围、申请提交责任及不包含的事项。'},
+ ownership: {ar:'التملك الأجنبي الكامل متاح لأنشطة كثيرة، ولكل نشاط مساره الواضح وموافقاته الخاصة. نفحص نشاطك ونؤكد مسارك قبل أي التزام.',en:'Full foreign ownership is available for many activities, and every activity has a clear route with its specific approvals. We check your activity and confirm your route before any commitment.',zh:'许多业务可由外资全资持有，各类业务均有清晰路径与专项审批。我们先核查您的业务，在委托前确认路径。'},
+ compare: {ar:'اختر باقتك بسعرها ونطاقها المكتوب بندًا بندًا، ونرافقك خطوة بخطوة حتى اكتمال ملفك.',en:'Choose your package by its price and written scope, item by item, and we guide you step by step until your file is complete.',zh:'按价格与书面范围逐项选择套餐，我们全程陪伴直至材料备齐。'},
  registrationDocs: {"ar":"ملف التسجيل يعتمد على النشاط وصفة المستثمر. المراجعة المسبقة توضّح المستندات والموافقات التي تنطبق على حالتك.","en":"Registration documents and approvals depend on your activity and investor profile. A readiness review can identify what applies.","zh":"投资登记所需材料和审批因业务与投资者身份而异。申请前的材料审查有助于明确适用要求。"},
  registrationSteps: {"ar":"مسار التسجيل لدى وزارة الاستثمار يعتمد على النشاط وصفة المستثمر. تأسيس الشركة والتراخيص إجراءات مستقلة.","en":"The MISA pathway depends on your activity and investor profile. Incorporation and sector approvals are separate.","zh":"投资部登记路径因业务和投资者身份而异。公司设立和行业审批是独立环节。"},
- registrationWhy: {ar:'التسجيل الاستثماري يسبق مزاولة الاستثمار عند انطباقه. الأوراق المالية الخاضعة لنظام السوق المالية مستثناة.',en:'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law are excluded.',zh:'适用时须在开展投资前办理登记。受《资本市场法》管辖的证券投资除外。'},
+ registrationWhy: {ar:'التسجيل الاستثماري يسبق مزاولة الاستثمار عند انطباقه. للأوراق المالية الخاضعة لنظام السوق المالية مسارها الخاص.',en:'Investment registration comes before investing when applicable. Securities governed by the Capital Market Law follow their own clear route.',zh:'适用时须在开展投资前办理登记。受《资本市场法》管辖的证券投资有其专门路径。'},
  registrationDifference: {ar:'التسجيل الاستثماري لدى وزارة الاستثمار خطوة مستقلة عن السجل التجاري، الذي يصدر بعد إجراءات تأسيس الشركة.',en:'MISA investment registration is separate from commercial registration, which follows the incorporation process.',zh:'投资部的投资登记与商业登记不同；商业登记在完成公司设立手续后取得。'},
  registrationRenewal: {"ar":"التحديث السنوي لدى وزارة الاستثمار يخص تسجيلًا قائمًا. تبدأ مراجعة ملفك بتحديد ما تغيّر في بيانات المنشأة وما يلزم تحديثه.","en":"MISA’s annual update applies to existing registrations. A readiness review can identify which company details need updating.","zh":"投资部年度更新适用于已有登记。审查现有登记资料，有助于明确企业信息中需要更新的内容。"},
- registrationRejection: {ar:'طابق بيانات النشاط والملكية مع المستندات، وتحقّق من المطلوب لكل مسار. للطلب المرفوض، ابدأ بملاحظة الجهة في المنصة.',en:'Check that activity and ownership match the supporting documents. If rejected, start with the authority’s note in the portal.',zh:'核对业务和所有权信息是否与支持文件一致。申请被拒时，先查看主管部门在平台中的说明。'},
+ registrationRejection: {ar:'طابق بيانات النشاط والملكية مع المستندات، وتحقّق من المطلوب لكل مسار. لاستكمال الطلب، ابدأ بملاحظة الجهة في المنصة ونكمل معك الخطوة التالية.',en:'Check that activity and ownership match the supporting documents. To complete your application, start with the authority’s note in the portal and we take the next step with you.',zh:'核对业务和所有权信息是否与支持文件一致。补齐材料时，先查看主管部门在平台中的说明，我们陪您完成下一步。'},
  officialSite: {ar:'ابدأ من موقع وزارة الاستثمار الرسمي وقارن الرابط والمستندات بالمنشور هناك، لا بملخصات الأطراف الأخرى.',en:'Start from the Ministry of Investment’s official website. Verify links and requirements there rather than relying on third-party summaries.',zh:'从沙特投资部官方网站进入，并在那里确认链接和要求，不要仅依赖第三方摘要。'},
- registrationCheck: {"ar":"تتحدد جاهزية الملف بحسب النشاط وصفة المستثمر والموافقات اللازمة. المراجعة المسبقة تبيّن ما ينقص ملفك.","en":"A readiness review can identify gaps in your documents and any approvals that depend on your activity and investor profile.","zh":"申请前审查有助于找出材料缺项，并明确业务和投资者身份所对应的审批要求。"},
+ registrationCheck: {"ar":"تتحدد جاهزية الملف بحسب النشاط وصفة المستثمر والموافقات اللازمة. المراجعة المسبقة تبيّن ما يكمّل ملفك.","en":"A readiness review can identify what completes your documents and any approvals that depend on your activity and investor profile.","zh":"申请前审查有助于明确待补齐材料，并明确业务和投资者身份所对应的审批要求。"},
  inPerson: {ar:'يعتمد الحضور على سياسة البنك والتحقق من المفوّضين. اسأل البنك عن خيارات التحقق قبل تحديد موعدك.',en:'Whether you must attend depends on the bank’s signatory checks. Ask the bank how it verifies identities before booking.',zh:'是否需要到场取决于银行对授权签字人的核验要求。预约前向银行确认可用的核验方式。'},
  nonResident: {ar:'قد ينطبق مسار خاص على شركة غير مقيمة لديها عقد أو مشروع سعودي. راجع البنك لمتطلبات الأهلية والمستندات.',en:'A non-resident company with a Saudi contract or project may have a specific route. Confirm eligibility and documents with the bank.',zh:'持有沙特合同或项目的非居民公司可能有特定开户路径。请向银行确认资格及文件。'},
  timing: {ar:'المدة تختلف حسب الجهة والنشاط واكتمال الملف. تحقّق من المدة الرسمية لمسارك قبل الالتزام بموعد.',en:'Timing depends on the authority, activity and completeness of the application. Check the official timeframe for your route.',zh:'办理时间取决于主管部门、业务和申请材料是否齐全。请核对适用流程的官方办理时间。'},
- residency: {ar:'للإقامة المميزة منتجات بشروط مختلفة. راجع شروط المنتج المناسب لك؛ الاستثمار أو تأسيس الشركة لا يضمن الأهلية.',en:'Premium Residency has several products with different conditions. Investing or forming a company does not guarantee eligibility.',zh:'高级居留有多类产品，条件各异。投资或设立公司不保证符合资格，请核实适用产品的要求。'},
+ residency: {ar:'للإقامة المميزة منتجات متنوعة، ولكل منتج شروطه الواضحة. نراجع المنتج المناسب لك، والقرار النهائي لمركز الإقامة المميزة.',en:'Premium Residency offers several products, each with clear conditions. We review the right product for you; the Premium Residency Center makes the final decision.',zh:'高级居留有多类产品，各有清晰条件。我们为您核查合适的产品，最终决定由高级居留中心作出。'},
  contracts: {ar:'حدّد الوثيقة والأطراف والغرض منها. راجع الحاجة إلى الترجمة أو التصديق مع مختص مؤهل قبل التقديم.',en:'Identify the document, signers and purpose. Confirm translation or authentication needs with a qualified adviser before submission.',zh:'明确文件、签署人和用途。提交前请合格顾问核查是否需要翻译或认证。'},
  funds: {ar:'حدّد نوع الصندوق ومن سيديره أولًا. تختلف المتطلبات حسب الهيكل والنشاط والجهة المختصة.',en:'Start with the type of fund and who will manage it. Requirements depend on the structure, activity and relevant authority.',zh:'先确定基金类型和管理人。具体要求取决于基金结构、业务和主管部门。'},
 } as const;
@@ -120,7 +120,7 @@ const linkedRegistrationPortalLegacy: Partial<Record<PublicCopyLocale, readonly 
  ar: ["ما هي الخطوات اللازمة للحصول على ترخيص استثمار من MISA في المملكة العربية السعودية؟", "قدّم الطلب عبر منصة وزارة الاستثمار وراجع قائمة المستندات التي تظهر لنوع التسجيل والنشاط الذي اخترته.", "مستندات التسجيل الاستثماري تعتمد على فئة التسجيل والنشاط. يمكن مراجعة ملفك مسبقًا لتحديد المستندات المناسبة لحالتك."],
  zh: ["获取沙特阿拉伯MISA投资许可证的步骤是什么？", "请通过沙特投资部平台提交投资登记申请，并按页面所列要求准备适用于登记类别和经营活动的材料。", "投资登记所需材料取决于登记类别及经营活动。申请前可审查您的材料是否适用。"],
 };
-// Confirmed public copies only; mixed intents are excluded by both this list and the guard.
+// Confirmed public copies only; mixed intents are arranged through its own route by both this list and the guard.
 const additionalLinkedRegistrationQuestions: Partial<Record<PublicCopyLocale, readonly string[]>> = {
   "ar": [
     "ما هي الخطوات الأساسية للحصول على ترخيص وزارة الاستثمار (MISA) في المملكة؟",
@@ -185,7 +185,7 @@ export function conciseFaqAnswer(question: string, value: string, lang: PublicCo
       hasLegacyLead("يجب على المستثمرين الأجانب الراغبين في تأسيس شركة في المملكة العربية السعودية التقدم أولاً بطلب للحصول على ترخيص هيئة الاستثمار (MISA).")) return formation.ar;
   if (q === 'ما هي خطوات تسجيل MISA للمستثمر الأجنبي في السعودية؟' &&
       hasLegacyLead('لتسجيل MISA، يجب على المستثمر تقديم طلب عبر منصة وزارة الاستثمار، مع إرفاق المستندات المطلوبة مثل خطة العمل، شهادة التأسيس، وبيانات الهوية.')) return briefs.registrationSteps.ar;
-  if (q === 'ما هي أهم أسباب رفض طلبات وزارة الاستثمار وكيف يمكن تجنبها؟' &&
+  if (q === 'ما هي أهم خطوات استكمال طلبات وزارة الاستثمار وكيف يمكن تجنبها؟' &&
       hasLegacyLead('تُرفض طلبات وزارة الاستثمار غالبًا بسبب نقص الوثائق المطلوبة، عدم التوافق مع معايير الاستثمار، أو عدم استيفاء شروط الكفاءة المالية.')) return briefs.registrationRejection.ar;
   if (q === 'ما هي شروط تسجيل المستثمر الأجنبي في السعودية؟' &&
       hasLegacyLead('المستثمر الأجنبي يحتاج إلى تسجيل استثماري في السعودية إذا كان يملك شركة أو يرغب في فتح حساب بنكي.')) return briefs.registrationWhy.ar;

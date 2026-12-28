@@ -27,7 +27,7 @@ const copy = {
     front: [
       { slug: "services-branch", name: "الانطلاق", range: null as string | null, blurb: "لشركة أجنبية قائمة تفتح فرعًا أو تسجّل في السعودية: مراجعة الوثائق والتصديقات وملف التسجيل وخطة السجل." },
       { slug: "services-scratch", name: "التأسيس الكامل", range: null, blurb: "للمستثمر الجديد من الصفر: هيكل الملكية والأهلية وخطة الوثائق والتسجيل متدرجة خطوة بخطوة." },
-      { slug: "trading-scratch", name: "التجاري والمهني الشامل", range: "77,000–87,000", blurb: "للأنشطة التجارية والمهنية المقيدة بملكية أو اعتماد مهني؛ يُثبّت النطاق بعرض مكتوب قبل الالتزام." },
+      { slug: "trading-scratch", name: "التجاري والمهني الشامل", range: "77,000–87,000", blurb: "للأنشطة التجارية والمهنية ذات الموافقات الخاصة بالملكية أو اعتماد مهني؛ يُثبّت النطاق بعرض مكتوب قبل الالتزام." },
     ],
   },
   en: {
@@ -53,7 +53,7 @@ const copy = {
     front: [
       { slug: "services-branch", name: "Launch", range: null as string | null, blurb: "For an existing foreign company opening a branch or registering in Saudi Arabia: document review, attestations, registration file and register plan." },
       { slug: "services-scratch", name: "Complete formation", range: null, blurb: "For a new investor starting from zero: ownership structure, eligibility, and a step-by-step document and registration plan." },
-      { slug: "trading-scratch", name: "Trading & professional, end to end", range: "77,000–87,000", blurb: "For trading and professional activities restricted by ownership or professional accreditation; scope is fixed in a written quotation before commitment." },
+      { slug: "trading-scratch", name: "Trading & professional, end to end", range: "77,000–87,000", blurb: "For trading and professional activities with specific ownership approvals or professional accreditation; scope is fixed in a written quotation before commitment." },
     ],
   },
   zh: {
@@ -79,7 +79,7 @@ const copy = {
     front: [
       { slug: "services-branch", name: "启程套餐", range: null as string | null, blurb: "适用于现有外国公司在沙特设立分支机构或登记：文件审核、认证、登记档案与登记计划。" },
       { slug: "services-scratch", name: "全程设立套餐", range: null, blurb: "适用于从零开始的新投资者：股权结构、资格评估，以及分步的文件与登记计划。" },
-      { slug: "trading-scratch", name: "贸易与专业全程套餐", range: "77,000–87,000", blurb: "适用于受所有权或专业认证限制的贸易与专业活动；服务范围在委托前以书面报价确定。" },
+      { slug: "trading-scratch", name: "贸易与专业全程套餐", range: "77,000–87,000", blurb: "适用于受所有权或专业认证专项要求的贸易与专业活动；服务范围在委托前以书面报价确定。" },
     ],
   },
 } as const;
