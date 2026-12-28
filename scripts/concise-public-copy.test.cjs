@@ -54,7 +54,7 @@ assert.equal(conciseFaqAnswer("ما هي التكاليف الفعلية لتأ�
 assert.match(conciseFaqAnswer("ما هي التكاليف النموذجية المرتبطة بتأسيس شركة في المملكة العربية السعودية للمستثمر الأجنبي؟",'SAGIA legacy answer.','ar'),/الأتعاب المهنية منفصلة/);
 assert.equal(conciseFaqAnswer("ما هي التكاليف النموذجية المرتبطة بتأسيس شركة في المملكة العربية السعودية للمستثمر الأجنبي؟",'اطلب تفصيل الرسوم بحسب النشاط.','ar'),'اطلب تفصيل الرسوم بحسب النشاط.');
 const longBank='Opening is guaranteed. '+('Additional information is shown in the original article. '.repeat(5))+'Approval depends on the bank.';
-assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/approval is not guaranteed/);
+assert.match(conciseFaqAnswer('Can I open a bank account?',longBank,'en'),/the bank decides/);
 const longNoCondition='Prepare your company profile. '+('The available supporting background information goes into more detail about the subject. '.repeat(5));
 assert.match(concisePublicText(longNoCondition,'en'),/^Prepare your company profile\./);
 for(const [lang,path] of Object.entries(consultationPath)) assert.equal(path,(lang==='ar'?'/':'/'+lang)+'#contact');

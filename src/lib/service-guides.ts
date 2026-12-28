@@ -83,14 +83,14 @@ export const guides: Record<
       },
     ],
     insight: {
-      ar: "التسجيل الاستثماري هو المسار الحالي بدل الترخيص الاستثماري السابق. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، دون افتراض أن إشعار التسجيل يضمن فتح الحساب.",
-      en: "Investment registration is the current route in place of the former MISA investment licence. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; registration does not guarantee account opening.",
-      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；投资登记开户由银行决定，我们全程陪伴备齐材料。",
+      ar: "التسجيل الاستثماري هو المسار الحالي بدل الترخيص الاستثماري السابق. بعد إشعار اكتمال التسجيل الاستثماري، يمكن للمستثمر الأجنبي استكمال إصدار السجل التجاري والتراخيص اللازمة من الجهات المختصة. ويُراجع مسار الشركة الأجنبية أو حامل الإقامة المميزة أو رائد الأعمال كلٌّ بحسب شروطه. خطط كذلك لتجهيز الحساب البنكي للشركة وفق متطلبات البنك، وقرار فتح الحساب للبنك بعد فحص الامتثال، ونجهّز ملفك بأقوى صورة.",
+      en: "Investment registration is the current route in place of the former MISA investment licence. After notification of completed investment registration, the foreign investor can proceed with commercial registration and the necessary licences from the competent authorities. Foreign companies, Premium Residency holders and entrepreneurs must each follow the applicable route. Plan corporate bank account preparation according to the bank’s requirements; the bank makes the account-opening decision after its compliance checks, and we prepare your file at its strongest.",
+      zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；开户由银行决定，我们全程陪伴备齐材料。",
     },
     budget: {
-      ar: "اختر باقتك بسعرها المعلن: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال، ونطاقها مكتوب قبل أي التزام. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
-      en: "Pick your package at its published price: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000–87,000, scope in writing before any commitment. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry specified deadline. These published service times are not a guarantee of the full business setup timeline.",
-      zh: "按公布价格选择套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔，范围在委托前书面确认。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并由主管部门决定企业设立的整体完成时间。",
+      ar: "اختر باقتك بسعرها المعلن: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال، ونطاقها مكتوب قبل أي التزام. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه مدد الخدمة المنشورة لخطوة التسجيل، ونرافقك في باقي خطوات التأسيس حتى الاكتمال.",
+      en: "Pick your package at its published price: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000–87,000, scope in writing before any commitment. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry specified deadline. These published service times cover the registration step, and we guide you through the remaining setup steps to completion.",
+      zh: "按公布价格选择套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔，范围在委托前书面确认。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布时限适用于登记环节，我们陪您完成其余设立步骤。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
@@ -247,9 +247,9 @@ export const guides: Record<
       zh: "开户资料中的实体名称、业务、所有人及签字人须一致。沙特央行区分居民公司（规则300.1.3）与非居民实体（规则300.2）。在沙特无合同或项目的非海合会、非银行公司适用专门要求；合同或项目账户另有适用条件及期限。居民公司的材料清单不能通用于其他途径。",
     },
     budget: {
-      ar: "اسأل البنك عن الحد الأدنى للرصيد وشروط الحساب والتحويلات والقنوات الرقمية. اختر باقتك بسعرها المعلن، ونطاقها مكتوب قبل أي التزام. اكتمال الأوراق لا يلغي فحص الامتثال؛ القرار النهائي للبنك ولا ضمان للقبول أو مدة فتح الحساب.",
-      en: "Ask the bank about minimum balances, account and transfer terms and digital services. Pick your package at its published price, scope in writing before any commitment. Complete paperwork does not replace compliance checks; the bank makes the final decision, with no guarantee of approval or opening time.",
-      zh: "向银行核实最低余额、账户与转账条件及数字服务。按公布价格选择套餐，范围在委托前书面确认。材料齐全不能替代合规审查；最终由银行决定，批准与开户时间由银行决定。",
+      ar: "اسأل البنك عن الحد الأدنى للرصيد وشروط الحساب والتحويلات والقنوات الرقمية. اختر باقتك بسعرها المعلن، ونطاقها مكتوب قبل أي التزام. اكتمال الأوراق لا يلغي فحص الامتثال؛ القرار النهائي للبنك في القبول ومدة فتح الحساب، ونرافقك حتى اكتمال ملفك.",
+      en: "Ask the bank about minimum balances, account and transfer terms and digital services. Pick your package at its published price, scope in writing before any commitment. Complete paperwork does not replace compliance checks; the bank makes the final decision on approval and opening time, and we guide you until your file is complete.",
+      zh: "向银行核实最低余额、账户与转账条件及数字服务。按公布价格选择套餐，范围在委托前书面确认。材料齐全不能替代合规审查；最终由银行决定批准与开户时间，我们陪您备齐材料。",
     },
     q: {
       ar: "هل يمكن فتح حساب لشركة أجنبية دون سجل تجاري سعودي؟",

@@ -137,7 +137,7 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  assert(bank.references.some(r=>r.url==='https://rulebook.sama.gov.sa/en/30022-non-resident-non-banking-non-gcc-companies-and-businesses-no-contracts-or-projects-saudi'));
  assert(bank.references.some(r=>r.url==='https://rulebook.sama.gov.sa/en/30023-non-resident-and-non-banking-companies-and-businesses-contracts-or-projects-saudi-arabia'));
  assert(guide.references.some(r=>r.url==='https://misa.gov.sa/sla/'));
- assert(guide.budget.ar.includes('ليست ضمانًا')&&guide.budget.en.includes('not a guarantee')&&guide.budget.zh.includes('并不保证'));
+ assert(guide.budget.ar.includes('مدد الخدمة المنشورة')&&guide.budget.en.includes('published service times')&&guide.budget.zh.includes('公布时限'));
  console.log('PASS multilingual service search headings, banking eligibility distinctions and existing MISA SLA');
 }
 
@@ -237,25 +237,25 @@ checkReader().catch(e=>{console.error(e);process.exitCode=1});
  const ts=require('typescript'),vm=require('node:vm');const exports={};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
  const bank=exports.guides['corporate-banking'];
- for(const [lang,resident,nonresident,guarantee,fees] of [['ar','للشركة المقيمة','غير المقيمة','لا ضمان','باقتك بسعرها المعلن'],['en','company resident','non-resident','no guarantee','package at its published price'],['zh','居民公司','非居民','不保证','按公布价格选择套餐']]){
+ for(const [lang,resident,nonresident,guarantee,fees] of [['ar','للشركة المقيمة','غير المقيمة','القرار النهائي للبنك','باقتك بسعرها المعلن'],['en','company resident','non-resident','bank makes the final decision','package at its published price'],['zh','居民公司','非居民','由银行决定','按公布价格选择套餐']]){
   assert(bank.prepare[0][lang].includes(resident));assert(bank.insight[lang].includes(nonresident));
   assert(bank.insight[lang].includes('300.1.3')&&bank.insight[lang].includes('300.2'));
   assert(bank.budget[lang].includes(guarantee)&&bank.budget[lang].includes(fees));
  }
  for(const url of ['https://rulebook.sama.gov.sa/en/30013-resident-companies','https://rulebook.sama.gov.sa/en/3002-non-resident-juristic-persons','https://rulebook.sama.gov.sa/en/entiresection/3634'])assert(bank.references.some(r=>r.url===url));
- console.log('PASS banking guidance distinguishes resident/non-resident routes, risk-based ownership checks, package pricing and no approval/time guarantees in AR/EN/ZH');
+ console.log('PASS banking guidance distinguishes resident/non-resident routes, risk-based ownership checks, package pricing and bank-decision clarity in AR/EN/ZH');
 }
 
 {
  const ts=require('typescript'),vm=require('node:vm'),exports={};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/service-guides.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
  const misa=exports.guides['misa-license'];
- for(const [lang,portal,fee,bank] of [['ar','إلكترونيًا','باقتك بسعرها المعلن','دون افتراض'],['en','online','package at its published price','does not guarantee'],['zh','在线提交','按公布价格选择套餐','不保证']]){
+ for(const [lang,portal,fee,bank] of [['ar','إلكترونيًا','باقتك بسعرها المعلن','قرار فتح الحساب للبنك'],['en','online','package at its published price','bank makes the account-opening decision'],['zh','在线提交','按公布价格选择套餐','由银行决定']]){
   assert.equal(misa.prepare.length,3);assert(misa.prepare[2][lang].includes(portal));assert(misa.budget[lang].includes(fee));assert(misa.insight[lang].includes(bank));
   assert(misa.budget[lang].includes('10')&&misa.budget[lang].includes('5'));
  }
  for(const url of ['https://misa.gov.sa/activities/e-services/','https://eservices.misa.gov.sa/en/cms/sagia-cms-TandC-registration'])assert(misa.references.some(r=>r.url===url));
- console.log('PASS registration application checklist, package pricing and non-guaranteed bank preparation in AR/EN/ZH');
+ console.log('PASS registration application checklist, package pricing and bank-decision preparation in AR/EN/ZH');
 }
 
 {
