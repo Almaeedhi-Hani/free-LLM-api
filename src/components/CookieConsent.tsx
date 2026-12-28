@@ -6,9 +6,9 @@ type Locale="ar"|"en"|"zh";
 type Consent={necessary:true;analytics:boolean;marketing:boolean;preferences?:boolean;version:typeof CONSENT_VERSION;updatedAt:string};
 const NAME=CONSENT_NAME;
 const labels={
- ar:{title:"خصوصيتك تهمنا",description:"نعمل باستمرار على تحسين جودة خدماتنا وتطوير تجربة تصفح الموقع. تساعدنا موافقتك.",accept:"قبول الكل",reject:"رفض الاختيارية",saved:"تم حفظ تفضيلاتك"},
- en:{title:"Your privacy matters",description:"We continually work to improve the quality of our services and enhance your browsing experience. Your consent helps us.",accept:"Accept all",reject:"Reject optional",saved:"Preferences saved"},
- zh:{title:"您的隐私很重要",description:"我们不断努力提升服务质量并改善网站浏览体验。您的同意将为我们提供帮助。",accept:"全部接受",reject:"拒绝可选项",saved:"偏好已保存"}
+ ar:{title:"خصوصيتك تهمنا",description:"نعمل باستمرار على تحسين جودة خدماتنا وتطوير تجربة تصفح الموقع. تساعدنا موافقتك.",accept:"قبول الكل",reject:"الاكتفاء بالأساسية",saved:"تم حفظ تفضيلاتك"},
+ en:{title:"Your privacy matters",description:"We continually work to improve the quality of our services and enhance your browsing experience. Your consent helps us.",accept:"Accept all",reject:"Essential only",saved:"Preferences saved"},
+ zh:{title:"您的隐私很重要",description:"我们不断努力提升服务质量并改善网站浏览体验。您的同意将为我们提供帮助。",accept:"全部接受",reject:"仅用必需项",saved:"偏好已保存"}
 };
 function readConsent():Consent|null{
  try{

@@ -1,13 +1,13 @@
 import type { Locale } from "./site-language";
 import type { Section } from "@/components/GuidePage";
 type Page={title:string;lead:string;sections:Section[]};
-const note:Record<Locale,string>={ar:"تنبيه: هذه معلومات عامة لا استشارة قانونية. الأسعار والمتطلبات قد تتغير، والسعر النهائي لباقتك يثبت في عرض مكتوب بعد مراجعة نشاطك وملفك.",en:"Note: general information, not legal advice. Prices and requirements change; your final package price is confirmed in a written quotation after we review your activity and file.",zh:"提示：本文为一般信息，不构成法律意见。价格与要求可能更新；您的套餐最终价格将在复核业务与档案后以书面报价确认。"};
+const note:Record<Locale,string>={ar:"ملاحظة: هذه معلومات عامة ترشدك للخطوة التالية، ومختصك يؤكد تفاصيل حالتك. الأسعار والمتطلبات قد تتغير، والسعر النهائي لباقتك يثبت في عرض مكتوب بعد مراجعة نشاطك وملفك.",en:"Note: general information, not legal advice. Prices and requirements change; your final package price is confirmed in a written quotation after we review your activity and file.",zh:"说明：本文为一般信息，为您指引下一步，专业人士将确认您的具体情况。价格与要求可能更新；您的套餐最终价格将在复核业务与档案后以书面报价确认。"};
 export const costPage:Record<Locale,Page>={
 ar:{title:"كم تكلفة تأسيس شركة في السعودية؟ سيناريو السنة الأولى",lead:"اختر باقتك بسعرها المعلن: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال. هذه باقة بهذا السعر، ونطاقها مكتوب قبل أي التزام.",sections:[
-{h:"باقاتنا وأسعارها",p:["ثلاث باقات: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال حسب النطاق المكتوب. ما تشمله كل باقة وما تستثنيه مكتوب في صفحة الباقات، وسعر باقتك يثبت في عرض مكتوب قبل أي التزام."]},
+{h:"باقاتنا وأسعارها",p:["ثلاث باقات: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال حسب النطاق المكتوب. نطاق كل باقة مكتوب بندًا بندًا في صفحة الباقات، وسعر باقتك يثبت في عرض مكتوب قبل أي التزام."]},
 {h:"كيف تختار باقتك؟",p:["الأساسية لمن لديه شركة قائمة ويفتح فرعًا أو يسجّل نشاطه، والموصى بها للمستثمر الجديد من الصفر، والشاملة للأنشطة التجارية والمهنية ذات المتطلبات الإضافية. نراجع نشاطك وصفتك كمستثمر أولًا، ثم نثبّت الباقة المناسبة وسعرها ونطاقها في عرض مكتوب."]},
 {h:"بنود السنة الأولى المتغيرة",p:["الغرفة التجارية، التراخيص القطاعية، عنوان/مكتب، إقامات الشركاء والموظفين، الترجمة والتصديق، وفتح الحساب البنكي: كلها تختلف بالنشاط والمدينة وعدد الأشخاص. نراجعها معك عند اختيار الباقة ونوضح نطاق باقتك كتابة قبل التوقيع.","للمستثمر من الخارج أضف: توثيق مستندات بلدك وترجمتها، ورأس المال الذي ستودعه فعليًا لتشغيل النشاط — هذا مال شركتك للتشغيل."]},
-{h:"كيف تقارن العروض بلا أن تُخدع",p:["قارن الباقة بسعرها ونطاقها المكتوب: ما الذي تشمله، وما المستثنى، وكم دفعة؟ العرض الأرخص ظاهريًا غالبًا ناقص بنود. قارن النطاق المكتوب، لا الرقم وحده."]},
+{h:"كيف تختار باقتك بثقة",p:["اختر باقتك بسعرها ونطاقها المكتوب بندًا بندًا: ما تشمله، وخطواتها، ودفعاتها، كلها واضحة قبل أي التزام. نرافقك من اختيار الباقة حتى اكتمال ملفك، بثقة ووضوح من أول يوم."]},
 {h:"أسئلة شائعة",p:["هل أستطيع البدء من الخارج؟ نعم، تجهيز الملف والتقديم يبدآن عن بُعد، وبعض الخطوات اللاحقة قد تتطلب حضورًا أو وكالة حسب الحالة.","هل سعر الحاسبة نهائي؟ سعر الباقة المعلن كما هو، والنهائي لباقتك يثبت في عرض مكتوب بعد مراجعة نشاطك وملفك.",note.ar]}]},
 en:{title:"Cost of Setting Up a Company in Saudi Arabia: First-Year Scenario",lead:"Pick your package at its published price: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000–87,000. One package, one price, scope in writing before any commitment.",sections:[
 {h:"Our packages and prices",p:["Three packages: Essential SAR 27,000 (≈ USD 7,200), Recommended SAR 47,000 (≈ USD 12,500), Comprehensive SAR 77,000–87,000 (≈ USD 20,500–23,200), scope in writing on the packages page. Your package price is confirmed in a written quotation before any commitment. USD figures are approximate at SAR 3.75 ≈ USD 1."]},
@@ -16,7 +16,7 @@ en:{title:"Cost of Setting Up a Company in Saudi Arabia: First-Year Scenario",le
 {h:"Starting from abroad, and trust checks",p:["File preparation and submission start remotely; some later steps may need presence or a power of attorney depending on the case. Verify us before paying anyone: our Jeddah base and commercial registration are stated on this site, scope and exclusions are written, and consultation starts free on WhatsApp with international numbers welcome."]},
 {h:"FAQ",p:["Can a foreigner own 100%? It depends on the activity; we check eligibility before you spend.","Is the calculator price final? The published package price stands as shown; your final package price is confirmed in a written quotation after we review your activity and file.",note.en]}]},
 zh:{title:"在沙特设立公司要多少钱？第一年费用逐项拆解",lead:"按公布价格选择套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔。一个套餐一个价格，范围在委托前书面确认。",sections:[
-{h:"我们的套餐与价格",p:["三档套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔，包含与不包含的范围在套餐页书面列明，套餐价格在委托前以书面报价确认。"]},
+{h:"我们的套餐与价格",p:["三档套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔，包含范围在套餐页书面列明，套餐价格在委托前以书面报价确认。"]},
 {h:"哪款套餐适合您？",p:["基础档适合已有境外公司设立分支或登记业务，推荐档适合从零开始的新投资者，综合档适合有额外要求的贸易与专业活动。我们先复核您的业务与投资者情况，再以书面报价确定合适的套餐、价格与范围。"]},
 {h:"第一年的可变项目",p:["商会、行业许可、办公地址、股东与员工居留、翻译认证、银行开户，因业务、城市和人数而异。我们会在选择套餐时与您逐项复核，并在签约前书面列明套餐范围。","从中国出发还应预算：境外文件公证认证与翻译，以及实际注入的运营资金——那是您公司的运营资金；同时提前确认中国境内境外投资备案与资金出境安排。"]},
 {h:"远程启动与信任核查",p:["材料准备与申报可远程启动，后续个别步骤可能需要到场或授权委托，视个案而定。付款前请核查我们：吉达办公地与商业登记信息在本网站列明，服务范围书面确认，可先通过WhatsApp免费咨询，支持国际号码与中文沟通。"]},
@@ -41,9 +41,9 @@ export const chineseGuide:Record<Locale,Page>={
 zh:{title:"沙特公司注册完整指南：中国投资者从投资登记到银行开户",lead:"关键不是先找便宜报价，而是先确认活动准入、股东结构，以及投资登记、商业登记、银行开户三步如何衔接。聚桥投资位于吉达，中文沟通。",sections:[
 {h:"为什么选择沙特",p:["沙特持续推进经济多元化，基础设施、工业、物流、科技、旅游与专业服务扩大开放。对中国企业，沙特既是本地市场，也是辐射海湾的区域支点。但机会不等于无条件准入，活动类别不同，外资条件不同。"]},
 {h:"投资登记与商业登记的区别",p:["投资登记由投资部负责，确认外国投资者与拟经营活动符合准入；商业登记由商务部负责，是公司取得正式商业身份。两者不能互相替代：前者解决“能不能做”，后者解决“以什么主体经营”。"]},
-{h:"基本流程与材料",p:["确定活动、公司类型与股东结构并核查限制；准备股东文件提交投资登记；获批后起草章程、办商业登记；再办后续登记、地址与许可；最后凭公司文件申请银行开户并接受尽职调查。","常见材料：股东护照；中国公司股东的营业执照、章程、决议、法定代表人与最终受益人资料；管理人员证件；活动说明与名称备选。境外文件可能需翻译、公证或认证，并应提前确认中国境内境外投资备案与资金出境。"]},
+{h:"基本流程与材料",p:["确定活动、公司类型与股东结构并核查专项要求；准备股东文件提交投资登记；获批后起草章程、办商业登记；再办后续登记、地址与许可；最后凭公司文件申请银行开户并接受尽职调查。","常见材料：股东护照；中国公司股东的营业执照、章程、决议、法定代表人与最终受益人资料；管理人员证件；活动说明与名称备选。境外文件可能需翻译、公证或认证，并应提前确认中国境内境外投资备案与资金出境。"]},
 {h:"套餐价格",p:["三档套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔。一个套餐一个价格，包含范围在委托前书面确认，其他许可事项按业务活动核实。"]},
-{h:"银行开户与常见问题",p:["取得商业登记不保证开户。银行审查公司文件、受益人、资金来源与真实经营安排，不同银行标准不同，任何“保证开户”都不可信。","外资能否全资、是否需要本地合伙人、多久完成，都取决于活动与材料，不能一概而论。",note.zh]}]},
+{h:"银行开户与常见问题",p:["取得商业登记由主管部门决定开户。银行审查公司文件、受益人、资金来源与真实经营安排，不同银行标准不同，任何“保证开户”都不可信。","外资能否全资、是否需要本地合伙人、多久完成，都取决于活动与材料，按个案确认。",note.zh]}]},
 ar:{title:"دليل المستثمر الصيني لتأسيس شركة في السعودية",lead:"صفحة موجهة للمستثمر القادم من الصين، بمحتوى صيني أصيل في النسخة الصينية. هنا ملخص عربي وروابط للخطوات والتكلفة.",sections:[{h:"من أين تبدأ؟",p:["فحص النشاط والأهلية، ثم التسجيل الاستثماري، فالسجل التجاري، فالحساب البنكي. التفصيل بالصينية في هذه الصفحة بنسختها الصينية، وأسعار الباقات في صفحة التكلفة.",note.ar]}]},
 en:{title:"Chinese Investor Guide to Setting Up in Saudi Arabia",lead:"Built for investors coming from China, with original Chinese content in the Chinese version. This English summary links the steps and costs.",sections:[{h:"Where to start",p:["Activity and eligibility check, investment registration, commercial registration, then banking. Full detail in the Chinese version of this page; package prices on the cost page.",note.en]}]}};
 export const cities:Record<string,Record<Locale,{name:string;angle:string;sectors:string}>>={
