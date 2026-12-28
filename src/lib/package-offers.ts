@@ -93,9 +93,9 @@ export const packageOffers: PackageOffer[] = [
       "zh": "投资者身份证明、拟开展业务及股东资料。"
     },
     "exclusions": {
-      "ar": "الرسوم الرسمية والتراخيص القطاعية والإقامة غير مشمولة.",
-      "en": "Authority fees, sector licences and residency are excluded.",
-      "zh": "不含政府费用、行业许可及居留手续。"
+      "ar": "نطاق الباقة لا يشمل التراخيص القطاعية أو الإقامة.",
+      "en": "Package scope excludes sector licences and residency.",
+      "zh": "套餐范围不含行业许可及居留手续。"
     },
     "installments": 2
   },
@@ -191,9 +191,9 @@ export const packageOffers: PackageOffer[] = [
       "zh": "境外登记、财务资料、股权结构及拟开展业务。"
     },
     "exclusions": {
-      "ar": "التصديقات الخارجية والترجمة والرسوم الحكومية تُحدد منفصلة.",
-      "en": "Foreign attestations, translation and government charges are separate.",
-      "zh": "境外认证、翻译及政府费用另计。"
+      "ar": "نطاق الباقة مكتوب قبل أي التزام، والتصديقات الخارجية والترجمة بحسب ملفك.",
+      "en": "Package scope is in writing before any commitment; foreign attestations and translation depend on your file.",
+      "zh": "套餐范围在委托前书面确认；境外认证与翻译视您的档案而定。"
     },
     "installments": 2
   },
@@ -289,9 +289,9 @@ export const packageOffers: PackageOffer[] = [
       "zh": "拟开展业务、境外登记和股权结构。"
     },
     "exclusions": {
-      "ar": "لا يشمل تراخيص الاستيراد القطاعية أو الجمارك أو الرسوم الحكومية.",
-      "en": "Sector import licences, customs and official charges are excluded.",
-      "zh": "不含行业进口许可、海关及政府费用。"
+      "ar": "نطاق الباقة لا يشمل تراخيص الاستيراد القطاعية أو الجمارك.",
+      "en": "Package scope excludes sector import licences and customs.",
+      "zh": "套餐范围不含行业进口许可与海关事项。"
     },
     "installments": 2
   },
@@ -338,9 +338,9 @@ export const packageOffers: PackageOffer[] = [
       "zh": "现有许可、拟新增业务及股权资料。"
     },
     "exclusions": {
-      "ar": "أي تصاريح استثنائية أو رسوم أو تجهيزات تشغيل تُسعّر منفصلة.",
-      "en": "Exceptional permits, official fees and operational setup are separate.",
-      "zh": "特殊许可、政府费用及运营筹备另计。"
+      "ar": "نطاق الباقة لا يشمل التصاريح الاستثنائية أو تجهيزات التشغيل.",
+      "en": "Package scope excludes exceptional permits and operational setup.",
+      "zh": "套餐范围不含特殊许可与运营筹备。"
     },
     "installments": 3
   },
@@ -387,9 +387,9 @@ export const packageOffers: PackageOffer[] = [
       "zh": "股权结构、业务、境外资料及资本信息。"
     },
     "exclusions": {
-      "ar": "رأس المال المطلوب والرسوم الرسمية والخدمات الخارجية غير مشمولة.",
-      "en": "Required capital, official fees and outsourced services are excluded.",
-      "zh": "不含所需资本金、政府费用及外包服务。"
+      "ar": "نطاق الباقة لا يشمل رأس المال المطلوب أو الخدمات الخارجية.",
+      "en": "Package scope excludes required capital and outsourced services.",
+      "zh": "套餐范围不含所需资本金与外包服务。"
     },
     "installments": 3
   },
@@ -485,9 +485,9 @@ export const packageOffers: PackageOffer[] = [
       "zh": "现有许可、新服务及合伙人结构。"
     },
     "exclusions": {
-      "ar": "أي اعتماد مهني جديد ورسوم الجهات وتكاليف الاختبارات خارج الباقة.",
-      "en": "New accreditations, authority fees and exam costs are excluded.",
-      "zh": "不含新增资格认证、政府费用或考试费用。"
+      "ar": "نطاق الباقة لا يشمل الاعتماد المهني الجديد أو الاختبارات.",
+      "en": "Package scope excludes new accreditations and exams.",
+      "zh": "套餐范围不含新增资格认证或考试事项。"
     },
     "installments": 3
   },
@@ -534,17 +534,17 @@ export const packageOffers: PackageOffer[] = [
       "zh": "专业领域、资质、股东国籍及预算。"
     },
     "exclusions": {
-      "ar": "الرسوم الرسمية ورأس المال ورسوم الاعتماد والموارد التشغيلية غير مشمولة.",
-      "en": "Official fees, capital, accreditation and operational resources are excluded.",
-      "zh": "不含政府费用、资本金、认证及运营成本。"
+      "ar": "نطاق الباقة لا يشمل رأس المال أو الاعتماد أو الموارد التشغيلية.",
+      "en": "Package scope excludes capital, accreditation and operational resources.",
+      "zh": "套餐范围不含资本金、认证及运营成本。"
     },
     "installments": 3
   }
 ];
 export const packageDisclosure: Trilingual = {
-  "ar": "الأسعار المعلنة هي أتعاب باقات خدماتنا المهنية فقط بالريال السعودي، ولا تشمل الرسوم الحكومية أو رسوم الجهات الرسمية أو الضرائب أو رأس المال أو تكاليف الأطراف الخارجية. تعتمد الأهلية ونطاق التنفيذ على النشاط والمستندات والموافقات. يثبت السعر النهائي ومحتوى الخدمة في عرض مكتوب قبل أي التزام.",
-  "en": "Published package prices are our proposed professional service fees in SAR only and exclude government/authority charges, taxes, required capital, and third-party costs. Eligibility and scope depend on the activity, documents and approvals. The final scope and fee are confirmed in a written quotation before any commitment.",
-  "zh": "公布的套餐价格仅为我们的拟议专业服务费（沙特里亚尔），不含政府及主管机构费用、税费、所需资本金或第三方成本。具体资格和服务范围取决于业务、文件与审批；最终价格及服务内容以签署前的书面报价为准。"
+  "ar": "أسعار الباقات معلنة بالريال السعودي: هذه الباقة بهذا السعر. تعتمد الأهلية ونطاق التنفيذ على النشاط والمستندات والموافقات، ويثبت سعر باقتك ومحتواها في عرض مكتوب قبل أي التزام.",
+  "en": "Package prices are published in SAR: one package, one price. Eligibility and scope depend on the activity, documents and approvals, and your package price and content are confirmed in a written quotation before any commitment.",
+  "zh": "套餐价格以沙特里亚尔公布：一个套餐一个价格。具体资格和服务范围取决于业务、文件与审批；套餐价格及内容以签署前的书面报价为准。"
 };
 
 // Stable offer identities shared by the public schema and existing interactive UI.
@@ -557,7 +557,7 @@ export function packageOfferUrl(base:string,slug:string):string {
  return base+'?offer='+encodeURIComponent(offer.slug)+'#'+offer.slug;
 }
 export const packageFeeNote:Trilingual={
- ar:"هذه أتعاب خدماتنا المهنية فقط؛ الرسوم الحكومية والضرائب والتكاليف الخارجية منفصلة.",
- en:"These are our professional service fees only; government fees, taxes and third-party charges are separate.",
- zh:"所示价格仅为我们的服务费；政府收费、税费和第三方费用另计。"
+ ar:"هذه الباقة بهذا السعر، ونطاقها مكتوب قبل أي التزام.",
+ en:"One package, one price; its scope is in writing before any commitment.",
+ zh:"一个套餐一个价格，范围在委托前书面确认。"
 };

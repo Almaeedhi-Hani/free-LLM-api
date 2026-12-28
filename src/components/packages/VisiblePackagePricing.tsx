@@ -6,8 +6,8 @@ import styles from "./VisiblePackagePricing.module.css";
 const copy = {
   ar: {
     eyebrow: "أسعار ظاهرة بلا مفاجآت",
-    title: "باقات التأسيس وأتعابها",
-    intro: "ثلاث باقات واجهة لأغلب الحالات، وتحتها جدول الباقات العشر كاملًا. كل الأسعار أتعاب خدمتنا المهنية فقط؛ الرسوم الحكومية منفصلة ومفصّلة أدناه.",
+    title: "باقات التأسيس وأسعارها",
+    intro: "ثلاث باقات واجهة لأغلب الحالات، وتحتها جدول الباقات العشر كاملًا. اختر باقتك بسعرها المعلن، ونطاقها مكتوب قبل أي التزام.",
     recommended: "الموصى بها",
     sar: "ر.س",
     approx: "≈",
@@ -17,13 +17,13 @@ const copy = {
     details: "تفاصيل الباقة",
     tableTitle: "جدول الباقات العشر كاملًا",
     colPackage: "الباقة",
-    colFee: "أتعابنا (ر.س)",
+    colFee: "سعر الباقة (ر.س)",
     colUsd: "تقريبًا بالدولار",
     colInstallments: "الدفعات",
     fxNote: "الدولار تقريبي بسعر الربط 1 دولار = 3.75 ريال.",
-    govTitle: "الرسوم الحكومية منفصلة عن أتعابنا",
-    govBody: "رسم التسجيل الاستثماري لدى وزارة الاستثمار لا مبلغ ثابت منشور له؛ تحدده الوزارة عند الموافقة على الطلب. ورسوم تأسيس شركة ذات مسؤولية محدودة لدى وزارة التجارة 1,200 ريال للسجل التجاري و500 ريال للنشر، تضاف إليها ضريبة القيمة المضافة 15% (المجموع 1,955 ريالًا). الغرفة التجارية والتراخيص القطاعية والإقامة والتصديق والترجمة تختلف بالنشاط والمدينة وعدد الأشخاص. نقدّر لك الرسوم الحكومية بندًا بندًا في عرض مكتوب قبل أي التزام، وتُسدد للجهات بسعرها دون زيادة منا.",
-    govSource: "رسوم وزارة التجارة المنشورة",
+    govTitle: "كيف تختار باقتك؟",
+    govBody: "الأساسية لمن لديه شركة قائمة ويفتح فرعًا أو يسجّل نشاطه، والموصى بها للمستثمر الجديد من الصفر، والشاملة للأنشطة التجارية والمهنية ذات المتطلبات الإضافية. نراجع نشاطك وصفتك كمستثمر أولًا، ثم نثبّت الباقة المناسبة وسعرها ونطاقها في عرض مكتوب قبل أي التزام.",
+    govSource: "صفحة التكلفة والحاسبة",
     front: [
       { slug: "services-branch", name: "الانطلاق", range: null as string | null, blurb: "لشركة أجنبية قائمة تفتح فرعًا أو تسجّل في السعودية: مراجعة الوثائق والتصديقات وملف التسجيل وخطة السجل." },
       { slug: "services-scratch", name: "التأسيس الكامل", range: null, blurb: "للمستثمر الجديد من الصفر: هيكل الملكية والأهلية وخطة الوثائق والتسجيل متدرجة خطوة بخطوة." },
@@ -32,8 +32,8 @@ const copy = {
   },
   en: {
     eyebrow: "Visible prices, no surprises",
-    title: "Formation packages and fees",
-    intro: "Three front packages for the most common cases, with the full table of all ten below. Every price is our professional service fee only; government fees are separate and itemised below.",
+    title: "Formation packages and prices",
+    intro: "Three front packages for the most common cases, with the full table of all ten below. Pick your package at its published price; its scope is in writing before any commitment.",
     recommended: "Recommended",
     sar: "SAR",
     approx: "≈",
@@ -43,13 +43,13 @@ const copy = {
     details: "Package details",
     tableTitle: "All ten packages",
     colPackage: "Package",
-    colFee: "Our fee (SAR)",
+    colFee: "Package price (SAR)",
     colUsd: "Approx. USD",
     colInstallments: "Instalments",
     fxNote: "USD figures are approximate at the pegged rate of 1 USD = 3.75 SAR.",
-    govTitle: "Government fees are separate from our fees",
-    govBody: "The Ministry of Investment registration fee has no published fixed amount; the Ministry sets it when the application is approved. Ministry of Commerce fees to form a limited liability company are SAR 1,200 for the commercial register plus SAR 500 for publication, plus 15% VAT (SAR 1,955 in total). Chamber, sector licences, residency, attestation and translation vary by activity, city and headcount. We itemise government fees for you in a written quotation before any commitment, payable to the authorities at their price with no mark-up from us.",
-    govSource: "Published Ministry of Commerce fees",
+    govTitle: "Which package fits you?",
+    govBody: "Essential suits an existing foreign company opening a branch or registering its activity, Recommended suits a new investor starting from zero, and Comprehensive suits trading and professional activities with extra requirements. We review your activity and investor profile first, then fix the right package, its price and its scope in a written quotation before any commitment.",
+    govSource: "Cost page and calculator",
     front: [
       { slug: "services-branch", name: "Launch", range: null as string | null, blurb: "For an existing foreign company opening a branch or registering in Saudi Arabia: document review, attestations, registration file and register plan." },
       { slug: "services-scratch", name: "Complete formation", range: null, blurb: "For a new investor starting from zero: ownership structure, eligibility, and a step-by-step document and registration plan." },
@@ -58,8 +58,8 @@ const copy = {
   },
   zh: {
     eyebrow: "价格公开透明",
-    title: "设立套餐及服务费",
-    intro: "以下三款为最常见情形的主推套餐，其后附全部十款套餐表。所有标价仅为我们的专业服务费；政府费用另计，明细见下。",
+    title: "设立套餐及价格",
+    intro: "以下三款为最常见情形的主推套餐，其后附全部十款套餐表。按公布价格选择套餐，范围在委托前书面确认。",
     recommended: "推荐",
     sar: "沙特里亚尔",
     approx: "≈",
@@ -69,13 +69,13 @@ const copy = {
     details: "套餐详情",
     tableTitle: "全部十款套餐",
     colPackage: "套餐",
-    colFee: "我们的服务费（里亚尔）",
+    colFee: "套餐价格（里亚尔）",
     colUsd: "约合美元",
     colInstallments: "付款期数",
     fxNote: "美元金额按固定汇率 1 美元 = 3.75 里亚尔估算。",
-    govTitle: "政府费用与我们的服务费分开计算",
-    govBody: "沙特投资部的投资登记费没有公布的固定金额，由投资部在申请获批时确定。商务部设立有限责任公司的费用为商业登记 1,200 里亚尔、公告 500 里亚尔，另加 15% 增值税（合计 1,955 里亚尔）。商会、行业许可、居留、认证与翻译费用因业务、城市和人数而异。我们会在委托前以书面报价逐项列明政府费用，按主管部门收费原价缴纳，我们不加价。",
-    govSource: "商务部公布的收费",
+    govTitle: "哪款套餐适合您？",
+    govBody: "基础档适合已有境外公司设立分支或登记业务，推荐档适合从零开始的新投资者，综合档适合有额外要求的贸易与专业活动。我们先复核您的业务与投资者情况，再以书面报价确定合适的套餐、价格与范围。",
+    govSource: "费用页与计算器",
     front: [
       { slug: "services-branch", name: "启程套餐", range: null as string | null, blurb: "适用于现有外国公司在沙特设立分支机构或登记：文件审核、认证、登记档案与登记计划。" },
       { slug: "services-scratch", name: "全程设立套餐", range: null, blurb: "适用于从零开始的新投资者：股权结构、资格评估，以及分步的文件与登记计划。" },
@@ -143,7 +143,7 @@ export default function VisiblePackagePricing({ lang, contact }: { lang: Package
       <h3 className={styles.tableTitle}>{t.govTitle}</h3>
       <p className={styles.intro}>{t.govBody}</p>
       <p className={styles.note}>
-        <a href="https://mc.gov.sa/ar/eservices/Pages/ServiceDetails.aspx?sID=99" target="_blank" rel="noopener noreferrer">{t.govSource}</a>
+        <a href={localizedPath(lang, "/guides/company-formation-cost")} target="_blank" rel="noopener noreferrer">{t.govSource}</a>
       </p>
     </section>
   );

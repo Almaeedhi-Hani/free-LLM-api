@@ -54,7 +54,7 @@ function feedItems(c:SiteContent,l:KnowledgeLocale){
 const policy=[
  'Jusur Investment (جسور الاستثمار / 聚桥投资), based in Jeddah, Saudi Arabia. Commercial Registration No. 7036917123.',
     'Independent private Saudi investor services provider; not a government agency.',
- 'Professional service fees exclude Saudi government charges, taxes, third-party costs and required capital.',
+ 'Packages at published prices: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000-87,000. One package, one price, scope in writing before commitment.',
  'Official approvals, eligibility, timelines and financial outcomes depend on the applicable requirements and individual case.',
  'This index contains the site’s published services, prices, articles and FAQs.'
 ];
@@ -115,8 +115,8 @@ function serviceText(l:KnowledgeLocale,siteUrl:string,slug?:string){
  'Public page: '+siteUrl+localPath(l,'/services/'+s.slug)].join('\n'));
 }
 function packageText(l:KnowledgeLocale,siteUrl:string){
- return ['Professional service fee policy: '+packageDisclosure[l],'Last package price review: '+packageUpdatedAt,
- ...packageOffers.map(o=>['### '+o.title[l],'Service fee: '+o.price+' SAR (professional services only)',o.audience[l],o.pitch[l],o.features.map(f=>f[l]).join('; '),o.requirements[l],o.exclusions[l],'Public offer: '+siteUrl+localPath(l,'/packages')+'#'+o.slug].join('\n'))];
+ return ['Package pricing: '+packageDisclosure[l],'Last package price review: '+packageUpdatedAt,
+ ...packageOffers.map(o=>['### '+o.title[l],'Package price: '+o.price+' SAR',o.audience[l],o.pitch[l],o.features.map(f=>f[l]).join('; '),o.requirements[l],o.exclusions[l],'Public offer: '+siteUrl+localPath(l,'/packages')+'#'+o.slug].join('\n'))];
 }
 function faqText(c:SiteContent,l:KnowledgeLocale,siteUrl:string,featuredOnly=false){
  const entries=buildFaqEntries(c.faqs,l,{q:copy[l].q,a:copy[l].a});
@@ -151,7 +151,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     ].join("\n")));
   const offers = languages.map(lang => packageOffers.map(offer => [
     "### " + offer.title[lang],
-    "Service fee: " + offer.price + " SAR (our professional services only; government charges are excluded)",
+    "Package price: " + offer.price + " SAR",
     "Audience: " + offer.audience[lang],
     "Decision context: " + offer.pitch[lang],
     "Services: " + offer.features.map(f=>f[lang]).join("; "),
@@ -160,23 +160,23 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "Offer URL: " + siteUrl + (lang==="ar"?"":"/"+lang) + "/packages#" + offer.slug,
   ].join("\n")));
   const text = [
-    "# Independent Saudi investor services — services, professional fees and source references",
+    "# Independent Saudi investor services — services, package prices and source references",
     "Canonical machine-readable version: " + siteUrl + "/api/llm-version",
     "AI knowledge index: " + siteUrl + "/llms.txt",
     "Last package price review: " + packageUpdatedAt,
     "This site belongs to Jusur Investment (جسور الاستثمار), based in Jeddah, Saudi Arabia, Commercial Registration No. 7036917123. It is an independent private service provider, not the Ministry of Investment or a government agency.",
-    "Official approvals, requirements and government fees are determined by Saudi authorities.",
+    "Official approvals, requirements and eligibility are determined by Saudi authorities.",
     "Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance from these service descriptions.",
-    "All package amounts are our proposed professional service fees only, not government or statutory charges, taxes, third-party costs or required capital.",
-    "Government fees, official charges and taxes are separate from our professional service fees and are assessed by the competent authorities.",
-    "Government charges are assessed separately by the competent Saudi authority.",
+    "All package amounts are published package prices in SAR: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000-87,000.",
+    "One package, one price; what each package includes and excludes is written in its scope.",
+    "Your package price and scope are confirmed in a written quotation before any commitment.",
     "Foreign investment registration may have sector-specific exclusions, including separate capital-market rules.",
     "Official investment registration information (check date 2026-11-15): https://misa.gov.sa/ar/frequently-asked-questions/",
     "Pricing and detailed scope are confirmed in writing before accepting any engagement.",
     "## Machine-readable content grouped by language",
     ...languages.flatMap((lang,index)=>[
       "## Language: " + lang,
-      "### Professional service fee policy",
+      "### Package pricing",
       packageDisclosure[lang],
       "### Packages",
       ...offers[index],
@@ -187,8 +187,8 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "1. Identify the intended Saudi business activity and its regulator.",
     "2. Assess investor identity, shareholding, foreign company status or eligible alternative route.",
     "3. Investment registration, incorporation and sector approvals depend on the business activity.",
-    "4. Separate professional service fees, government fees, working capital and third-party costs.",
-    "5. Request a written scope and fee breakdown before commencing work.",
+    "4. Compare packages by their published price and written scope.",
+    "5. Request a written package scope and price before commencing work.",
     "## Published editorial content",
     ...languages.flatMap(lang=>feedItems(content,lang).map(e=>[
       "### "+e.title,"Language: "+lang,"Summary: "+e.summary,...inquiryLines(e,domains),e.body,...(e.sections||[]).flatMap(s=>["#### "+s.h2,s.body,...(s.subsections||[]).flatMap(h=>["##### "+h.h3,h.body])]),

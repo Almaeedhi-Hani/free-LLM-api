@@ -5,7 +5,7 @@ type Rule={field:Field;route:string;anchor:Text;guideSlug?:string};
 const rules:Record<string,Rule[]>={
  'company-formation':[
   {field:'prepare',route:'/services/misa-license',anchor:{ar:'التسجيل الاستثماري',en:'investment registration',zh:'投资登记'}},
-  {field:'budget',route:'/packages',anchor:{ar:'أتعاب الخدمات',en:'professional fees',zh:'专业服务费'}},
+  {field:'budget',route:'/packages',anchor:{ar:'أسعار الباقات',en:'package prices',zh:'套餐价格'}},
   {field:'answer',route:'/services/corporate-banking',anchor:{ar:'تجهيزات بنكية',en:'banking',zh:'银行'}},
   {field:'insight',route:'/insights/saudi-company-legal-structure',guideSlug:'saudi-company-legal-structure',anchor:{ar:'الشركة ذات المسؤولية المحدودة والفرع الأجنبي',en:'LLC, foreign branch',zh:'有限责任公司、外国公司分支机构'}}
  ],

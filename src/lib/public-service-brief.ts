@@ -14,7 +14,7 @@ export const publicServiceBrief: Record<string, Brief> = {
       {ar:"ابدأ تجهيز الحساب البنكي للشركة حسب متطلبات البنك؛ التسجيل لا يضمن فتح الحساب.",en:"Start corporate bank account preparation with your bank. Registration does not guarantee account opening.",zh:"另按银行要求准备企业银行开户资料；投资登记不保证开户。"},
     ],
     budget:[
-      {ar:"تحدد الوزارة رسوم التسجيل عند الموافقة. افصلها عن تكلفة تأسيس الكيان والترجمة والتراخيص.",en:"MISA determines registration fees upon approval. Budget separately for incorporation, translation and sector licences.",zh:"投资部在批准时确定登记费用。公司设立、翻译及行业许可费用应另计。"},
+      {ar:"اختر باقتك بسعرها المعلن: 27,000 أو 47,000 أو 77,000–87,000 ريال، ونطاقها مكتوب قبل الالتزام.",en:"Pick your package at its published price: SAR 27,000, 47,000 or 77,000–87,000, scope in writing before commitment.",zh:"按公布价格选择套餐：27,000、47,000或77,000—87,000里亚尔，范围在委托前书面确认。"},
       {ar:"للأنشطة المتاحة: 10 أيام عمل بعد اكتمال المتطلبات لإشعار التسجيل، و5 أيام لنتيجة التحديث السنوي من تقديمه. هذه ليست مدة التأسيس.",en:"For eligible activities: 10 working days after requirements are complete, and five from annual update submission. These are not overall setup timelines.",zh:"可开放业务：材料齐备后10个工作日通知登记结果，提交年度更新后5个工作日通知结果，并非整体办理时限。"},
     ],
   },
@@ -25,7 +25,7 @@ export const publicServiceBrief: Record<string, Brief> = {
       {ar:"لغير المقيمة بعقد أو مشروع سعودي: اسأل البنك عن قاعدة 300.2.3 ووثائق الشركة وتصديق تفويض الموقّعين.",en:"Non-resident with a Saudi contract or project: ask about Rule 300.2.3, corporate records and authenticated signing authority.",zh:"非居民公司如有沙特合同或项目：向银行核实规则300.2.3、公司文件及签字认证授权。"},
     ],
     insight:[{ar:"حدّد أولًا هل الشركة مقيمة أم تتقدم ضمن عقد أو مشروع سعودي. تختلف الوثائق والمدة بين المسارين.",en:"First check whether your company is resident or applying under a Saudi contract or project. Documents and timelines differ.",zh:"先确认是居民公司还是凭沙特合同或项目申请。各途径的材料和期限不同。"}],
-    budget:[{ar:"اسأل عن الرصيد الأدنى ورسوم الحساب والتحويل. افصل رسوم البنك عن أتعاب التجهيز؛ القرار النهائي للبنك.",en:"Ask about minimum balances and account and transfer fees. Separate bank charges from preparation fees. The bank decides approval.",zh:"核实最低余额、账户与转账费用。银行收费与材料准备服务费分开；由银行决定审批。"}],
+    budget:[{ar:"اسأل عن الرصيد الأدنى وشروط الحساب والتحويل. اختر باقتك بسعرها المعلن؛ القرار النهائي للبنك.",en:"Ask about minimum balances and account and transfer terms. Pick your package at its published price; the bank decides approval.",zh:"核实最低余额及账户与转账条件。按公布价格选择套餐；由银行决定审批。"}],
     answer:{ar:"قد يتاح مسار لشركة لديها عقد أو مشروع سعودي. دون ذلك، لا حساب أعمال عادي لشركة غير مقيمة وغير مصرفية من خارج الخليج (300.2.2)؛ الاستثناء لحسابات وسيطة محددة.",en:"Ask about the Saudi contract or project route. Without one, non-resident non-GCC non-banks cannot open ordinary business accounts; Rule 300.2.2 allows limited intermediary accounts.",zh:"有沙特合同或项目时可询问专项途径。否则，非海合会非居民非银行公司不得开普通商业账户；规则300.2.2仅允许特定中介账户。"},
   },
   "contract-drafting": {
@@ -34,7 +34,7 @@ export const publicServiceBrief: Record<string, Brief> = {
       {ar:"اتفق على نطاق العمل والمقابل والمدة والتسليم والإنهاء.",en:"Agree on scope, payment, timeline, delivery and termination.",zh:"约定范围、付款、期限、交付及终止。"},
     ],
     insight:[{ar:"وضّح المسؤوليات والدفع والخلافات. وفي اتفاقيات الشركاء راجع صلاحيات الإدارة والقرارات الجوهرية والتخارج.",en:"Clarify responsibilities, payment and disputes. In shareholder agreements, check management powers, key decisions and exit.",zh:"写清责任、付款与争议处理。股东协议还应核实管理权、重大决策和退出机制。"}],
-    budget:[{ar:"تعتمد الأتعاب على نطاق العمل. اطلب توضيح جولات المراجعة والترجمة والتوثيق. المشورة القانونية من مختص مرخّص.",en:"Fees depend on scope. Ask what review, translation and authentication are included. Use a licensed professional for legal advice.",zh:"费用取决于范围。核实是否含审核、翻译和认证。法律意见由持牌人士提供。"}],
+    budget:[{ar:"يعتمد سعر الباقة على نطاق العمل. اطلب توضيح جولات المراجعة والترجمة والتوثيق. المشورة القانونية من مختص مرخّص.",en:"The package price depends on scope. Ask what review, translation and authentication are included. Use a licensed professional for legal advice.",zh:"套餐价格取决于范围。核实是否含审核、翻译和认证。法律意见由持牌人士提供。"}],
   },
   "investment-funds": {
     prepare:[

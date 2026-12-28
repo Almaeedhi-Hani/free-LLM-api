@@ -88,9 +88,9 @@ export const guides: Record<
       zh: "先明确业务活动。收到投资登记完成通知后，外国投资者可继续办理商业登记及相关主管部门要求的许可。外国公司、高级居留持有人及创业者须分别遵循适用申请途径。另按银行要求准备企业银行开户资料；投资登记不保证开户成功。",
     },
     budget: {
-      ar: "تحدد الوزارة مبلغ رسوم التسجيل أو التحديث السنوي عند الموافقة على الطلب؛ راجع إشعار المبلغ والمهلة المحددة للسداد. افصل رسوم التسجيل الحكومية عن أتعاب الاستشارة وتأسيس الكيان والترجمة والتصديق والتراخيص القطاعية. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
-      en: "The Ministry determines the registration or annual update fee when approving the application; check the payment notice and deadline. Keep government registration charges separate from advisory fees, incorporation, translation, authentication and sector charges. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry's specified deadline. These published service times are not a guarantee of the full business setup timeline.",
-      zh: "投资部在批准申请时确定投资登记或年度更新费用；请核对缴费通知及期限。政府登记费用应与咨询服务费、公司设立、翻译、认证及行业许可费用分开核算。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
+      ar: "اختر باقتك بسعرها المعلن: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال، ونطاقها مكتوب قبل أي التزام. تعلن الوزارة مدة 10 أيام عمل لإشعار التسجيل في الأنشطة المتاحة من تاريخ استيفاء جميع متطلبات التسجيل، و5 أيام عمل لإبلاغ المستثمر بنتيجة التحديث السنوي من تاريخ تقديمه. تابع أي طلب لاستكمال المعلومات أو المستندات ضمن المهلة التي تحددها الوزارة. هذه المدد ليست ضمانًا لمدة تأسيس المشروع بالكامل.",
+      en: "Pick your package at its published price: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000–87,000, scope in writing before any commitment. For available activities, the Ministry lists 10 working days for registration notification after all registration requirements are met, and 5 working days from submission to notify the investor of the annual update outcome. Respond to requests for additional information or documents within the Ministry specified deadline. These published service times are not a guarantee of the full business setup timeline.",
+      zh: "按公布价格选择套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔，范围在委托前书面确认。对于允许开展的活动，投资部公布的登记通知时限为满足全部登记要求后的10个工作日，年度更新结果通知时限为提交更新后的5个工作日。如收到补充资料或文件的要求，应在投资部指定期限内回复。上述公布的服务时限并不保证企业设立的整体完成时间。",
     },
     q: {
       ar: "هل يلزم شريك سعودي في جميع الحالات؟",
@@ -166,9 +166,9 @@ export const guides: Record<
       zh: "应先选择实体形式，再填写申请。有限责任公司、外国公司分支机构及简化股份公司在治理、融资和义务方面各不相同。根据《公司法》第156条，有限责任公司具有独立财产，股东对公司债务的责任以其出资额为限。外国公司分支机构依据第236至239条在沙特开展境外公司的业务，并依法承担当地文件及财务报表相关义务。比较所有权、管理及签字权限、融资、风险承担、获准业务及扩张计划。本地设立的有限责任公司子公司可有一名或多名股东，但须符合业务条件，并拥有独立章程和管理机构；分支机构依赖境外公司的决议和经理授权。地区总部计划面向协调及管理区域业务的跨国集团。投资部第13-04版指南要求提交两个不同实体的有效商业登记及最近年度经审计财务报表，地区总部须与集团在沙特的其他实体区分。不得直接开展许可范围外产生商业收入的业务。登记后6个月内开展必选活动，1年内开展至少3项可选活动并聘用至少15名全职员工，其中包括3名规定级别的高管。应区分区域管理需求与经营业务。注册后仍有与业务相关的地址、税务、劳动、社保及经营许可要求。沙特税务局区分居民资本公司中的非沙特股东权益与非居民通过常设机构开展的业务；利润汇出及其他跨境付款涉及的所得税和预提税应由合格顾问核查，不应假定统一税务处理或成本。",
     },
     budget: {
-      ar: "تعرض خدمة تأسيس الشركة ذات المسؤولية المحدودة بوزارة التجارة 1,200 ريال للسجل و500 ريال للنشر، مع ضريبة قيمة مضافة 15%. هذه بنود خدمة محددة وليست إجمالي تأسيس شركة أجنبية. افصل في ميزانيتك رأس المال المطلوب بحسب الشكل والنشاط (وليس رسمًا حكوميًا)، ورسوم التسجيل الاستثماري أو التحديث السنوي التي تحددها الوزارة عند الموافقة على الطلب، ورسوم التأسيس والتراخيص القطاعية ذات الصلة، والترجمة والتصديق، وأتعاب الخدمات. اطلب عرضًا مفصلًا يوضح ما يشمله وما يستثنيه، واحتسب تكاليف التشغيل اللاحقة بصورة مستقلة. لا يوجد إجمالي موحد لجميع الحالات.",
-      en: "The Ministry of Commerce LLC service lists SAR 1,200 for registration and SAR 500 for publication, plus 15% VAT. These are specific service items, not the total cost of a foreign-owned business. Budget separately for capital applicable to your legal form and activity (not a government fee), investment registration or annual-update fees determined by MISA upon application approval, applicable incorporation and sector-licence charges, translation and authentication, and professional fees. Request an itemized quote showing inclusions and exclusions, and budget ongoing operating expenses separately. There is no universal total for every case.",
-      zh: "商务部有限责任公司设立服务列示商业注册费1,200里亚尔、公告费500里亚尔，另加15%增值税。这些只是特定服务项目，并非外资公司设立总成本。预算应分别列出适用于法律形式及业务活动的资本金（并非政府收费）、投资部在批准申请时确定的投资登记或年度更新费用、适用的设立及行业许可收费、翻译与认证费用，以及专业服务费。要求报价逐项说明所含及不含费用，并另行核算后续经营支出。不存在适用于所有情况的统一总价。",
+      ar: "اختر باقتك بسعرها المعلن: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال. ما تشمله كل باقة وما تستثنيه مكتوب في صفحة الباقات، وسعر باقتك ونطاقها يثبتان في عرض مكتوب قبل أي التزام. رأس المال الذي تودعه لتشغيل نشاطك مال شركتك، ويعتمد على الشكل والنشاط.",
+      en: "Pick your package at its published price: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000–87,000. What each package includes and excludes is written on the packages page, and your package price and scope are confirmed in a written quotation before any commitment. The capital you deposit to run your activity is your company money and depends on legal form and activity.",
+      zh: "按公布价格选择套餐：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000—87,000里亚尔。每款套餐包含与不包含的项目在套餐页书面列明，套餐价格与范围在委托前以书面报价确认。您为经营活动注入的资本金是您公司的资金，取决于法律形式与业务。",
     },
     q: {
       ar: "هل إصدار السجل يعني أن الشركة جاهزة للتشغيل؟",
@@ -247,9 +247,9 @@ export const guides: Record<
       zh: "开户资料中的实体名称、业务、所有人及签字人须一致。沙特央行区分居民公司（规则300.1.3）与非居民实体（规则300.2）。在沙特无合同或项目的非海合会、非银行公司受专门限制及例外条款约束；合同或项目账户另有适用条件及期限。居民公司的材料清单不能通用于其他途径。",
     },
     budget: {
-      ar: "اسأل البنك عن الحد الأدنى للرصيد ورسوم الحساب والتحويلات والقنوات الرقمية. افصل الرسوم البنكية وأي رسوم حكومية مستحقة عن أتعاب الاستشارة وتجهيز الملف. اكتمال الأوراق لا يلغي فحص الامتثال؛ القرار النهائي للبنك ولا ضمان للقبول أو مدة فتح الحساب.",
-      en: "Ask the bank about minimum balances, account charges, transfers and digital services. Keep bank charges and any applicable government fees separate from advisory and document-preparation fees. Complete paperwork does not replace compliance checks; the bank makes the final decision, with no guarantee of approval or opening time.",
-      zh: "向银行核实最低余额、账户、转账及数字服务费用。银行费用及任何适用的政府收费与咨询和材料准备服务费分开。材料齐全不能替代合规审查；最终由银行决定，不保证批准或开户时间。",
+      ar: "اسأل البنك عن الحد الأدنى للرصيد وشروط الحساب والتحويلات والقنوات الرقمية. اختر باقتك بسعرها المعلن، ونطاقها مكتوب قبل أي التزام. اكتمال الأوراق لا يلغي فحص الامتثال؛ القرار النهائي للبنك ولا ضمان للقبول أو مدة فتح الحساب.",
+      en: "Ask the bank about minimum balances, account and transfer terms and digital services. Pick your package at its published price, scope in writing before any commitment. Complete paperwork does not replace compliance checks; the bank makes the final decision, with no guarantee of approval or opening time.",
+      zh: "向银行核实最低余额、账户与转账条件及数字服务。按公布价格选择套餐，范围在委托前书面确认。材料齐全不能替代合规审查；最终由银行决定，不保证批准或开户时间。",
     },
     q: {
       ar: "هل يمكن فتح حساب لشركة أجنبية دون سجل تجاري سعودي؟",
@@ -303,9 +303,9 @@ export const guides: Record<
       zh: "有效的合同应明确责任、付款条件、变更及争议处理。股东安排还应重点审查管理权限、重大决策、新投资及退出机制。",
     },
     budget: {
-      ar: "تتأثر الأتعاب بنوع العقد وتعقيده ولغاته ونطاق التفاوض. اتفق على عدد جولات المراجعة وما إذا كانت الترجمة والتوثيق ضمن العرض. تُقدّم المشورة القانونية من مختص مرخّص بعد التحقق من صفته.",
-      en: "Fees depend on complexity, languages and negotiation scope. Agree on review rounds and whether translation and authentication are included. Obtain legal advice from an appropriately licensed professional whose status has been verified.",
-      zh: "费用取决于复杂程度、语言及谈判范围。应约定审核轮次，以及是否包含翻译和认证。法律意见应由经核实资格的持牌专业人士提供。",
+      ar: "يعتمد سعر الباقة على نوع العقد وتعقيده ولغاته ونطاق التفاوض. اتفق على عدد جولات المراجعة وما إذا كانت الترجمة والتوثيق ضمن نطاق باقتك. تُقدّم المشورة القانونية من مختص مرخّص بعد التحقق من صفته.",
+      en: "The package price depends on complexity, languages and negotiation scope. Agree on review rounds and whether translation and authentication are in your package scope. Obtain legal advice from an appropriately licensed professional whose status has been verified.",
+      zh: "套餐价格取决于复杂程度、语言及谈判范围。应约定审核轮次，以及套餐范围是否包含翻译和认证。法律意见应由经核实资格的持牌专业人士提供。",
     },
     q: {
       ar: "هل يصلح نموذج عقد عام لكل مشروع؟",
@@ -391,9 +391,9 @@ export const guides: Record<
       zh: "基金架构应从基金类型及发行方式开始，而非成立普通公司后直接募集资金。公募、私募及其他基金要求不同，应与获准开展相关业务的持牌机构核实许可及权限。",
     },
     budget: {
-      ar: "تُفصل رسوم التأسيس والهيكلة عن الإدارة والحفظ والتشغيل والتدقيق والالتزامات التنظيمية. ولا يمثل دفع الأتعاب أو إصدار سجل تجاري موافقة على طرح الصندوق أو إدارة أموال الغير.",
-      en: "Separate structuring and establishment costs from management, custody, administration, audit and regulatory expenses. Paying fees or obtaining commercial registration does not authorise a fund offering or third-party asset management.",
-      zh: "应分别核算架构与设立成本，以及管理、托管、行政、审计和监管费用。支付费用或取得商业注册不代表获准发行基金或管理他人资产。",
+      ar: "اختر باقتك بسعرها المعلن، ونطاقها مكتوب قبل أي التزام. ولا يمثل اختيار الباقة أو إصدار سجل تجاري موافقة على طرح الصندوق أو إدارة أموال الغير.",
+      en: "Pick your package at its published price, scope in writing before any commitment. Choosing a package or obtaining commercial registration does not authorise a fund offering or third-party asset management.",
+      zh: "按公布价格选择套餐，范围在委托前书面确认。选择套餐或取得商业注册不代表获准发行基金或管理他人资产。",
     },
     q: {
       ar: "هل التسجيل الاستثماري يغني عن ترخيص هيئة السوق المالية؟",
@@ -431,7 +431,7 @@ export const decisionPrompts: Record<string, Text[]> = {
   "company-formation": [
     { ar: "ما الشكل القانوني الأنسب لطبيعة الشركاء والإدارة وخطة النمو؟", en: "Which legal form best fits the shareholders, management and growth plan?", zh: "哪种法律形式最符合股东、管理与增长计划？" },
     { ar: "هل راجعت المتطلبات التي تستمر بعد صدور السجل التجاري؟", en: "Have you identified the obligations that continue after commercial registration?", zh: "是否明确取得商业注册后仍需履行的义务？" },
-    { ar: "هل عرض التكلفة يفصل الرسوم الحكومية عن رأس المال والخدمات المهنية؟", en: "Does the quote separate government charges, capital and professional fees?", zh: "报价是否分别列出政府收费、资本金及专业服务费？" }
+    { ar: "هل سعر الباقة ونطاقها مكتوبان قبل الالتزام؟", en: "Are the package price and scope in writing before commitment?", zh: "套餐价格与范围是否在委托前书面确认？" }
   ],
   "corporate-banking": [
     { ar: "هل تتطابق أسماء الملاك والمفوّضين ونشاط الشركة في جميع المستندات؟", en: "Are owners, signatories and company activities consistent across documents?", zh: "所有文件中的股东、签字人与业务信息是否一致？" },

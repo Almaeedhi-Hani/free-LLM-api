@@ -238,14 +238,14 @@ export const faqs = [
   },
   {
     "q": {
-      "ar": "هل المقابل المالي الحكومي يشمل الاستثمار أو شراء العقار؟",
-      "en": "Does the government product fee include investment or property costs?",
-      "zh": "政府居留产品费用是否包含投资或购房成本？"
+      "ar": "هل سعر منتج الإقامة يشمل الاستثمار أو شراء العقار؟",
+      "en": "Does the residency product price include investment or property costs?",
+      "zh": "居留产品价格是否包含投资或购房成本？"
     },
     "a": {
-      "ar": "لا. المقابل المالي الحكومي منفصل عن رأس المال وقيمة العقار وأتعاب الاستشارة ورسوم المعالجة والتأمين.",
-      "en": "No. Government product fees do not include investment capital, property value, advisory fees, processing fees or insurance.",
-      "zh": "不包含。政府居留产品费用不包括投资本金、房产价值、咨询费、申请处理费或保险。"
+      "ar": "لا. سعر منتج الإقامة سعر المنتج نفسه، والاستثمار أو العقار مسار مستقل تختاره بحسب المنتج.",
+      "en": "No. The residency product price is the price of the product itself; investment or property is a separate route you choose by product.",
+      "zh": "不包含。居留产品价格即产品本身的价格；投资或房产是按产品选择的独立路径。"
     }
   },
   {
@@ -324,9 +324,9 @@ export const labels = {
     "zh": "费用与期限对比"
   },
   "fee": {
-    "ar": "المقابل المالي الحكومي للإقامة",
-    "en": "Government residency product fee",
-    "zh": "政府居留产品费用"
+    "ar": "أسعار منتجات الإقامة",
+    "en": "Premium Residency product prices",
+    "zh": "居留产品价格"
   },
   "feeNotDisplayed": {
     "ar": "غير معروض",
@@ -359,9 +359,9 @@ export const labels = {
     "zh": "官方产品详情"
   },
   "feeNote": {
-    "ar": "هذه المبالغ هي المقابل المالي الحكومي لمنتجات الإقامة المميزة، ويُسدد للمركز بعد الموافقة على الطلب. المقابل المالي الحكومي ليس تكلفة الحصول على الإقامة كاملة، ولا يشمل الاستثمار أو العقار أو رسوم معالجة الطلب أو التأمين الطبي أو أتعاب خدماتنا المهنية. تختلف شروط الأهلية حسب المنتج، وقد تتغير الرسوم والشروط.",
-    "en": "These are government residency product fees payable to the Center after approval. Government fees are not the total cost of obtaining residency. Investment, property, application processing, medical insurance and our professional fees are separate. Eligibility varies by product and conditions and fees may change.",
-    "zh": "以上为申请获批后向中心缴纳的政府居留产品费用。政府费用并非获得居留的全部成本，不包含投资、房产、申请处理费、医疗保险及我们的专业服务费。各产品资格条件不同，条件及费用可能调整。"
+    "ar": "هذه أسعار منتجات الإقامة المميزة كما هي معلنة لكل منتج، وتثبت عند الموافقة على الطلب. اختر منتجك وباقتك بسعرهما المعلن، وتختلف شروط الأهلية حسب المنتج، وقد تتغير الأسعار والشروط.",
+    "en": "These are the published prices of the Premium Residency products, confirmed when the application is approved. Pick your product and package at their published prices. Eligibility varies by product, and prices and conditions may change.",
+    "zh": "以上为高级居留产品的公布价格，在申请获批时确定。按公布价格选择产品与套餐。各产品资格条件不同，价格及条件可能调整。"
   },
   "benefits": {
     "ar": "مزايا الإقامة المميزة",
@@ -384,9 +384,9 @@ export const labels = {
     "zh": "我们如何协助您？"
   },
   "supportBody": {
-    "ar": "تواصل معنا لمناقشة المنتج الأنسب لحالتك، ومراجعة جاهزية المستندات وتحديد نطاق الدعم الاستشاري الممكن قبل الاتفاق. تُحدد أتعاب أي خدمة مهنية بصورة منفصلة، ولا نمثل مركز الإقامة المميزة ولا نضمن الموافقة.",
-    "en": "Contact us to discuss the appropriate product, document readiness and possible advisory support before agreeing on an engagement. Any professional fee is separate. We are not the Premium Residency Center and do not guarantee approval.",
-    "zh": "联系我们讨论适合您的产品、材料准备情况及可提供的咨询支持，签约前确认服务范围。专业服务费另计。我们并非高级居留中心，也不保证审批通过。"
+    "ar": "تواصل معنا لمناقشة المنتج الأنسب لحالتك، ومراجعة جاهزية المستندات وتحديد باقتك وسعرها قبل الاتفاق. لا نمثل مركز الإقامة المميزة ولا نضمن الموافقة.",
+    "en": "Contact us to discuss the appropriate product, document readiness and your package and its price before agreeing on an engagement. We are not the Premium Residency Center and do not guarantee approval.",
+    "zh": "联系我们讨论适合您的产品、材料准备情况，以及您的套餐与价格，签约前确认。我们并非高级居留中心，也不保证审批通过。"
   },
   "cta": {
     "ar": "استفسر عن أهليتك",

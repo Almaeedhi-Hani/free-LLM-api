@@ -134,7 +134,7 @@ export default async function InsightDetail({params}:{params:Promise<{slug:strin
    <h2>{page.approval_method==="automated"?(lang==="ar"?"المراجع":lang==="zh"?"参考资料":"References"):(lang==="ar"?"المراجع التي راجعها المحرر":lang==="zh"?"经编辑审阅的资料":"Editor-reviewed references")}</h2>
    {visibleReferences.map((source,i)=><a key={source} href={source} target="_blank" rel={isWhitelistedOfficial(source,competitorDomains)?"noopener noreferrer":"nofollow noopener noreferrer"}>{lang==="ar"?"المصدر":lang==="zh"?"来源":"Source"} {i+1} <ArrowUpRight /></a>)}
   </aside></div>
-  <DiscoveryLink icon="comparison" href={localizedPath(lang,"/packages")+"?from="+encodeURIComponent(localizedPath(lang,"/insights/"+page.slug))} title={lang==="ar"?"قارن الباقات والأتعاب":lang==="zh"?"比较套餐费用":"Compare service packages"}/>
+  <DiscoveryLink icon="comparison" href={localizedPath(lang,"/packages")+"?from="+encodeURIComponent(localizedPath(lang,"/insights/"+page.slug))} title={lang==="ar"?"قارن الباقات وأسعارها":lang==="zh"?"比较套餐价格":"Compare packages and prices"}/>
   <p><a href={localizedPath(lang,"/faq")}>{faqLink}</a></p>
  </article>;
 }

@@ -222,8 +222,8 @@
         "zh": "沙特公司注册服务套餐"
       },
       "main_question": {
-        "ar": "كيف تختلف أتعاب الخدمات المهنية بين الباقات؟",
-        "en": "How do service packages differ in scope and professional fees?",
+        "ar": "كيف تختلف أسعار الباقات ونطاقها؟",
+        "en": "How do service packages differ in scope and price?",
         "zh": "企业设立服务套餐的专业费用有何差异？"
       },
       "schema_candidates": [
@@ -499,9 +499,9 @@
         "zh": "沙特投资者服务套餐范围比较"
       },
       "main_question": {
-        "ar": "ما الذي تشمل أتعاب الخدمة وما المستثنى؟",
-        "en": "Which professional fees and exclusions apply?",
-        "zh": "专业服务费用包含哪些内容与除外项目？"
+        "ar": "ما الذي يشمله سعر الباقة وما المستثنى؟",
+        "en": "What does the package price include, and what is excluded?",
+        "zh": "套餐价格包含哪些内容与除外项目？"
       },
       "schema_candidates": [
         "Article",
