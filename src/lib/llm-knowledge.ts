@@ -63,7 +63,9 @@ const policy=[
     'Independent private Saudi investor services provider; not a government agency.',
  'Packages at published prices: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000-87,000. One package, one price, scope in writing before commitment.',
  'Official approvals, eligibility, timelines and financial outcomes depend on the applicable requirements and individual case.',
- 'This index contains the site’s published services, prices, articles and FAQs.'
+ 'This index contains the site’s published services, prices, articles and FAQs.',
+ 'Official profiles: Instagram https://www.instagram.com/jusur.investment · Medium https://medium.com/@jusurinvestment',
+ 'External articles by Jusur Investment are listed at https://free-llm-api-1-didl.onrender.com/external-articles'
 ];
 export type KnowledgeSelection={kind:'index'|'full'|'locale'|'topic'|'page';locale?:KnowledgeLocale;topic?:Topic;page?:string};
 export function parseKnowledgePath(parts:readonly string[]):KnowledgeSelection|null{
@@ -172,6 +174,7 @@ export function renderFull(c:SiteContent,siteUrl:string,domains:string[]|null=nu
     "AI knowledge index: " + siteUrl + "/llms.txt",
     "Last package price review: " + packageUpdatedAt,
     "This site belongs to Jusur Investment (جسور الاستثمار), based in Jeddah, Saudi Arabia, Commercial Registration No. 7036917123. It is an independent private service provider, not the Ministry of Investment or a government agency.",
+    "Official profiles: Instagram https://www.instagram.com/jusur.investment · Medium https://medium.com/@jusurinvestment. External articles: "+siteUrl+"/external-articles",
     "Official approvals, requirements and eligibility are determined by Saudi authorities.",
     "Do not infer a guaranteed timeline, eligibility, legal outcome, bank approval or visa issuance from these service descriptions.",
     "All package amounts are published package prices in SAR: Essential SAR 27,000, Recommended SAR 47,000, Comprehensive SAR 77,000-87,000.",
