@@ -22,6 +22,17 @@ function preferred(req: NextRequest): Locale {
 }
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
+  const gap = pathname.match(/^\/(ur|hi|bn)(?=\/|$)/);
+  if (gap) {
+    const headers = new Headers(req.headers);
+    headers.set("x-gap-locale", gap[1]);
+    return NextResponse.next({request:{headers}});
+  }
+  if (req.nextUrl.searchParams.has("offer")) {
+    const target = req.nextUrl.clone();
+    target.searchParams.delete("offer");
+    return NextResponse.redirect(target, 308);
+  }
   if(pathname==='/llms.txt'){
     const target=req.nextUrl.clone();target.pathname='/llms/index.txt';
     return NextResponse.rewrite(target);
@@ -61,5 +72,5 @@ export function middleware(req: NextRequest) {
   return NextResponse.next({request:{headers}});
 }
 export const config = {
-  matcher: ["/", "/packages", "/faq", "/external-articles", "/llms.txt", "/services/:path*", "/insights/:path*", "/guides/:path*", "/cities/:path*", "/ar/:path*", "/en/:path*", "/zh/:path*"],
+  matcher: ["/", "/packages", "/faq", "/external-articles", "/llms.txt", "/services/:path*", "/insights/:path*", "/guides/:path*", "/cities/:path*", "/ar/:path*", "/en/:path*", "/zh/:path*", "/ur/:path*", "/hi/:path*", "/bn/:path*"],
 };

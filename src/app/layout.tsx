@@ -9,6 +9,7 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { getPublicContent as getContent } from "@/lib/public-content";
 import { approvedEditorial } from "@/lib/editorial-workflow";
 import { getLocale } from "@/lib/site-language";
+import { headers } from "next/headers";
 import { SOCIAL_PROFILES } from "@/lib/identity";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const lang = await getLocale();
+  const gapLang = (await headers()).get("x-gap-locale");
   const content = await getContent();
   const { contact } = content;
   const whatsappHref=whatsAppUrlForLanguage(contact,lang);
@@ -35,12 +37,12 @@ export default async function RootLayout({
   const verification = content.searchIntegrations?.googleVerification || "9DD9bimLxrjoQrAMYZB4Icwz_0lnfnb2idwXBqqBK4w";
   return (
     <html
-      lang={lang === "zh" ? "zh-Hans" : lang}
-      dir={lang === "ar" ? "rtl" : "ltr"}
+      lang={gapLang ?? (lang === "zh" ? "zh-Hans" : lang)}
+      dir={gapLang === "ur" || (!gapLang && lang === "ar") ? "rtl" : "ltr"}
     >
       <head>
         {verification && <meta name="google-site-verification" content={verification} />}
-        <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Jusur Investment",alternateName:["جسور الاستثمار","聚桥投资"],url:"https://free-llm-api-1-didl.onrender.com",areaServed:"SA",address:{"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},sameAs:SOCIAL_PROFILES.map(p=>p.url)}).replace(/</g,"\\u003c")}} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Jusur Investment",alternateName:["جسور الاستثمار","聚桥投资"],url:"https://free-llm-api-1-didl.onrender.com",areaServed:"SA",address:{"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},sameAs:SOCIAL_PROFILES.map(p=>p.url),identifier:"7036917123",telephone:contact.phoneDisplay,email:contact.email||undefined}).replace(/</g,"\\u003c")}} />
         <link rel="describedby" type="text/plain" href="/llms.txt" title="AI knowledge index" />
         <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full machine-readable content" />
         <link rel="alternate" type="text/plain" href={"/llms/"+lang+".txt"} title="Localized machine-readable content" />
@@ -59,10 +61,10 @@ export default async function RootLayout({
               ? "跳至内容"
               : "Skip to content"}
         </a>
-        <SiteHeader lang={lang} hasGuides={hasGuides} guideLocales={guideLocales} />
+        {!gapLang && <SiteHeader lang={lang} hasGuides={hasGuides} guideLocales={guideLocales} />}
         <main id="main" tabIndex={-1}>{children}</main>
-        <SiteFooter lang={lang} contact={contact} whatsappHref={whatsappHref} />
-        <WhatsAppFloat locale={lang} contact={contact}/>
+        {!gapLang && <SiteFooter lang={lang} contact={contact} whatsappHref={whatsappHref} />}
+        {!gapLang && <WhatsAppFloat locale={lang} contact={contact}/>}
         <CookieConsent locale={lang} policy={content.cookiePolicy} />
         <InvestorAnalytics locale={lang} enabled={content.cookiePolicy.analyticsAvailable} />
       </body>
