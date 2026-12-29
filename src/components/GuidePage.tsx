@@ -1,5 +1,6 @@
 import CostCalculator from "./CostCalculator";
 import { localizedPath, type Locale } from "@/lib/site-language";
+import { gapAlternatesFor } from "@/lib/site-seo";
 export type Section={h:string;p:string[]};
 export default function GuidePage({lang,title,lead,sections,calc=false}:{lang:Locale;title:string;lead:string;sections:Section[];calc?:boolean}){
  const links={ar:[["/guides/company-formation-cost","تكلفة التأسيس سنة أولى"],["/guides/jeddah-company-formation","تأسيس شركة في جدة"],["/packages","الباقات والأسعار"],["/services/company-formation","خطوات تأسيس الشركة"],["/services/corporate-banking","فتح حساب بنكي للشركات"],["/faq","الأسئلة الشائعة"]],
@@ -15,6 +16,6 @@ export default function GuidePage({lang,title,lead,sections,calc=false}:{lang:Lo
 }
 export function guideMeta(lang:Locale,path:string,title:string,description:string){
  const base="https://free-llm-api-1-didl.onrender.com";
- return {title,description,alternates:{canonical:base+localizedPath(lang,path),languages:{ar:base+path,en:base+"/en"+path,"zh-Hans":base+"/zh"+path,"x-default":base+path}},
+ return {title,description,alternates:{canonical:base+localizedPath(lang,path),languages:{ar:base+path,en:base+"/en"+path,"zh-Hans":base+"/zh"+path,...gapAlternatesFor(path),"x-default":base+path}},
  openGraph:{title,description,url:base+localizedPath(lang,path),type:"article" as const,images:[{url:base+"/media/riyadh-monochrome.webp",width:1600,height:1067,alt:"Jusur Investment — Saudi Arabia"}]},twitter:{card:"summary_large_image" as const,title,description,images:[base+"/media/riyadh-monochrome.webp"]},robots:{index:true,follow:true,"max-snippet":-1}};
 }

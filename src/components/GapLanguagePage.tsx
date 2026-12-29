@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { gapContent, gapRoutes, gapAlternates, gapUrl, GAP_LANGS, SITE, type GapLang } from "@/lib/gap-languages";
+import PackagePriceBlock from "@/components/PackagePriceBlock";
 
 type Page = { title: string; desc: string; lead: string; sections: { h: string; p: string[] }[]; faq: [string, string][] };
 
@@ -54,6 +55,7 @@ export default function GapLanguagePage({ lang, slug }: { lang: GapLang; slug?: 
       </nav>
       <h1>{page.title}</h1>
       <p className="guide-lead" style={{ fontSize: "1.12em" }}>{page.lead}</p>
+      <PackagePriceBlock lang={lang} />
       {page.sections.map((s) => (
         <section key={s.h}><h2>{s.h}</h2>{s.p.map((x, i) => <p key={i}>{x}</p>)}</section>
       ))}
@@ -63,6 +65,9 @@ export default function GapLanguagePage({ lang, slug }: { lang: GapLang; slug?: 
       <p>
         <a href="https://wa.me/966545059528" rel="noopener" style={{ display: "inline-block", background: "#B8860B", color: "#111827", padding: "12px 26px", borderRadius: 999, fontWeight: 700, textDecoration: "none" }}>{c.nav.whatsapp}</a>
       </p>
+      <footer style={{ marginTop: 32, borderTop: "1px solid rgba(184,134,11,.45)", paddingTop: 16 }}>
+        <p>{c.brand} · Jusur Investment · Jeddah, Saudi Arabia · Commercial Registration No. 7036917123</p>
+      </footer>
       <nav className="guide-links" aria-label="Related" style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 28 }}>
         {related.map(([p, label]) => <a key={p} href={`/${lang}/${p}`}>{label}</a>)}
       </nav>

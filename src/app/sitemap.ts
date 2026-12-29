@@ -47,6 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           en: siteUrl + localizedPath("en", path),
           "zh-Hans": siteUrl + localizedPath("zh", path),
           ...(gapPaths.includes(path.replace(/^\//,""))?Object.fromEntries(GAP_LANGS.map(l=>[l,gapUrl(l,path.replace(/^\//,""))])):{}),
+          "x-default": siteUrl + path,
         },
       },
     })),

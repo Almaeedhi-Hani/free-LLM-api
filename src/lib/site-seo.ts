@@ -4,6 +4,11 @@ import { services, copy } from "./service-catalog";
 export const siteUrl = (
   process.env.SITE_URL || "https://free-llm-api-1-didl.onrender.com"
 ).replace(/\/$/, "");
+const gapEquivalentPaths = new Set(["/", "/packages", "/guides/company-formation-cost", "/services/company-formation", "/services/misa-license", "/services/corporate-banking", "/services/contract-drafting"]);
+export function gapAlternatesFor(path: string): Record<string, string> {
+  if (!gapEquivalentPaths.has(path)) return {};
+  return Object.fromEntries(["ur", "hi", "bn"].map((l) => [l, siteUrl + "/" + l + (path === "/" ? "" : path)]));
+}
 export async function pageMetadata(slug?: string): Promise<Metadata> {
   const lang = await getLocale();
   const service = services.find((s) => s.slug === slug);
@@ -82,6 +87,7 @@ export async function pageMetadata(slug?: string): Promise<Metadata> {
         ar: siteUrl + path,
         en: siteUrl + localizedPath("en", path),
         "zh-Hans": siteUrl + localizedPath("zh", path),
+        ...gapAlternatesFor(path),
         "x-default": siteUrl + path,
       },
     },
@@ -110,12 +116,12 @@ export function packageMetadata(lang: "ar" | "en" | "zh"): Metadata {
   const titles = {
     ar: "باقات التأسيس: 27,000 و47,000 و77,000–87,000 ر.س | جسور الاستثمار",
     en: "Formation Packages: SAR 27,000 / 47,000 / 77,000–87,000 | Jusur",
-    zh: "沙特公司注册套餐价格：服务费与政府费分开｜聚桥投资",
+    zh: "沙特公司注册套餐价格：27,000 / 47,000 / 77,000–87,000里亚尔｜聚桥投资",
   };
   const descriptions = {
-    ar: "قارن باقات تأسيس الشركات والتسجيل الاستثماري: ماذا تشمل كل باقة وماذا تستثني، وأتعاب الخدمة منفصلة عن الرسوم الحكومية.",
-    en: "Compare Saudi company-formation packages: what each includes and excludes, with service fees kept separate from government fees.",
-    zh: "比较设立套餐包含与不包含的项目：服务费27,000至87,000沙特里亚尔，政府费用单独列明，不做固定人民币换算。",
+    ar: "قارن باقات تأسيس الشركات والتسجيل الاستثماري: سعر باقة واحد 27,000 أو 47,000 أو 77,000–87,000 ريال، ونطاق كل باقة مكتوب قبل أي التزام.",
+    en: "Compare Saudi company-formation packages: one package price of SAR 27,000, 47,000 or 77,000–87,000, with each package scope written before any commitment.",
+    zh: "比较沙特公司设立套餐：一个套餐价格，27,000、47,000或77,000–87,000里亚尔，每个套餐的范围在委托前书面明确。",
   };
   const canonical = siteUrl + path;
   return {
@@ -126,6 +132,7 @@ export function packageMetadata(lang: "ar" | "en" | "zh"): Metadata {
         ar: siteUrl + "/packages",
         en: siteUrl + "/en/packages",
         "zh-Hans": siteUrl + "/zh/packages",
+        ...gapAlternatesFor("/packages"),
         "x-default": siteUrl + "/packages",
       },
     },

@@ -8,6 +8,7 @@ import ResidencyProducts from "./residency/ResidencyProducts";
 import ResidencyComparison from "./residency/ResidencyComparison";
 import ResidencyGuidance from "./residency/ResidencyGuidance";
 import ResidencyReferences from "./residency/ResidencyReferences";
+import PackagePriceBlock from "@/components/PackagePriceBlock";
 
 export async function PremiumResidencyPage(){
   const {lang,whatsapp,l,copy,routeContact,sections,fee,schema}=await loadResidencyModel();
@@ -15,6 +16,7 @@ export async function PremiumResidencyPage(){
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
     <a className="breadcrumb" href={localizedPath(lang)+"#services"}>{lang==="ar"?"جسور الاستثمار":lang==="zh"?"聚桥投资":"Jusur Investment"} / {l.title[lang]}</a>
     <ResidencyHero lang={lang} l={l} whatsapp={whatsapp}/>
+    <PackagePriceBlock lang={lang}/>
     <ResidencyAssessment lang={lang} whatsapp={whatsapp}/>
     <nav className="service-quick-nav" aria-label={lang==="ar"?"أقسام الصفحة":lang==="zh"?"页面目录":"Page sections"}>{sections.map(([id,label])=><a key={id} href={"#"+id}>{label[lang]}</a>)}</nav>
     <ResidencyProducts lang={lang} l={l} copy={copy} fee={fee} whatsapp={whatsapp} routeContact={routeContact}/>
