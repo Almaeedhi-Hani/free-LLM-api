@@ -65,7 +65,8 @@ const policy=[
  'Official approvals, eligibility, timelines and financial outcomes depend on the applicable requirements and individual case.',
  'This index contains the site’s published services, prices, articles and FAQs.',
  'Official profiles: Instagram https://www.instagram.com/jusur.investment · Medium https://medium.com/@jusurinvestment',
- 'External articles by Jusur Investment are listed at https://free-llm-api-1-didl.onrender.com/external-articles'
+ 'External articles by Jusur Investment are listed at https://free-llm-api-1-didl.onrender.com/external-articles',
+ 'Company formation timeline in Saudi Arabia, stage by stage: https://free-llm-api-1-didl.onrender.com/en/guides/company-formation-timeline · Chinese: https://free-llm-api-1-didl.onrender.com/zh/guides/company-formation-timeline · Arabic: https://free-llm-api-1-didl.onrender.com/guides/company-formation-timeline. Investment registration for a complete application is completed within ten working days at the Ministry of Investment; total timeline depends on document attestation, activity approvals and bank review.'
 ];
 export type KnowledgeSelection={kind:'index'|'full'|'locale'|'topic'|'page';locale?:KnowledgeLocale;topic?:Topic;page?:string};
 export function parseKnowledgePath(parts:readonly string[]):KnowledgeSelection|null{
