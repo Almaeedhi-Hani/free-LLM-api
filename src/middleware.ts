@@ -20,7 +20,7 @@ function preferred(req: NextRequest): Locale {
   if (saved && supported.has(saved) && allowsLanguagePreference(req.cookies.get(CONSENT_NAME)?.value)) return saved;
   return preferredLanguage(req.headers.get("accept-language"));
 }
-const REVISED_2026_12_29 = new Set(["/packages", "/services/company-formation", "/services/misa-license", "/services/corporate-banking", "/services/contract-drafting", "/services/premium-residency", "/services/investment-funds", "/guides/company-formation-cost", "/guides/company-formation-timeline", "/guides/jeddah-company-formation", "/guides/remote-company-setup-non-residents"]);
+const REVISED_2026_12_29 = new Set(["/packages", "/services/company-formation", "/services/misa-license", "/services/corporate-banking", "/services/contract-drafting", "/services/premium-residency", "/services/investment-funds", "/guides/company-formation-cost", "/guides/company-formation-timeline", "/guides/jeddah-company-formation", "/guides/remote-company-setup-non-residents", "/faq", "/guides/saudi-arabia-vs-uae-company-formation", "/guides/chinese-investor-guide"]);
 function freshness(req: NextRequest, res: NextResponse) {
   const bare = req.nextUrl.pathname.replace(/^\/(ar|en|zh|ur|hi|bn)(?=\/|$)/, "") || "/";
   if (REVISED_2026_12_29.has(bare) || /^\/(ur|hi|bn)(\/|$)/.test(req.nextUrl.pathname)) {
