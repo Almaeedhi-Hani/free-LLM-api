@@ -1,14 +1,17 @@
 import CostCalculator from "./CostCalculator";
 import { localizedPath, type Locale } from "@/lib/site-language";
 import { gapAlternatesFor } from "@/lib/site-seo";
+import AnswerHub from "@/components/AnswerHub";
+import type { AnswerHub as Hub } from "@/lib/answer-hubs";
+import PackagePriceBlock from "@/components/PackagePriceBlock";
 export type Section={h:string;p:string[]};
-export default function GuidePage({lang,title,lead,sections,calc=false}:{lang:Locale;title:string;lead:string;sections:Section[];calc?:boolean}){
+export default function GuidePage({lang,title,lead,sections,calc=false,hub}:{lang:Locale;title:string;lead:string;sections:Section[];calc?:boolean;hub?:Hub}){
  const links={ar:[["/guides/company-formation-cost","تكلفة التأسيس سنة أولى"],["/guides/jeddah-company-formation","تأسيس شركة في جدة"],["/packages","الباقات والأسعار"],["/services/company-formation","خطوات تأسيس الشركة"],["/services/corporate-banking","فتح حساب بنكي للشركات"],["/faq","الأسئلة الشائعة"]],
  en:[["/guides/company-formation-cost","First-year formation cost"],["/guides/jeddah-company-formation","Setting up in Jeddah"],["/packages","Packages & prices"],["/services/company-formation","Company formation steps"],["/services/corporate-banking","Corporate bank account"],["/faq","FAQs"]],
  zh:[["/guides/chinese-investor-guide","中国投资者指南"],["/guides/company-formation-cost","第一年设立费用"],["/packages","套餐与价格"],["/services/company-formation","公司设立流程"],["/services/corporate-banking","企业银行开户"],["/faq","常见问题"]]}[lang];
  const schema={"@context":"https://schema.org","@type":"Article",headline:title,description:lead,inLanguage:lang==="zh"?"zh-Hans":lang,author:{"@type":"Organization",name:lang==="zh"?"聚桥投资":"جسور الاستثمار Jusur Investment"}};
  return <article className="guide-page"><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,"\\u003c")}}/>
- <h1>{title}</h1><p className="guide-lead">{lead}</p>
+ <h1>{title}</h1><p className="guide-lead">{lead}</p><PackagePriceBlock lang={lang}/>{hub&&<AnswerHub hub={hub}/> }
  {sections.map(s=><section key={s.h}><h2>{s.h}</h2>{s.p.map((x,i)=><p key={i}>{x}</p>)}</section>)}
  {calc&&<CostCalculator lang={lang}/>}
  <nav className="guide-links" aria-label="Related guides">{links.map(([href,label])=><a key={href} href={localizedPath(lang,href)}>{label}</a>)}</nav>
