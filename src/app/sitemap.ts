@@ -9,7 +9,7 @@ import {GAP_LANGS,gapPaths,gapUrl,gapAlternates} from "@/lib/gap-languages";
 export const dynamic = "force-dynamic";
 // The shared public HTML and localized knowledge copy were revised on this date.
 const copyRevision='2026-12-05';
-const radarRevisionPaths=new Set(['/packages','/guides/company-formation-cost','/guides/company-formation-timeline','/guides/jeddah-company-formation','/guides/remote-company-setup-non-residents',...services.map(s=>`/services/${s.slug}`)]);
+const radarRevisionPaths=new Set(['/packages','/guides/company-formation-cost','/guides/company-formation-timeline','/guides/jeddah-company-formation','/guides/remote-company-setup-non-residents','/guides/saudi-arabia-vs-uae-company-formation','/guides/chinese-investor-guide',...services.map(s=>`/services/${s.slug}`)]);
 // Verified production publication times for material, shared service revisions.
 const serviceCopyRevisions: Record<string, string> = {
   "/services/misa-license": "2026-12-13T03:36:09.085Z", // #536: official registration checklist source

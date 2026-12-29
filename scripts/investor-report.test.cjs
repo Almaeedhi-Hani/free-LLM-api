@@ -17,4 +17,8 @@ assert.equal(summarizeReport({signals:[],requests:[{...base,total:1}]}).daysWith
 
 assert.equal(summary.byPage['company-formation'].requests,1);
 assert.equal(summarizeReport({signals:[],requests:[]}).ratio,null);
+const aggregated=summarizeReport({signals:[{...base,event:'page_view',total:7},{...base,locale:'en',event:'page_view',total:5}],requests:[],aiReferrals:[{day:base.day,source:'chatgpt.com',total:4},{day:'2026-11-26',source:'chatgpt.com',total:3},{day:base.day,source:'claude.ai',total:2}]});
+assert.equal(aggregated.totals.page_view,12,'SUM(total) over daily rows, not row count');
+assert.equal(aggregated.aiReferrals,9,'SUM(total) for AI referrals');
+assert.equal(aggregated.aiReferralsBySource['chatgpt.com'],7);
 console.log('PASS investor report counters and distinct confirmed requests');
