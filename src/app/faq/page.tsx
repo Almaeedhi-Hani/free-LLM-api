@@ -9,7 +9,7 @@ import FaqExplorer from '@/components/FaqExplorer';
 export const dynamic='force-dynamic';
 export async function generateMetadata():Promise<Metadata>{
  const lang=await getLocale(),t=faqLabels[lang],url=siteUrl+localizedPath(lang,'/faq');
- return {title:t.title+' | '+copy[lang].brand,description:t.intro,alternates:{canonical:url,languages:{ar:siteUrl+'/faq',en:siteUrl+'/en/faq','zh-Hans':siteUrl+'/zh/faq','x-default':siteUrl+'/faq'},types:{'text/markdown':siteUrl+'/llms/'+lang+'/faq.md'}},robots:{index:true,follow:true}};
+ const title=t.title+' | '+copy[lang].brand;return {title,description:t.intro,openGraph:{title,description:t.intro,url,type:'website',locale:{ar:'ar_SA',en:'en_US',zh:'zh_CN'}[lang],siteName:copy[lang].brand,images:[{url:siteUrl+'/media/riyadh-monochrome.webp',width:1600,height:1067,alt:'Jusur Investment — Saudi Arabia'}]},twitter:{card:'summary_large_image',title,description:t.intro,images:[siteUrl+'/media/riyadh-monochrome.webp']},alternates:{canonical:url,languages:{ar:siteUrl+'/faq',en:siteUrl+'/en/faq','zh-Hans':siteUrl+'/zh/faq','x-default':siteUrl+'/faq'},types:{'text/markdown':siteUrl+'/llms/'+lang+'/faq.md'}},robots:{index:true,follow:true}};
 }
 export default async function FaqPage(){
  const lang=await getLocale(),content=await getPublicContent(),t=faqLabels[lang],siteCopy=copy[lang];

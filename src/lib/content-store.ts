@@ -195,7 +195,7 @@ export async function getContent(): Promise<SiteContent> {
 // Public reads must not retain draft, audit, or admin history. A single
 // versioned snapshot is shared across route bundles in this process; every
 // request checks the live storage revision before reuse. No TTL/stale fallback.
-type PublicSnapshot={source:string;key:string;data:SiteContent};
+type PublicSnapshot={source:string;key:string;data:SiteContent;checkedAt?:number};
 type PublicReadState={snapshot?:PublicSnapshot;flight?:{source:string;key:string;promise:Promise<SiteContent>}};
 const publicGlobal=globalThis as typeof globalThis&{__geoPublicReadV1?:PublicReadState};
 function publicProjection(c:SiteContent):SiteContent{
@@ -224,13 +224,18 @@ export async function getPublicReadContent():Promise<SiteContent>{
   // change, one full read. A failure is never served from the previous cache.
   if(state.flight?.source===source&&state.flight.key===cfg.key)return state.flight.promise;
   const load=async()=>{
+    // Speed: reuse the public snapshot for 30s between revision checks.
+    // Admin edits reach the public site within that window; a failed check
+    // still never serves the previous cache beyond it.
+    const cached=state.snapshot;
+    if(cached?.source===source&&cached.key===cfg.key&&cached.checkedAt&&Date.now()-cached.checkedAt<30000)return cached.data;
     const revision=await publicRevision(cfg);
     const old=state.snapshot;
-    if(old?.source===source&&old.key===cfg.key&&old.data.updatedAt===revision)return old.data;
+    if(old?.source===source&&old.key===cfg.key&&old.data.updatedAt===revision){old.checkedAt=Date.now();return old.data;}
     const fresh=await supabaseGet(cfg);
     if(!Number.isFinite(Date.parse(fresh.updatedAt))||Date.parse(fresh.updatedAt)<Date.parse(revision))throw new StorageUnavailableError('Public content revision mismatch');
     const data=publicProjection(fresh);
-    state.snapshot={source,key:cfg.key,data};
+    state.snapshot={source,key:cfg.key,data,checkedAt:Date.now()};
     return data;
   };
   const promise=load();
