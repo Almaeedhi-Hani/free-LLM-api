@@ -3,7 +3,7 @@ import CookieSettingsButton from "@/components/CookieSettingsButton";
 import NextStepCard from "./NextStepCard";
 import NonHomeFooterCard from "./NonHomeFooterCard";
 import {copy,services} from "@/lib/service-catalog";
-import {IDENTITY} from "@/lib/identity";
+import {IDENTITY,SOCIAL_PROFILES} from "@/lib/identity";
 import type {getContent} from "@/lib/content-store";
 type Contact=Awaited<ReturnType<typeof getContent>>["contact"];
 
@@ -46,6 +46,8 @@ export default function SiteFooter({lang,contact,whatsappHref}:{lang:Locale;cont
               </a>
               {contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : null}
               {whatsappHref&&<a href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+              {SOCIAL_PROFILES.map(p=><a key={p.name} href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a>)}
+              <a href={localizedPath(lang,"/external-articles")}>{lang==="ar"?"مقالاتنا الخارجية":lang==="zh"?"外部文章":"Our external articles"}</a>
             </div>
           </div>
           <div className="footer-bottom">

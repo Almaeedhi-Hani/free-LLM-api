@@ -40,7 +40,7 @@ export default function GapLanguagePage({ lang, slug }: { lang: GapLang; slug?: 
   const schema = [
     { "@context": "https://schema.org", "@type": "Article", headline: page.title, description: page.desc, inLanguage: lang, author: { "@type": "Organization", name: "Jusur Investment", url: SITE }, mainEntityOfPage: gapUrl(lang, path) },
     { "@context": "https://schema.org", "@type": "FAQPage", inLanguage: lang, mainEntity: page.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
-    { "@context": "https://schema.org", "@type": "Organization", name: "Jusur Investment", alternateName: c.brand, url: SITE, areaServed: "SA", address: { "@type": "PostalAddress", addressLocality: "Jeddah", addressCountry: "SA" }, sameAs: [SITE + "/ur", SITE + "/hi", SITE + "/bn", SITE + "/en", SITE + "/zh"] },
+    { "@context": "https://schema.org", "@type": "Organization", name: "Jusur Investment", alternateName: c.brand, url: SITE, areaServed: "SA", address: { "@type": "PostalAddress", addressLocality: "Jeddah", addressCountry: "SA" }, sameAs: ["https://www.instagram.com/jusur.investment", "https://medium.com/@jusurinvestment"] },
   ];
   return (
     <article lang={lang} dir={c.dir} className="guide-page" style={{ maxWidth: 860, margin: "0 auto", padding: "32px 20px 56px", lineHeight: 1.9 }}>

@@ -9,3 +9,7 @@ export const IDENTITY = {
     zh: "商业登记号 7036917123",
   },
 } as const;
+export const SOCIAL_PROFILES = [
+  { name: "Instagram", url: "https://www.instagram.com/jusur.investment" },
+  { name: "Medium", url: "https://medium.com/@jusurinvestment" },
+] as const;

@@ -9,6 +9,7 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { getPublicContent as getContent } from "@/lib/public-content";
 import { approvedEditorial } from "@/lib/editorial-workflow";
 import { getLocale } from "@/lib/site-language";
+import { SOCIAL_PROFILES } from "@/lib/identity";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "جسور الاستثمار | Jusur Investment · Saudi Arabia",
@@ -39,6 +40,7 @@ export default async function RootLayout({
     >
       <head>
         {verification && <meta name="google-site-verification" content={verification} />}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Jusur Investment",alternateName:["جسور الاستثمار","聚桥投资"],url:"https://free-llm-api-1-didl.onrender.com",areaServed:"SA",address:{"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},sameAs:SOCIAL_PROFILES.map(p=>p.url)}).replace(/</g,"\\u003c")}} />
         <link rel="describedby" type="text/plain" href="/llms.txt" title="AI knowledge index" />
         <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full machine-readable content" />
         <link rel="alternate" type="text/plain" href={"/llms/"+lang+".txt"} title="Localized machine-readable content" />
