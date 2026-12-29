@@ -43,7 +43,7 @@ const nextConfig = {
   },
   async headers(){
     const value='</llms.txt>; rel="describedby"; type="text/plain", </llms-full.txt>; rel="alternate"; type="text/plain"';
-    return [{source:'/media/:path*',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]},{source:'/favicon.svg',headers:[{key:'Cache-Control',value:'public, max-age=604800'}]},...['/', '/packages','/services/:path*','/insights/:path*','/:locale(en|zh)','/:locale(en|zh)/packages','/:locale(en|zh)/services/:path*','/:locale(en|zh)/insights/:path*'].map(source=>({source,headers:[{key:'Link',value}]}))];
+    return [{source:'/media/:path*',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]},{source:'/favicon.svg',headers:[{key:'Cache-Control',value:'public, max-age=604800'}]},{source:'/wakeelak',headers:[{key:'Cache-Control',value:'public, max-age=300, stale-while-revalidate=86400'}]},{source:'/wakeelak/index.html',headers:[{key:'Cache-Control',value:'public, max-age=300, stale-while-revalidate=86400'}]},{source:'/wakeelak/prompts.pdf',headers:[{key:'Cache-Control',value:'public, max-age=604800, stale-while-revalidate=86400'}]},{source:'/wakeelak/pdf-backup.js',headers:[{key:'Cache-Control',value:'public, max-age=604800, stale-while-revalidate=86400'}]},...['/', '/packages','/services/:path*','/insights/:path*','/:locale(en|zh)','/:locale(en|zh)/packages','/:locale(en|zh)/services/:path*','/:locale(en|zh)/insights/:path*'].map(source=>({source,headers:[{key:'Link',value}]}))];
   },
   compiler: {
     removeConsole: process.env.NODE_ENV === "production",
