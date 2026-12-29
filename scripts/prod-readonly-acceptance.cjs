@@ -25,28 +25,11 @@ async function ready(){
 (async()=>{
  const health=await ready();
  assert.equal(health.supabaseConfigured,true,'Live storage is Supabase');
- const protectedAdmin=[
-  '/api/admin/content','/api/admin/content-impact','/api/admin/impact-experiments',
-  '/api/admin/impact-ai','/api/admin/package-requests','/api/admin/geo-engine',
-  '/api/admin/geo-publication','/api/admin/gsc-history',
-  '/api/admin/market/competitors','/api/admin/market/keywords',
-  '/api/admin/market/opportunities','/api/admin/market/goals',
-  '/api/admin/market/runs','/api/admin/technical-tasks'
- ];
- for(const path of protectedAdmin){
-  const response=await read(path);
-  assert.equal(response.status,401,path+' must deny anonymous GET');
+ const protectedAdmin=['/api/admin/content','/api/admin/content-impact','/api/admin/impact-ai','/api/admin/package-requests','/api/admin/investor-report','/api/admin/gsc-history','/api/cron-gsc'];
+ for(const path of protectedAdmin){const response=await read(path);assert.equal(response.status,401,path+' must deny anonymous GET');}
+ if(expected){
+  for(const path of ['/api/cron-central','/api/geo/results','/api/admin/geo-engine','/api/admin/market/radar','/api/admin/market/goals','/api/admin/market/keywords','/api/admin/skill-development','/api/admin/geo-publication'])assert.equal((await read(path)).status,410,path+' must be retired');
  }
- for(const path of ['/api/cron-gsc','/api/geo/data']){
-  const response=await read(path);
-  assert.equal(response.status,401,path+' must deny anonymous GET');
- }
- // PR checks the previous live revision, where this new endpoint may not
- // exist. On a known deployment the new route must deny access, not 404.
- const skill=await read('/api/admin/skill-development');
- if(expected)assert.equal(skill.status,401,'skill-development must deny anonymous GET on deployed candidate');
- else assert([401,404].includes(skill.status),'skill-development must never expose anonymous data');
- console.log('SKILL_DEVELOPMENT_PROTECTED_GET '+skill.status);
  const robots=await read('/robots.txt');
  assert.equal(robots.status,200,'robots');
  assert(/Disallow:\s*\/admin\//i.test(robots.text),'admin robots exclusion');
@@ -58,8 +41,5 @@ async function ready(){
  const admin=await read('/admin/dashboard');
  assert.equal(admin.status,200,'admin screen');
  assert(/noindex,\s*nofollow/.test(admin.text),'noindex admin');
- const dashboardReport=await read('/api/geo/results');
- if(expected)assert.equal(dashboardReport.status,401,'dashboard report readback must deny anonymous GET on deployed candidate');
- else assert([401,404,405].includes(dashboardReport.status),'dashboard report must never expose anonymous data');
- console.log('PASS production HTTP: Render revision, Supabase, 16 existing protected GETs plus skill-development route check, indexing and admin');
+ console.log('PASS production HTTP: active revision, protected retained endpoints, retired routes, public feed, sitemap and admin');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -19,5 +19,4 @@ This change:
 - Keeps: public site, published content, admin dashboard view/review,
   package requests, GSC sync checks, regression/check workflows.
 
-Follow-up (separate PRs): delete now-dead library code and its tests,
-close stale PRs, build the light weekly system.
+2026-12-29 owner confirmed permanent removal of the old system, not a redesign. Removed legacy navigation, runtime, provider install and obsolete jobs from code; retired routes only return HTTP 410. Current site, published content, customer requests, six-language analytics, and GSC remain independent.

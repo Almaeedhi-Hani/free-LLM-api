@@ -44,10 +44,11 @@ export interface ContactInfo {
   email: string;
 }
 
-export interface AgentStatus {
-  lastRun: string;
-  status: 'idle' | 'running' | 'success' | 'error';
-  lastResult: string;
+const retiredContentKeys=['agent','keywords','geoDrainGuideConsolidation','geoPostPublicationAudit','geoTranslationProgress','draftArchive20261221','faqArchive20261221'] as const;
+function withoutRetiredContent<T extends object>(input:T):T {
+ const cloned={...input} as T & Record<string,unknown>;
+ for(const k of retiredContentKeys)delete cloned[k];
+ return cloned;
 }
 
 export interface CookiePolicy {
@@ -65,12 +66,10 @@ export interface SearchIntegrations {
 export interface SiteContent {
   goldenParagraph: string;
   faqs: ContentFAQ[];
-  keywords: string[];
   drafts: ContentDraft[];
   editorialItems: EditorialItem[];
   adminReviewedContent?: AdminReview[];
   contact: ContactInfo;
-  agent: AgentStatus;
   cookiePolicy: CookiePolicy;
   searchIntegrations: SearchIntegrations;
   updatedAt: string;
@@ -85,7 +84,6 @@ const DEFAULT_CONTENT: SiteContent = {
       a: 'تشترط معظم البنوك حضور المدير التنفيذي أو المفوض بالتوقيع لمرة واحدة للتحقق، ونحن نجهز الملف كاملاً قبل الحضور.',
     },
   ],
-  keywords: ['MISA', 'SAMA', 'KYC', 'RHQ', 'Premium Residency', 'CMA'],
   drafts: [],
   editorialItems: [],
   contact: {
@@ -95,11 +93,6 @@ const DEFAULT_CONTENT: SiteContent = {
     whatsappNumbers: {ar:'',en:'',zh:''},
     whatsappAdvisors: {ar:{name:'',title:''},en:{name:'',title:''},zh:{name:'',title:''}},
     email: '',
-  },
-  agent: {
-    lastRun: '',
-    status: 'idle',
-    lastResult: '',
   },
   cookiePolicy: { analyticsAvailable: true, marketingAvailable: true, consentDays: 180 },
   searchIntegrations: { googleVerification: '', ga4MeasurementId: '', gscPropertyUrl: '' },
@@ -151,7 +144,7 @@ async function supabaseGet(cfg: { url: string; key: string; table: string }): Pr
     throw new StorageUnavailableError('Supabase content row is missing');
   }
   const parsed = rows[0].content as Partial<SiteContent>;
-  return { ...DEFAULT_CONTENT, ...parsed, drafts: parsed.drafts ?? DEFAULT_CONTENT.drafts, editorialItems:parsed.editorialItems ?? [], contact: { ...DEFAULT_CONTENT.contact, ...parsed.contact, whatsappNumbers:{...DEFAULT_CONTENT.contact.whatsappNumbers,...parsed.contact?.whatsappNumbers}, whatsappAdvisors:{...DEFAULT_CONTENT.contact.whatsappAdvisors,...parsed.contact?.whatsappAdvisors} }, agent: { ...DEFAULT_CONTENT.agent, ...parsed.agent }, cookiePolicy: { ...DEFAULT_CONTENT.cookiePolicy, ...parsed.cookiePolicy }, searchIntegrations: { ...DEFAULT_CONTENT.searchIntegrations, ...parsed.searchIntegrations }, updatedAt: rows[0].updated_at ?? parsed.updatedAt ?? DEFAULT_CONTENT.updatedAt } as SiteContent;
+  return { ...DEFAULT_CONTENT, ...withoutRetiredContent(parsed), drafts: parsed.drafts ?? DEFAULT_CONTENT.drafts, editorialItems:parsed.editorialItems ?? [], contact: { ...DEFAULT_CONTENT.contact, ...parsed.contact, whatsappNumbers:{...DEFAULT_CONTENT.contact.whatsappNumbers,...parsed.contact?.whatsappNumbers}, whatsappAdvisors:{...DEFAULT_CONTENT.contact.whatsappAdvisors,...parsed.contact?.whatsappAdvisors} }, cookiePolicy: { ...DEFAULT_CONTENT.cookiePolicy, ...parsed.cookiePolicy }, searchIntegrations: { ...DEFAULT_CONTENT.searchIntegrations, ...parsed.searchIntegrations }, updatedAt: rows[0].updated_at ?? parsed.updatedAt ?? DEFAULT_CONTENT.updatedAt } as SiteContent;
 }
 
 async function supabaseSet(cfg: { url: string; key: string; table: string }, next: SiteContent, expectedUpdatedAt: string): Promise<boolean> {
@@ -186,7 +179,7 @@ export async function getContent(): Promise<SiteContent> {
   try {
     const raw = fs.readFileSync(storePath(), 'utf-8');
     const parsed = JSON.parse(raw) as Partial<SiteContent>;
-    return { ...DEFAULT_CONTENT, ...parsed, drafts: parsed.drafts ?? DEFAULT_CONTENT.drafts, editorialItems:parsed.editorialItems ?? [], contact: { ...DEFAULT_CONTENT.contact, ...parsed.contact, whatsappNumbers:{...DEFAULT_CONTENT.contact.whatsappNumbers,...parsed.contact?.whatsappNumbers}, whatsappAdvisors:{...DEFAULT_CONTENT.contact.whatsappAdvisors,...parsed.contact?.whatsappAdvisors} }, agent: { ...DEFAULT_CONTENT.agent, ...parsed.agent }, cookiePolicy: { ...DEFAULT_CONTENT.cookiePolicy, ...parsed.cookiePolicy }, searchIntegrations: { ...DEFAULT_CONTENT.searchIntegrations, ...parsed.searchIntegrations } } as SiteContent;
+    return { ...DEFAULT_CONTENT, ...withoutRetiredContent(parsed), drafts: parsed.drafts ?? DEFAULT_CONTENT.drafts, editorialItems:parsed.editorialItems ?? [], contact: { ...DEFAULT_CONTENT.contact, ...parsed.contact, whatsappNumbers:{...DEFAULT_CONTENT.contact.whatsappNumbers,...parsed.contact?.whatsappNumbers}, whatsappAdvisors:{...DEFAULT_CONTENT.contact.whatsappAdvisors,...parsed.contact?.whatsappAdvisors} }, cookiePolicy: { ...DEFAULT_CONTENT.cookiePolicy, ...parsed.cookiePolicy }, searchIntegrations: { ...DEFAULT_CONTENT.searchIntegrations, ...parsed.searchIntegrations } } as SiteContent;
   } catch {
     return DEFAULT_CONTENT;
   }
@@ -200,9 +193,9 @@ type PublicReadState={snapshot?:PublicSnapshot;flight?:{source:string;key:string
 const publicGlobal=globalThis as typeof globalThis&{__geoPublicReadV1?:PublicReadState};
 function publicProjection(c:SiteContent):SiteContent{
   return {
-    goldenParagraph:packagePriceDeep(c.goldenParagraph),faqs:packagePriceDeep(c.faqs.slice()),keywords:c.keywords.slice(),
+    goldenParagraph:packagePriceDeep(c.goldenParagraph),faqs:packagePriceDeep(c.faqs.slice()),
     drafts:[],editorialItems:packagePriceDeep(c.editorialItems.filter(e=>e.status==='approved')),
-    contact:c.contact,agent:{...DEFAULT_CONTENT.agent},cookiePolicy:c.cookiePolicy,
+    contact:c.contact,cookiePolicy:c.cookiePolicy,
     searchIntegrations:c.searchIntegrations,updatedAt:c.updatedAt,
   };
 }
@@ -254,10 +247,9 @@ export interface ContentWriteOptions {
 
 function buildNext(current: SiteContent, patch: Partial<SiteContent>, options: ContentWriteOptions = {}): SiteContent {
   const next: SiteContent = {
-    ...current,
-    ...patch,
+    ...withoutRetiredContent(current),
+    ...withoutRetiredContent(patch),
     contact: { ...current.contact, ...patch.contact, whatsappNumbers:{...current.contact.whatsappNumbers,...patch.contact?.whatsappNumbers}, whatsappAdvisors:{...current.contact.whatsappAdvisors,...patch.contact?.whatsappAdvisors} },
-    agent: { ...current.agent, ...patch.agent },
     cookiePolicy: { ...current.cookiePolicy, ...patch.cookiePolicy },
     searchIntegrations: { ...current.searchIntegrations, ...patch.searchIntegrations },
     updatedAt: new Date(Math.max(Date.now(), (Date.parse(current.updatedAt) || 0) + 1)).toISOString(),
@@ -265,7 +257,6 @@ function buildNext(current: SiteContent, patch: Partial<SiteContent>, options: C
   if (options.replaceArrays) {
     // Dashboard sends the complete array: removal and editing must be authoritative.
     if (patch.faqs) next.faqs = patch.faqs;
-    if (patch.keywords) next.keywords = Array.from(new Set(patch.keywords));
     if (patch.drafts) next.drafts = patch.drafts;
     if (patch.editorialItems) next.editorialItems = patch.editorialItems;
   } else {
@@ -275,7 +266,6 @@ function buildNext(current: SiteContent, patch: Partial<SiteContent>, options: C
       for (const f of patch.faqs) map.set(f.q, f);
       next.faqs = Array.from(map.values());
     }
-    if (patch.keywords) next.keywords = Array.from(new Set([...current.keywords, ...patch.keywords]));
     if (patch.drafts) {
       const map = new Map(current.drafts.map((d) => [d.q, d]));
       for (const d of patch.drafts) {
