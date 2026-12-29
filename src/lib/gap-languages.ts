@@ -19,6 +19,7 @@ export const gapRoutes: Record<string, string> = {
   "guides/remote-company-setup": "remote",
   "guides/purchasing-power-saudi-arabia": "purchasing",
   "guides/investor-guide": "investor",
+  "guides/corporate-bank-account": "bankguide",
 };
 export const gapPaths = Object.keys(gapRoutes);
 export const SITE = "https://free-llm-api-1-didl.onrender.com";
