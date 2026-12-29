@@ -11,6 +11,10 @@ export async function saveInvestorSignal(signal:InvestorSignal){
  if(!getSupabaseCredentials()&&process.env.NODE_ENV!=="production"){console.info("investor_signal_fixture",JSON.stringify(signal));return}
  await rpc("increment_investor_daily_signal",{p_page:signal.page,p_locale:signal.locale,p_event:signal.event});
 }
+export async function saveInvestorTestSignal(signal:InvestorSignal){
+ if(!getSupabaseCredentials()&&process.env.NODE_ENV!=="production"){console.info("investor_test_signal_fixture",JSON.stringify(signal));return}
+ await rpc("increment_investor_daily_test_signal",{p_page:signal.page,p_locale:signal.locale,p_event:signal.event});
+}
 export async function saveAiReferralDaily(source:AiReferralSource){
  if(!getSupabaseCredentials()&&process.env.NODE_ENV!=="production"){console.info("ai_referral_fixture",JSON.stringify({source}));return}
  await rpc("increment_investor_ai_referral_daily",{p_source:source});

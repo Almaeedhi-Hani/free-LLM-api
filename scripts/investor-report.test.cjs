@@ -21,4 +21,14 @@ const aggregated=summarizeReport({signals:[{...base,event:'page_view',total:7},{
 assert.equal(aggregated.totals.page_view,12,'SUM(total) over daily rows, not row count');
 assert.equal(aggregated.aiReferrals,9,'SUM(total) for AI referrals');
 assert.equal(aggregated.aiReferralsBySource['chatgpt.com'],7);
+assert(reportFilters('30','zh','chinese-investor-guide'));
+const separated=summarizeReport({signals:[{...base,event:'page_view',total:5}],testSignals:[{...base,event:'page_view',total:3},{...base,event:'whatsapp_click',total:1}],requests:[]});
+assert.equal(separated.totals.page_view,5,'test events excluded from customer totals');
+assert.equal(separated.testTotals.page_view,3);assert.equal(separated.testTotals.whatsapp_click,1);
+const migration=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','supabase','migrations','20261229010000_chinese_guide_analytics.sql'),'utf8');
+assert(!migration.includes('total=total-1'),'migration never decrements or zeroes a customer row');
+assert(migration.includes('AND s.total=1'),'migration removes only rows holding exactly the documented test unit');
+assert(!migration.includes('total>1'),'migration leaves possibly mixed rows completely untouched');
+assert(migration.includes('NOT EXISTS'),'migration skips keys already moved to the test table');
+assert(/^BEGIN;$/m.test(migration)&&/^COMMIT;$/m.test(migration),'migration runs in one transaction');
 console.log('PASS investor report counters and distinct confirmed requests');

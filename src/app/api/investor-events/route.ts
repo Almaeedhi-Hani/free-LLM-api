@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {CONSENT_NAME,parseConsent,validateInvestorSignal,validateAiReferral} from "@/lib/investor-events";
-import {saveInvestorSignal,saveAiReferralDaily} from "@/lib/investor-report-store";
+import {saveInvestorSignal,saveInvestorTestSignal,saveAiReferralDaily} from "@/lib/investor-report-store";
 import {getContent} from "@/lib/content-store";
 import {recordAiReferral} from "@/lib/llm-knowledge-metrics";
 export const dynamic="force-dynamic";
@@ -25,6 +25,7 @@ export async function POST(req:NextRequest){
  accepted++;
  try{const content=await getContent();if(!content.cookiePolicy.analyticsAvailable)return empty(403)}catch{return empty(503)}
  if(referral){try{await saveAiReferralDaily(referral.source)}catch{console.warn("ai_referral_storage_unavailable");return empty(503)}recordAiReferral();return empty(204)}
- try{await saveInvestorSignal(signal)}catch{console.warn("investor_signal_storage_unavailable");return empty(503)}
+ const testMode=req.headers.get("x-investor-test")==="1"&&!!process.env.ADMIN_SECRET&&req.headers.get("x-admin-secret")===process.env.ADMIN_SECRET;
+ try{await (testMode?saveInvestorTestSignal(signal):saveInvestorSignal(signal))}catch{console.warn("investor_signal_storage_unavailable");return empty(503)}
  return empty(204);
 }

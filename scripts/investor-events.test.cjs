@@ -13,7 +13,8 @@ for(const lang of ['','/en','/zh']){
  assert.equal(publicPage(lang+'/guides/company-formation-timeline'),'company-formation-timeline');
  assert.equal(publicPage(lang+'/guides/saudi-arabia-vs-uae-company-formation'),'saudi-arabia-vs-uae-company-formation');
 }
-assert.equal(publicPage('/guides/chinese-investor-guide'),null);
+for(const lang of ['','/en','/zh'])assert.equal(publicPage(lang+'/guides/chinese-investor-guide'),'chinese-investor-guide');
+assert.equal(publicPage('/en/services/corporate-banking'),'corporate-banking');
 assert.equal(publicPage('/ar/admin'),null);
 assert.equal(publicPage('/admin/dashboard'),null);
 assert.equal(publicPage('/en/packages?phone=123'),null);
