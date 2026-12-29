@@ -66,7 +66,7 @@ export default async function RootLayout({
         {!gapLang && <SiteFooter lang={lang} contact={contact} whatsappHref={whatsappHref} />}
         {!gapLang && <WhatsAppFloat locale={lang} contact={contact}/>}
         <CookieConsent locale={lang} policy={content.cookiePolicy} />
-        <InvestorAnalytics locale={lang} enabled={content.cookiePolicy.analyticsAvailable} />
+        <InvestorAnalytics locale={(gapLang as "ur"|"hi"|"bn"|null) ?? lang} enabled={content.cookiePolicy.analyticsAvailable} />
       </body>
     </html>
   );

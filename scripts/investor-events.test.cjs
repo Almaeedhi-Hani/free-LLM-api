@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {parseConsent,allowsLanguagePreference,publicPage,validateInvestorSignal,aiReferralSource,validateAiReferral}=require('../.investor-test-build/investor-events.js');
+const {parseConsent,allowsLanguagePreference,publicPage,validateInvestorSignal,aiReferralSource,validateAiReferral,localeMeasurementStart}=require('../.investor-test-build/investor-events.js');
 const consent={version:2,necessary:true,analytics:true,marketing:false};
 assert(parseConsent(JSON.stringify(consent)));
 assert(parseConsent(encodeURIComponent(JSON.stringify(consent))));
@@ -31,6 +31,16 @@ assert.equal(aiReferralSource('evil.example'),null);
 assert.deepEqual(validateAiReferral({event:'ai_referral',page:'company-formation-timeline',locale:'en',source:'claude.ai'}),{page:'company-formation-timeline',locale:'en',source:'claude.ai'});
 assert.equal(validateAiReferral({event:'ai_referral',page:'home',locale:'ar',source:'https://chatgpt.com/c/secret'}),null,'full referrer URL must be rejected');
 assert.equal(validateAiReferral({event:'ai_referral',page:'home',locale:'ar',source:'chatgpt.com',referrer:'https://chatgpt.com/c/secret'}),null);
+for(const lang of ['ur','hi','bn']){
+ assert.equal(publicPage('/'+lang),'home');
+ assert.equal(publicPage('/'+lang+'/packages'),'packages');
+ assert.equal(publicPage('/'+lang+'/services/corporate-banking'),'corporate-banking');
+ assert.equal(publicPage('/'+lang+'/guides/corporate-bank-account'),'corporate-bank-account');
+ assert.deepEqual(validateInvestorSignal({event:'page_view',page:'corporate-bank-account',locale:lang}),{event:'page_view',page:'corporate-bank-account',locale:lang});
+ assert.deepEqual(validateInvestorSignal({event:'whatsapp_click',page:'home',locale:lang}),{event:'whatsapp_click',page:'home',locale:lang});
+ assert.equal(localeMeasurementStart[lang],'2026-12-29','measurement start documented per new locale');
+}
+assert.equal(validateInvestorSignal({event:'page_view',page:'home',locale:'fr'}),null);
 console.log('PASS closed vocabulary and explicit fresh analytics consent');
 
 assert.equal(allowsLanguagePreference(JSON.stringify({...consent,preferences:true})),true);

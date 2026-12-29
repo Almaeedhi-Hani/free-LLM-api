@@ -1,10 +1,12 @@
 "use client";
 import {useEffect,useRef} from "react";
 import {usePathname} from "next/navigation";
-import {CONSENT_NAME,parseConsent,publicPage,investorEvents,aiReferralSource,type InvestorEvent} from "@/lib/investor-events";
+import {CONSENT_NAME,parseConsent,publicPage,investorEvents,aiReferralSource,investorLocales,type InvestorEvent,type InvestorLocale} from "@/lib/investor-events";
 function allowed(){const raw=document.cookie.split("; ").find(x=>x.startsWith(CONSENT_NAME+"="))?.slice(CONSENT_NAME.length+1);return parseConsent(raw)}
-export default function InvestorAnalytics({locale,enabled}:{locale:"ar"|"en"|"zh";enabled:boolean}){
+export default function InvestorAnalytics({locale:localeProp,enabled}:{locale:InvestorLocale;enabled:boolean}){
  const pathname=usePathname();
+ const prefix=pathname?.split("/")[1];
+ const locale:InvestorLocale=prefix&&investorLocales.includes(prefix as InvestorLocale)&&prefix!=="ar"?prefix as InvestorLocale:localeProp;
  const viewed=useRef<string|null>(null);
  const referralSent=useRef(false);
  useEffect(()=>{
