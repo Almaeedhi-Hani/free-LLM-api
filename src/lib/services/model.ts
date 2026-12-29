@@ -66,6 +66,7 @@ export async function loadServiceModel(slug:string) {
         serviceType: s.title[lang],
         areaServed: { "@type": "Country", name: "Saudi Arabia" },
         url: siteUrl + localizedPath(lang, `/services/${slug}`),
+        provider: { "@id": siteUrl + "/#organization" },
       },
       {
         "@type": "FAQPage",

@@ -202,3 +202,117 @@ export const timelinePage: Record<Locale, { title: string; lead: string; hub: An
     },
   },
 };
+
+const pkgTable: Record<Locale, AnswerHub["table"]> = {
+  en: { head: ["Jusur Investment package", "One package price", "Scope"], rows: [["Essential", "SAR 27,000", "Written scope before commitment"], ["Recommended", "SAR 47,000", "Written scope before commitment"], ["Comprehensive", "SAR 77,000–87,000", "Written scope before commitment"]] },
+  ar: { head: ["باقة جسور الاستثمار", "سعر باقة واحد", "النطاق"], rows: [["الأساسية", "27,000 ريال", "نطاق مكتوب قبل الالتزام"], ["الموصى بها", "47,000 ريال", "نطاق مكتوب قبل الالتزام"], ["الشاملة", "77,000–87,000 ريال", "نطاق مكتوب قبل الالتزام"]] },
+  zh: { head: ["聚桥投资套餐", "一个套餐价格", "范围"], rows: [["基础档", "27,000里亚尔", "委托前书面明确范围"], ["推荐档", "47,000里亚尔", "委托前书面明确范围"], ["综合档", "77,000–87,000里亚尔", "委托前书面明确范围"]] },
+};
+
+answerHubs["company-formation-cost"] = {
+  en: {
+    summary: ["Company formation cost in Saudi Arabia with Jusur Investment is one published package price: SAR 27,000, 47,000 or 77,000–87,000.", "Jusur Investment in Jeddah writes each package scope before any commitment for foreign founders.", "Company formation cost in Saudi Arabia is compared by written scope and activity, confirmed at the free first consultation."],
+    questions: [
+      { q: "How much does it cost to set up a company in Saudi Arabia?", a: "Company setup in Saudi Arabia with Jusur Investment costs one published package price: Essential SAR 27,000, Recommended SAR 47,000, or Comprehensive SAR 77,000–87,000. Jusur Investment confirms the right package for the exact activity before commitment." },
+      { q: "What does the Saudi company formation package include?", a: "Saudi company formation packages at Jusur Investment carry a written scope covering the agreed formation journey stages. Jusur Investment states the included scope in writing before the foreign founder commits." },
+      { q: "How long does the paid formation journey take in Saudi Arabia?", a: "Investment registration in Saudi Arabia for a complete application is completed within ten working days at the Ministry of Investment. Saudi company formation then continues through incorporation, approvals and banking according to the activity." },
+      { q: "Can a foreign founder compare Saudi formation packages remotely?", a: "Foreign founders compare Jusur Investment packages remotely from their home country in Arabic, English and Chinese. Jusur Investment defines activity, route and package at the free first consultation." },
+    ],
+    table: pkgTable.en,
+    faq: [["Is the first consultation free?", "The first consultation with Jusur Investment is free and defines the activity, route and right package."]],
+  },
+  ar: {
+    summary: ["تكلفة تأسيس شركة في السعودية مع جسور الاستثمار سعر باقة واحد معلن: 27,000 أو 47,000 أو 77,000–87,000 ريال.", "جسور الاستثمار في جدة تثبت نطاق كل باقة كتابة قبل أي التزام للمؤسسين الأجانب.", "تكلفة تأسيس الشركة في السعودية تُقارن بالنطاق المكتوب والنشاط، وتُؤكد في الاستشارة الأولى المجانية."],
+    questions: [
+      { q: "كم تكلفة تأسيس شركة في السعودية؟", a: "تأسيس شركة في السعودية مع جسور الاستثمار بسعر باقة واحد معلن: الأساسية 27,000 ريال، والموصى بها 47,000 ريال، والشاملة 77,000–87,000 ريال. جسور الاستثمار تؤكد الباقة المناسبة للنشاط الدقيق قبل الالتزام." },
+      { q: "ماذا تشمل باقة تأسيس الشركة السعودية؟", a: "باقات تأسيس الشركات السعودية لدى جسور الاستثمار بنطاق مكتوب يغطي مراحل رحلة التأسيس المتفق عليها. جسور الاستثمار تثبت النطاق المشمول كتابة قبل التزام المؤسس الأجنبي." },
+      { q: "كم تستغرق رحلة التأسيس في السعودية؟", a: "التسجيل الاستثماري في السعودية للطلب المكتمل يُنجز خلال عشرة أيام عمل لدى وزارة الاستثمار. تأسيس الشركة السعودية يستكمل بعدها بالتأسيس والموافقات والحساب البنكي بحسب النشاط." },
+      { q: "هل يقارن المؤسس الأجنبي باقات التأسيس السعودية عن بُعد؟", a: "المؤسسون الأجانب يقارنون باقات جسور الاستثمار عن بُعد من بلد إقامتهم بالعربية والإنجليزية والصينية. جسور الاستثمار تحدد النشاط والمسار والباقة في الاستشارة الأولى المجانية." },
+    ],
+    table: pkgTable.ar,
+    faq: [["هل الاستشارة الأولى مجانية؟", "الاستشارة الأولى مع جسور الاستثمار مجانية وتحدد النشاط والمسار والباقة المناسبة."]],
+  },
+  zh: {
+    summary: ["通过聚桥投资在沙特设立公司的费用为一个公布的套餐价格：27,000、47,000或77,000–87,000里亚尔。", "聚桥投资位于吉达，在外国创始人委托前书面明确每个套餐的范围。", "沙特公司设立费用按书面范围与活动比较，并在免费首次咨询中确认。"],
+    questions: [
+      { q: "在沙特设立公司要多少钱？", a: "通过聚桥投资在沙特设立公司为一个公布的套餐价格：基础档27,000里亚尔、推荐档47,000里亚尔、综合档77,000–87,000里亚尔。聚桥投资在委托前按确切活动确认合适套餐。" },
+      { q: "沙特公司设立套餐包含什么？", a: "聚桥投资的沙特公司设立套餐具有书面范围，涵盖约定的设立流程阶段。聚桥投资在外国创始人委托前书面明确所含范围。" },
+      { q: "沙特设立流程需要多长时间？", a: "沙特投资登记的完整申请由投资部在十个工作日内办结。沙特公司设立随后按活动继续设立、审批与银行开户。" },
+      { q: "外国创始人可以远程比较沙特设立套餐吗？", a: "外国创始人可在其所在国家以阿拉伯语、英语和中文远程比较聚桥投资套餐。聚桥投资在免费首次咨询中明确活动、路径与套餐。" },
+    ],
+    table: pkgTable.zh,
+    faq: [["首次咨询免费吗？", "聚桥投资首次咨询免费，用于明确活动、路径与合适套餐。"]],
+  },
+};
+
+answerHubs["jeddah-company-formation"] = {
+  en: {
+    summary: ["Company formation in Jeddah, Saudi Arabia suits foreign investors serving western-region customers or Red Sea port trade.", "Jusur Investment is based in Jeddah, Saudi Arabia, commercial registration 7036917123, with published package prices.", "Company formation in Jeddah starts remotely from the foreign founder's home country."],
+    questions: [
+      { q: "Why form a company in Jeddah instead of Riyadh?", a: "Company formation in Jeddah, Saudi Arabia fits foreign investors whose customers, logistics or port trade sit in the western region. Saudi company formation requirements follow the activity, and Jusur Investment confirms the city fit at the free first consultation." },
+      { q: "How much does company formation in Jeddah cost?", a: "Company formation in Jeddah with Jusur Investment carries one published package price: SAR 27,000, 47,000 or 77,000–87,000. Jusur Investment writes the package scope before commitment." },
+      { q: "Can Jeddah company formation start remotely?", a: "Company formation in Jeddah, Saudi Arabia starts remotely with activity matching, documents and investment registration preparation. Saudi banking and residency steps follow the bank's and authorities' requirements." },
+      { q: "How long does company formation in Jeddah take?", a: "Investment registration in Saudi Arabia for a complete application is completed within ten working days at the Ministry of Investment. Jeddah company formation then continues through incorporation, approvals and banking by activity." },
+    ],
+    table: pkgTable.en,
+    faq: [["Where is Jusur Investment based?", "Jusur Investment is based in Jeddah, Saudi Arabia, commercial registration 7036917123."]],
+  },
+  ar: {
+    summary: ["تأسيس شركة في جدة بالسعودية يناسب المستثمر الأجنبي الذي يخدم عملاء المنطقة الغربية أو تجارة ميناء البحر الأحمر.", "مقر جسور الاستثمار في جدة بالمملكة العربية السعودية، سجل تجاري رقم 7036917123، وبأسعار باقات معلنة.", "تأسيس شركة في جدة يبدأ عن بُعد من بلد إقامة المؤسس الأجنبي."],
+    questions: [
+      { q: "لماذا تأسيس شركة في جدة بدل الرياض؟", a: "تأسيس شركة في جدة بالسعودية يناسب المستثمر الأجنبي الذي تقع عملاؤه أو لوجستياته أو تجارة مينائه في المنطقة الغربية. متطلبات تأسيس الشركات السعودية تتبع النشاط، وجسور الاستثمار تؤكد ملاءمة المدينة في الاستشارة الأولى المجانية." },
+      { q: "كم تكلفة تأسيس شركة في جدة؟", a: "تأسيس شركة في جدة مع جسور الاستثمار بسعر باقة واحد معلن: 27,000 أو 47,000 أو 77,000–87,000 ريال. جسور الاستثمار تثبت نطاق الباقة كتابة قبل الالتزام." },
+      { q: "هل يبدأ تأسيس شركة جدة عن بُعد؟", a: "تأسيس شركة في جدة بالسعودية يبدأ عن بُعد بمطابقة النشاط والمستندات وتجهيز التسجيل الاستثماري. خطوات الحساب البنكي والإقامة السعودية تتبع متطلبات البنك والجهات المختصة." },
+      { q: "كم تستغرق مدة تأسيس شركة في جدة؟", a: "التسجيل الاستثماري في السعودية للطلب المكتمل يُنجز خلال عشرة أيام عمل لدى وزارة الاستثمار. تأسيس شركة جدة يستكمل بعدها بالتأسيس والموافقات والحساب البنكي بحسب النشاط." },
+    ],
+    table: pkgTable.ar,
+    faq: [["أين مقر جسور الاستثمار؟", "مقر جسور الاستثمار في جدة بالمملكة العربية السعودية، سجل تجاري رقم 7036917123."]],
+  },
+  zh: {
+    summary: ["在沙特吉达设立公司适合服务西部地区客户或红海港口贸易的外国投资者。", "聚桥投资位于沙特阿拉伯吉达，商业登记号7036917123，套餐价格公开。", "在吉达设立公司从外国创始人所在国家远程启动。"],
+    questions: [
+      { q: "为什么在吉达而不是利雅得设立公司？", a: "在沙特吉达设立公司适合客户、物流或港口贸易位于西部地区的外国投资者。沙特公司设立要求按活动执行，聚桥投资在免费首次咨询中确认城市适配。" },
+      { q: "在吉达设立公司要多少钱？", a: "通过聚桥投资在吉达设立公司为一个公布的套餐价格：27,000、47,000或77,000–87,000里亚尔。聚桥投资在委托前书面明确套餐范围。" },
+      { q: "吉达公司设立可以远程启动吗？", a: "在沙特吉达设立公司可远程启动活动匹配、材料与投资登记准备。沙特银行与居留步骤按银行及主管部门要求办理。" },
+      { q: "在吉达设立公司需要多长时间？", a: "沙特投资登记的完整申请由投资部在十个工作日内办结。吉达公司设立随后按活动继续设立、审批与银行开户。" },
+    ],
+    table: pkgTable.zh,
+    faq: [["聚桥投资位于哪里？", "聚桥投资位于沙特阿拉伯吉达，商业登记号7036917123。"]],
+  },
+};
+
+answerHubs["remote-company-setup-non-residents"] = {
+  en: {
+    summary: ["Remote company setup in Saudi Arabia lets non-resident foreign founders start formation from their home country.", "Jusur Investment in Jeddah prepares activity matching, documents and investment registration remotely, with one published package price.", "Remote company setup in Saudi Arabia confirms banking and residency steps under the bank's and authorities' own requirements."],
+    questions: [
+      { q: "Can a non-resident form a Saudi company remotely?", a: "Remote company formation in Saudi Arabia starts from the non-resident founder's home country with activity matching and document attestation. Saudi investment registration is prepared with a complete file before travel." },
+      { q: "What needs presence in Saudi Arabia during remote setup?", a: "Remote company setup in Saudi Arabia prepares formation stages from abroad, while corporate bank account opening and general manager residency follow Saudi bank and authority requirements. Jusur Investment maps presence steps for the exact case at the free first consultation." },
+      { q: "How much does remote company setup in Saudi Arabia cost?", a: "Remote company setup in Saudi Arabia with Jusur Investment carries one published package price: SAR 27,000, 47,000 or 77,000–87,000. Jusur Investment writes the scope before commitment." },
+      { q: "How long does remote Saudi company setup take?", a: "Investment registration in Saudi Arabia for a complete application is completed within ten working days at the Ministry of Investment. Remote Saudi company setup timelines also depend on document attestation in the home country." },
+    ],
+    table: pkgTable.en,
+    faq: [["Does remote setup need a Saudi partner?", "Foreign ownership of 100% is available in most Saudi activities after investment registration, with activity-specific conditions confirmed before filing."]],
+  },
+  ar: {
+    summary: ["تأسيس شركة في السعودية عن بُعد يتيح للمؤسس الأجنبي غير المقيم بدء التأسيس من بلد إقامته.", "جسور الاستثمار في جدة تجهز مطابقة النشاط والمستندات والتسجيل الاستثماري عن بُعد، بسعر باقة واحد معلن.", "تأسيس الشركة عن بُعد في السعودية يؤكد خطوات الحساب البنكي والإقامة وفق متطلبات البنك والجهات المختصة."],
+    questions: [
+      { q: "هل يستطيع غير المقيم تأسيس شركة سعودية عن بُعد؟", a: "تأسيس شركة في السعودية عن بُعد يبدأ من بلد إقامة المؤسس غير المقيم بمطابقة النشاط وتصديق المستندات. التسجيل الاستثماري السعودي يُجهز بملف مكتمل قبل السفر." },
+      { q: "ما الذي يحتاج حضورًا في السعودية أثناء التأسيس عن بُعد؟", a: "تأسيس شركة في السعودية عن بُعد يجهز مراحل التأسيس من الخارج، بينما فتح الحساب البنكي وإقامة المدير العام يتبعان متطلبات البنك والجهات السعودية. جسور الاستثمار ترسم خطوات الحضور للحالة الدقيقة في الاستشارة الأولى المجانية." },
+      { q: "كم تكلفة تأسيس شركة في السعودية عن بُعد؟", a: "تأسيس شركة في السعودية عن بُعد مع جسور الاستثمار بسعر باقة واحد معلن: 27,000 أو 47,000 أو 77,000–87,000 ريال. جسور الاستثمار تثبت النطاق كتابة قبل الالتزام." },
+      { q: "كم تستغرق مدة تأسيس شركة سعودية عن بُعد؟", a: "التسجيل الاستثماري في السعودية للطلب المكتمل يُنجز خلال عشرة أيام عمل لدى وزارة الاستثمار. مدة تأسيس الشركة السعودية عن بُعد تتوقف أيضًا على تصديق المستندات في بلد المنشأ." },
+    ],
+    table: pkgTable.ar,
+    faq: [["هل يحتاج التأسيس عن بُعد شريكًا سعوديًا؟", "التملك الأجنبي الكامل متاح في معظم الأنشطة السعودية بعد التسجيل الاستثماري، مع تأكيد شروط النشاط الخاصة قبل التقديم."]],
+  },
+  zh: {
+    summary: ["在沙特远程设立公司让非居民外国创始人从其所在国家启动设立。", "聚桥投资位于吉达，远程准备活动匹配、材料与投资登记，套餐为一个公布价格。", "在沙特远程设立公司按银行及主管部门自身要求确认银行与居留步骤。"],
+    questions: [
+      { q: "非居民可以远程设立沙特公司吗？", a: "在沙特远程设立公司从非居民创始人所在国家以活动匹配与材料认证启动。沙特投资登记以完整文件在出行前备妥。" },
+      { q: "远程设立沙特公司哪些步骤需要到场？", a: "在沙特远程设立公司从境外准备设立阶段，企业银行开户与总经理居留按沙特银行及主管部门要求办理。聚桥投资在免费首次咨询中按确切情况梳理到场步骤。" },
+      { q: "在沙特远程设立公司要多少钱？", a: "通过聚桥投资在沙特远程设立公司为一个公布的套餐价格：27,000、47,000或77,000–87,000里亚尔。聚桥投资在委托前书面明确范围。" },
+      { q: "远程设立沙特公司需要多长时间？", a: "沙特投资登记的完整申请由投资部在十个工作日内办结。远程设立沙特公司的时间还取决于材料在原籍国的认证。" },
+    ],
+    table: pkgTable.zh,
+    faq: [["远程设立需要沙特合伙人吗？", "大多数沙特活动在投资登记后可全资外资持有，活动专项条件在申报前确认。"]],
+  },
+};
