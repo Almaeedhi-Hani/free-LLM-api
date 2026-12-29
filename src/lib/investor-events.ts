@@ -3,7 +3,7 @@ export const CONSENT_NAME="site-cookie-consent";
 export const CONSENT_VERSION=2;
 export const investorEvents=["page_view","whatsapp_click","call_click","packages_open","category_open","offer_choose","request_start","assessment_complete"] as const;
 export type InvestorEvent=typeof investorEvents[number];
-const pages=["home","packages","insights","insight","misa-license","company-formation","corporate-banking","contract-drafting","premium-residency","investment-funds","company-formation-timeline","saudi-arabia-vs-uae-company-formation"] as const;
+const pages=["home","packages","insights","insight","misa-license","company-formation","corporate-banking","contract-drafting","premium-residency","investment-funds","company-formation-timeline","saudi-arabia-vs-uae-company-formation","chinese-investor-guide"] as const;
 type Page=typeof pages[number];
 export type InvestorSignal={event:InvestorEvent;page:Page;locale:"ar"|"en"|"zh"};
 /** Actual AI referral hostnames only. Never a full referrer URL, path or query. */

@@ -21,4 +21,8 @@ const aggregated=summarizeReport({signals:[{...base,event:'page_view',total:7},{
 assert.equal(aggregated.totals.page_view,12,'SUM(total) over daily rows, not row count');
 assert.equal(aggregated.aiReferrals,9,'SUM(total) for AI referrals');
 assert.equal(aggregated.aiReferralsBySource['chatgpt.com'],7);
+assert(reportFilters('30','zh','chinese-investor-guide'));
+const separated=summarizeReport({signals:[{...base,event:'page_view',total:5}],testSignals:[{...base,event:'page_view',total:3},{...base,event:'whatsapp_click',total:1}],requests:[]});
+assert.equal(separated.totals.page_view,5,'test events excluded from customer totals');
+assert.equal(separated.testTotals.page_view,3);assert.equal(separated.testTotals.whatsapp_click,1);
 console.log('PASS investor report counters and distinct confirmed requests');
