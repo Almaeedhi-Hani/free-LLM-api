@@ -26,8 +26,9 @@ const separated=summarizeReport({signals:[{...base,event:'page_view',total:5}],t
 assert.equal(separated.totals.page_view,5,'test events excluded from customer totals');
 assert.equal(separated.testTotals.page_view,3);assert.equal(separated.testTotals.whatsapp_click,1);
 const migration=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','supabase','migrations','20261229010000_chinese_guide_analytics.sql'),'utf8');
-assert(!/SET total=total-1\s*\n\s*WHERE day='2026-12-29'/.test(migration),'migration must not decrement the documented test unit before deleting total=1 rows');
-assert(migration.includes('AND s.total=1'),'migration deletes customer rows holding only the test unit');
-assert(migration.includes('AND s.total>1'),'migration decrements only rows above the test unit');
+assert(!migration.includes('total=total-1'),'migration never decrements or zeroes a customer row');
+assert(migration.includes('AND s.total=1'),'migration removes only rows holding exactly the documented test unit');
+assert(!migration.includes('total>1'),'migration leaves possibly mixed rows completely untouched');
 assert(migration.includes('NOT EXISTS'),'migration skips keys already moved to the test table');
+assert(/^BEGIN;$/m.test(migration)&&/^COMMIT;$/m.test(migration),'migration runs in one transaction');
 console.log('PASS investor report counters and distinct confirmed requests');

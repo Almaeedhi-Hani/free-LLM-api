@@ -6,6 +6,10 @@
 -- returned as testSignals, never inside customer signals/requests.
 -- Aggregation over daily rows is SUM(total), never COUNT(*); COUNT(*) in the
 -- report applies only to raw package_requests rows, shown separately.
+-- The total>0 check is kept and no row is ever zeroed: the whole migration
+-- runs in one transaction, and only documented test counters proven unmixed
+-- with real customer data are removed. No customer data is deleted.
+BEGIN;
 ALTER TABLE public.investor_daily_signals DROP CONSTRAINT IF EXISTS investor_daily_signals_page_check;
 ALTER TABLE public.investor_daily_signals ADD CONSTRAINT investor_daily_signals_page_check
  CHECK(page IN ('home','packages','insights','insight','misa-license','company-formation','corporate-banking','contract-drafting','premium-residency','investment-funds','company-formation-timeline','saudi-arabia-vs-uae-company-formation','chinese-investor-guide'));
@@ -30,18 +34,19 @@ REVOKE ALL ON FUNCTION public.increment_investor_daily_test_signal(text,text,tex
 GRANT EXECUTE ON FUNCTION public.increment_investor_daily_test_signal(text,text,text) TO service_role;
 -- Move the three documented 2026-12-29 verification events (timeline/ar,
 -- +1 page_view/whatsapp_click/call_click, recorded when no customer rows for
--- that page existed) out of customer totals into the test table. Guarded to
--- exactly one unit per event so real customer data is never removed beyond
--- the documented test unit. The test row is inserted first; customer rows
--- holding only that unit (total=1) are deleted outright and larger rows are
--- decremented, so total never reaches 0 against the total>0 check. A key
--- already present in the test table is skipped, so re-running this migration
--- after a partial or complete application never moves the unit twice.
+-- that page existed) out of customer totals into the test table. Only a row
+-- still holding exactly that one documented unit (total=1) is proven unmixed
+-- with real customer data and is removed; a larger row may contain customer
+-- events, so it is left completely untouched and nothing is inserted for it.
+-- The test row is inserted first and the customer row deleted outright, so
+-- total never reaches 0 and the total>0 check stays in force. A key already
+-- present in the test table is skipped, so re-running this migration after a
+-- partial or complete application never moves the unit twice.
 WITH candidates AS (
- SELECT s.day,s.page,s.locale,s.event,s.total
+ SELECT s.day,s.page,s.locale,s.event
   FROM public.investor_daily_signals s
   WHERE s.day='2026-12-29' AND s.page='company-formation-timeline' AND s.locale='ar'
-    AND s.event IN ('page_view','whatsapp_click','call_click') AND s.total>=1
+    AND s.event IN ('page_view','whatsapp_click','call_click') AND s.total=1
     AND NOT EXISTS (
      SELECT 1 FROM public.investor_daily_test_signals t
       WHERE t.day=s.day AND t.page=s.page AND t.locale=s.locale AND t.event=s.event)
@@ -50,17 +55,11 @@ WITH candidates AS (
   SELECT day,page,locale,event,1 FROM candidates
   ON CONFLICT(day,page,locale,event) DO NOTHING
   RETURNING day,page,locale,event
-), removed AS (
- DELETE FROM public.investor_daily_signals s
-  USING inserted i
-  WHERE s.day=i.day AND s.page=i.page AND s.locale=i.locale AND s.event=i.event
-    AND s.total=1
-  RETURNING s.day
 )
-UPDATE public.investor_daily_signals s SET total=s.total-1
- FROM inserted i
+DELETE FROM public.investor_daily_signals s
+ USING inserted i
  WHERE s.day=i.day AND s.page=i.page AND s.locale=i.locale AND s.event=i.event
-   AND s.total>1;
+   AND s.total=1;
 CREATE OR REPLACE FUNCTION public.read_investor_daily_report(p_days integer,p_locale text DEFAULT 'all',p_page text DEFAULT 'all')
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
 DECLARE
@@ -117,3 +116,4 @@ END $$;
 REVOKE ALL ON FUNCTION public.read_investor_daily_report(integer,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.read_investor_daily_report(integer,text,text) TO service_role;
 NOTIFY pgrst,'reload schema';
+COMMIT;
