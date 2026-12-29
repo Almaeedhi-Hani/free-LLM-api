@@ -20,13 +20,22 @@ function preferred(req: NextRequest): Locale {
   if (saved && supported.has(saved) && allowsLanguagePreference(req.cookies.get(CONSENT_NAME)?.value)) return saved;
   return preferredLanguage(req.headers.get("accept-language"));
 }
+const REVISED_2026_12_29 = new Set(["/packages", "/services/company-formation", "/services/misa-license", "/services/corporate-banking", "/services/contract-drafting", "/services/premium-residency", "/services/investment-funds", "/guides/company-formation-cost", "/guides/company-formation-timeline", "/guides/jeddah-company-formation", "/guides/remote-company-setup-non-residents"]);
+function freshness(req: NextRequest, res: NextResponse) {
+  const bare = req.nextUrl.pathname.replace(/^\/(ar|en|zh|ur|hi|bn)(?=\/|$)/, "") || "/";
+  if (REVISED_2026_12_29.has(bare) || /^\/(ur|hi|bn)(\/|$)/.test(req.nextUrl.pathname)) {
+    res.headers.set("Last-Modified", "Tue, 29 Dec 2026 00:00:00 GMT");
+    res.headers.set("ETag", `W/"jusur-2026-12-29-${bare.replace(/[^a-z0-9]+/gi, "-")}"`);
+  }
+  return res;
+}
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   const gap = pathname.match(/^\/(ur|hi|bn)(?=\/|$)/);
   if (gap) {
     const headers = new Headers(req.headers);
     headers.set("x-gap-locale", gap[1]);
-    return NextResponse.next({request:{headers}});
+    return freshness(req, NextResponse.next({request:{headers}}));
   }
   if (req.nextUrl.searchParams.has("offer")) {
     const target = req.nextUrl.clone();
@@ -52,7 +61,7 @@ export function middleware(req: NextRequest) {
     headers.set("x-site-locale", lang);
     const target = req.nextUrl.clone();
     target.pathname = stripped;
-    return NextResponse.rewrite(target, {request:{headers}});
+    return freshness(req, NextResponse.rewrite(target, {request:{headers}}));
   }
   // Only the landing page auto-selects a language. Service URLs retain stable
   // canonical URLs, and crawlers always see the default landing page.
@@ -69,7 +78,7 @@ export function middleware(req: NextRequest) {
   }
   const headers = new Headers(req.headers);
   headers.set("x-site-locale", "ar");
-  return NextResponse.next({request:{headers}});
+  return freshness(req, NextResponse.next({request:{headers}}));
 }
 export const config = {
   matcher: ["/", "/packages", "/faq", "/external-articles", "/llms.txt", "/services/:path*", "/insights/:path*", "/guides/:path*", "/cities/:path*", "/ar/:path*", "/en/:path*", "/zh/:path*", "/ur/:path*", "/hi/:path*", "/bn/:path*"],

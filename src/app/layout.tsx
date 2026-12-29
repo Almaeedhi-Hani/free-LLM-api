@@ -42,7 +42,7 @@ export default async function RootLayout({
     >
       <head>
         {verification && <meta name="google-site-verification" content={verification} />}
-        <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":"Organization",name:"Jusur Investment",alternateName:["جسور الاستثمار","聚桥投资"],url:"https://free-llm-api-1-didl.onrender.com",areaServed:"SA",address:{"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},sameAs:SOCIAL_PROFILES.map(p=>p.url),identifier:"7036917123",telephone:contact.phoneDisplay,email:contact.email||undefined}).replace(/</g,"\\u003c")}} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":"Organization","@id":"https://free-llm-api-1-didl.onrender.com/#organization",name:"Jusur Investment",alternateName:["جسور الاستثمار","聚桥投资"],url:"https://free-llm-api-1-didl.onrender.com",areaServed:"SA",address:{"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},sameAs:SOCIAL_PROFILES.map(p=>p.url),identifier:"7036917123",telephone:contact.phoneDisplay,email:contact.email||undefined}).replace(/</g,"\\u003c")}} />
         <link rel="describedby" type="text/plain" href="/llms.txt" title="AI knowledge index" />
         <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full machine-readable content" />
         <link rel="alternate" type="text/plain" href={"/llms/"+lang+".txt"} title="Localized machine-readable content" />

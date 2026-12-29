@@ -9,6 +9,7 @@ import {GAP_LANGS,gapPaths,gapUrl,gapAlternates} from "@/lib/gap-languages";
 export const dynamic = "force-dynamic";
 // The shared public HTML and localized knowledge copy were revised on this date.
 const copyRevision='2026-12-05';
+const radarRevisionPaths=new Set(['/packages','/guides/company-formation-cost','/guides/company-formation-timeline','/guides/jeddah-company-formation','/guides/remote-company-setup-non-residents',...services.map(s=>`/services/${s.slug}`)]);
 // Verified production publication times for material, shared service revisions.
 const serviceCopyRevisions: Record<string, string> = {
   "/services/misa-license": "2026-12-13T03:36:09.085Z", // #536: official registration checklist source
@@ -38,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseEntries = paths.flatMap((path) =>
     (["ar", "en", "zh"] as const).map((lang) => ({
       url: siteUrl + localizedPath(lang, path),
-      lastModified: latest([copyRevision,serviceCopyRevisions[path],path==='/'||path==='/faq'?content.updatedAt:undefined,path==='/services/premium-residency'?residencyContentReviewedAt:undefined,...approvedEditorial(content.editorialItems,lang).filter(e=>path==='/'?(e.kind==='home'||e.kind==='trust'):path==='/packages'?e.kind==='packages':path.startsWith('/services/')?e.kind==='service'&&e.target===path.slice(10):false).map(e=>e.updatedAt||e.reviewedAt)]),
+      lastModified: latest([radarRevisionPaths.has(path)?'2026-12-29':copyRevision,serviceCopyRevisions[path],path==='/'||path==='/faq'?content.updatedAt:undefined,path==='/services/premium-residency'?residencyContentReviewedAt:undefined,...approvedEditorial(content.editorialItems,lang).filter(e=>path==='/'?(e.kind==='home'||e.kind==='trust'):path==='/packages'?e.kind==='packages':path.startsWith('/services/')?e.kind==='service'&&e.target===path.slice(10):false).map(e=>e.updatedAt||e.reviewedAt)]),
       changeFrequency: "weekly" as const,
       priority: path === "/" ? 1 : 0.8,
       alternates: {
@@ -59,6 +60,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hubLocales = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison"));
   const hubLanguages=Object.fromEntries(hubLocales.map(lang=>[lang==="zh"?"zh-Hans":lang,siteUrl+localizedPath(lang,"/insights")]));
   const hubEntries = hubLocales.map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:latest([content.updatedAt]),changeFrequency:"weekly" as const,priority:0.75,alternates:{languages:hubLanguages}}));
-  const gapEntries=GAP_LANGS.flatMap(lang=>gapPaths.map(path=>({url:gapUrl(lang,path),lastModified:"2026-12-28",changeFrequency:"weekly" as const,priority:path===""?0.95:0.8,alternates:{languages:gapAlternates(path)}})));
+  const gapEntries=GAP_LANGS.flatMap(lang=>gapPaths.map(path=>({url:gapUrl(lang,path),lastModified:"2026-12-29",changeFrequency:"weekly" as const,priority:path===""?0.95:0.8,alternates:{languages:gapAlternates(path)}})));
   return [...baseEntries,...hubEntries,...guideEntries,...gapEntries];
 }
