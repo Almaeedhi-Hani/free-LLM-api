@@ -1,5 +1,5 @@
 import {getSupabaseCredentials} from "@/lib/storage-mode";
-import type {InvestorSignal} from "@/lib/investor-events";
+import type {InvestorSignal,AiReferralSource} from "@/lib/investor-events";
 import type {InvestorReport} from "@/lib/investor-report";
 async function rpc(name:string,body:Record<string,unknown>){
  const credentials=getSupabaseCredentials();if(!credentials)throw Error("analytics_storage_unavailable");
@@ -10,6 +10,10 @@ export async function saveInvestorSignal(signal:InvestorSignal){
  // Preserve the no-credentials isolated browser fixture. Never pretend to persist in production.
  if(!getSupabaseCredentials()&&process.env.NODE_ENV!=="production"){console.info("investor_signal_fixture",JSON.stringify(signal));return}
  await rpc("increment_investor_daily_signal",{p_page:signal.page,p_locale:signal.locale,p_event:signal.event});
+}
+export async function saveAiReferralDaily(source:AiReferralSource){
+ if(!getSupabaseCredentials()&&process.env.NODE_ENV!=="production"){console.info("ai_referral_fixture",JSON.stringify({source}));return}
+ await rpc("increment_investor_ai_referral_daily",{p_source:source});
 }
 export async function readInvestorReport(days:number,locale:string,page:string):Promise<InvestorReport>{
  const response=await rpc("read_investor_daily_report",{p_days:days,p_locale:locale,p_page:page});
