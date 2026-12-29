@@ -6,6 +6,7 @@ import {alreadyShownInFormationGuide,contextualGuideTargets} from "@/lib/service
 import { guides, serviceGuideLabels } from "@/lib/service-guides";
 import { publicServiceBrief } from "@/lib/public-service-brief";
 import { siteUrl } from "@/lib/site-seo";
+import { answerHubs } from "@/lib/answer-hubs";
 import {getCompetitorDomains} from "@/lib/source-policy-store";
 import {isDisplayable} from "@/lib/source-policy";
 
@@ -74,6 +75,11 @@ export async function loadServiceModel(slug:string) {
             name: guide.q[lang],
             acceptedAnswer: { "@type": "Answer", text: publicAnswer },
           },
+          ...(answerHubs[slug]?.[lang].faq ?? []).map(([name, text]) => ({
+            "@type": "Question",
+            name,
+            acceptedAnswer: { "@type": "Answer", text },
+          })),
         ],
       },
       {
