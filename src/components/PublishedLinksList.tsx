@@ -8,7 +8,6 @@ import type {BulkHandler} from '@/lib/admin-published-batch';
 import type {EditorialItem} from '@/lib/editorial-types';
 import type {ContentFAQ,ContentDraft} from '@/lib/content-store';
 import {buildPublishedLinks,buildUnpublishedPreviews} from '@/lib/published-links';
-import type {PublicationEventSummary} from '@/lib/published-links';
 
 import {editorialReviewIdentity,faqReviewIdentity,wasReviewed} from '@/lib/admin-content-review';
 import type {ReviewMarks,ReviewTarget} from '@/lib/admin-content-review';
@@ -24,28 +23,12 @@ const date=(value:string|null)=>value?new Date(value).toLocaleString('ar-SA'):'�
 
 export default function PublishedLinksList({editorialItems,faqs,drafts,adminSecret,saving,reviewMarks,onReview,onDelete,contentVersion,onBulk}:Props){
  const [showReviewed,setShowReviewed]=useState(false);
- const [events,setEvents]=useState<PublicationEventSummary[]>([]);
- const [eventState,setEventState]=useState('جارٍ فحص أحداث النشر المحفوظة…');
  const [search,setSearch]=useState('');
  const [language,setLanguage]=useState('all');
  const [kind,setKind]=useState('all');
  const [source,setSource]=useState('all');
- useEffect(()=>{
-  const controller=new AbortController();
-  fetch('/api/admin/geo-publication',{headers:{'x-admin-secret':adminSecret},
-   cache:'no-store',signal:controller.signal})
-   .then(async res=>{
-    if(!res.ok)throw Error('HTTP '+res.status);
-    const data=await res.json();
-    if(data.available!==true||!Array.isArray(data.events))throw Error('الأحداث غير متاحة');
-    setEvents(data.events as PublicationEventSummary[]);
-    setEventState('أحداث النشر الآلي المعروضة أحدث 30 حدثًا فقط؛ المصدر الحالي للمنشور هو content_store.');
-   }).catch(e=>{if(!controller.signal.aborted)setEventState('أحداث النشر غير متاحة ('+
-     (e instanceof Error?e.message:'خطأ')+'). الروابط مستندة إلى المحتوى الحالي دون تخمين مصدر النشر.')});
-  return ()=>controller.abort();
- },[adminSecret]);
- const published=useMemo(()=>buildPublishedLinks(editorialItems||[],faqs||[],events),
-  [editorialItems,faqs,events]);
+ const published=useMemo(()=>buildPublishedLinks(editorialItems||[],faqs||[],[]),
+  [editorialItems,faqs]);
  const unpublished=useMemo(()=>buildUnpublishedPreviews(editorialItems||[],drafts||[]),
   [editorialItems,drafts]);
  const targetFor=(item:PublishedLink):ReviewTarget=>item.kind==='faq'?{kind:'faq',question:item.title}:{kind:'editorial',id:item.id.slice('editorial:'.length)};
@@ -72,7 +55,6 @@ export default function PublishedLinksList({editorialItems,faqs,drafts,adminSecr
    <p className="mt-2 text-sm font-semibold text-emerald-800" role="status">
     عدد العناصر المنشورة المؤكدة في المصدر: {published.length} — نتائج التصفية: {visible.length}
    </p>
-   <p className="mt-2 text-xs text-slate-600" role="status">{eventState}</p>
    <p className="mt-1 text-xs text-slate-500">تظهر الأسئلة الشائعة في الصفحة الرئيسية المطابقة للغتها وليست صفحات منفصلة. قد تشترك أكثر من مادة تحريرية في رابط صفحة واحدة. تاريخ النشر غير المثبت يظهر «غير معروف».</p>
   </header>
   <AIKnowledgeReport adminSecret={adminSecret}/>

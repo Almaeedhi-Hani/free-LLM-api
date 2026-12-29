@@ -3,7 +3,6 @@ import { getContent, setContent } from '@/lib/content-store';
 import {validateEditorialBatch,validateEditorialItem,officialSourceCandidates,editorialPublicationIssues} from '@/lib/editorial-workflow';
 import { assessGeoDraftCopy, splitGeoDraftReviewText,faqLocale } from "@/lib/geo-draft-quality";
 import { StorageConflictError, StorageUnavailableError } from '@/lib/storage-mode';
-import {rememberGeoDeletion,inferFeedbackLanguage} from '@/lib/geo-agent-feedback';
 import {editorialPath} from '@/lib/content-impact';
 import {approvedEditorial} from '@/lib/editorial-workflow';
 import {editorialReviewIdentity,faqReviewIdentity,recordReview} from '@/lib/admin-content-review';
@@ -59,6 +58,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: 'error', message: 'Invalid content patch' }, { status: 400 });
     }
     const { expectedUpdatedAt, ...patch } = body as Record<string, unknown>;
+    if (['agent','keywords','geoDrainGuideConsolidation','geoPostPublicationAudit','geoTranslationProgress'].some(key=>key in patch))return NextResponse.json({status:'error',message:'Legacy automation removed'},{status:410});
     if(patch.faqs!==undefined){
       if(!Array.isArray(patch.faqs))return NextResponse.json({status:'error',message:'Invalid FAQ array'},{status:400});
       const prior=await getContent();
@@ -118,20 +118,19 @@ export async function POST(req: NextRequest) {
         const item=current.editorialItems.find(x=>x.id===action.id);
         if(!item)return NextResponse.json({status:'error',message:'Content not found'},{status:404});
         const route=editorialPath(item);
-        const exclusions:Array<{subject_type:'editorial'|'publication';subject_key:string}>=[{subject_type:'editorial',subject_key:item.id},{subject_type:'editorial',subject_key:'title:'+item.title}];
+
         // Never block the whole homepage, service or packages route when removing a section.
-        if(route&&['guide','comparison'].includes(item.kind))exclusions.push({subject_type:'publication',subject_key:route});
-        await rememberGeoDeletion('editorial',item.id,item.lang,item,exclusions);
+
+
         next={editorialItems:current.editorialItems.filter(x=>x.id!==item.id)};
       }else if(action.kind==='faq'&&typeof action.question==='string'){
         const published=current.faqs.filter(f=>f.q===action.question);
         const drafts=current.drafts.filter(d=>d.q===action.question);
         if(!published.length&&!drafts.length)return NextResponse.json({status:'error',message:'FAQ not found'},{status:404});
-        await rememberGeoDeletion('faq',action.question,inferFeedbackLanguage(action.question),{published,drafts},[{subject_type:'faq',subject_key:action.question}]);
+
         next={faqs:current.faqs.filter(f=>f.q!==action.question),drafts:current.drafts.filter(d=>d.q!==action.question)};
       }else return NextResponse.json({status:'error',message:'Invalid deletion target'},{status:400});
-      // If memory/audit fails, never remove the content. If a concurrent write
-      // wins, the saved exclusion stays active and the operator can retry.
+      // Manual, versioned content deletion remains independent of retired agent memory.
       const content=await setContent(next,{replaceArrays:true,expectedUpdatedAt});
       return NextResponse.json({status:'updated',content});
     }

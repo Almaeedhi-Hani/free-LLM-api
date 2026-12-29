@@ -23,7 +23,7 @@ export default function DashboardContent({content,goldenDraft,setGoldenDraft,sav
                   <button onClick={saveGolden} className="btn-primary mt-3" disabled={saving}>حفظ</button>
                 </section>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                  أصبحت الكلمات البحثية المعتمدة في <button className="text-blue-700 underline" onClick={()=>setTab('keywords')}>السوق والمنافسون ← كلمات البحث السوقية</button>.
+
                   أُخفيت القائمة القديمة المنفصلة دون حذف بياناتها.
                 </div>
 

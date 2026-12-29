@@ -4,11 +4,7 @@ import type {EditorialItem} from '@/lib/editorial-types';
 import type {ContentFAQ,ContentDraft} from '@/lib/content-store';
 import {buildImpactInventory} from '@/lib/content-impact';
 import InvestorConversionReport from '@/components/admin/impact/InvestorConversionReport';
-import GeoImpactExperiments from '@/components/GeoImpactExperiments';
-import GeoWorkPriorities from '@/components/GeoWorkPriorities';
 import type {ImpactItem,ImpactMeasurement,ImpactStats} from '@/lib/content-impact';
-import {usePublicationControls} from './admin/impact/usePublicationControls';
-import PublicationControls from './admin/impact/PublicationControls';
 import PublishedBulkControls,{usePublishedBulk,BulkRowCheckbox} from './admin/dashboard/PublishedBulkControls';
 import {publishedBulkRows} from '@/lib/admin-published-rows';
 import {targetKey} from '@/lib/admin-published-batch';
@@ -52,8 +48,6 @@ export default function ContentImpactCenter({
  const [loading,setLoading]=useState(false);
  const [measureError,setMeasureError]=useState('');
  const [mutationError,setMutationError]=useState('');
- const publication=usePublicationControls(adminSecret);
- const {autoStatus}=publication;
 
  const rows=useMemo(()=>buildImpactInventory(editorialItems||[],faqs||[],drafts||[]),[editorialItems,faqs,drafts]);
  const targetFor=(x:ImpactItem):ReviewTarget|null=>x.itemId!==null?{kind:'editorial',id:x.itemId}:x.faqIndex!==null?{kind:'faq',question:faqs[x.faqIndex].q}:null;
@@ -158,15 +152,14 @@ export default function ContentImpactCenter({
  };
  const localPath=selected?.targetPath;
  return <div className="space-y-5" dir="rtl">
-  <PublicationControls {...publication} date={date}/>
   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div><h2 className="text-xl font-bold text-navy-900">مركز المحتوى والأثر الذكي</h2>
-     <p className="mt-1 text-sm text-slate-600">صفحات GEO والأسئلة والمسودات في قائمة واحدة، مع معاينة المحتوى وقياسات موثقة إن توفرت.</p></div>
+     <p className="mt-1 text-sm text-slate-600">صفحات الموقع والأسئلة والمسودات في قائمة واحدة، مع معاينة المحتوى وقياسات موثقة إن توفرت.</p></div>
     <button className="btn-secondary text-sm" onClick={()=>onNavigate('visibility')}>لوحة Google والظهور</button>
    </div>
    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-    <strong>حالة النشر: {autoStatus?.enabled?'النشر الآلي المحكوم مفعّل':'المراجعة البشرية — النشر الآلي متوقف'}.</strong> المحتوى الحساس وغير المكتمل يبقى مسودة؛ لا يُنشر المحتوى الحساس إلا بعد مراجعة مختص.
+    <strong>حالة النشر: النشر اليدوي.</strong> المحتوى الحساس وغير المكتمل يبقى مسودة؛ لا يُنشر المحتوى الحساس إلا بعد مراجعة مختص.
    </div>
    <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
     {facts.map(f=><div key={f.name} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -194,8 +187,6 @@ export default function ContentImpactCenter({
    {measureError&&<p className="mt-3 text-sm text-amber-900" role="status">{measureError}؛ لا نعرض صفرًا بديلًا عن البيانات المفقودة.</p>}
    {measurement&&<p className="mt-3 text-sm text-slate-600" role="status">{measurement.message} {measurement.leads?.message||'بيانات الطلبات غير متاحة.'} قياسات ظهور AI لم تتصل بعد، ولا ننسب أداء الصفحة إلى سؤال FAQ منفرد.</p>}
   </section>
-  <GeoWorkPriorities items={followup} measurement={measurement} loading={loading}
-   onPreview={setSelectedId} onVisibility={()=>onNavigate('visibility')}/>
   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
    <div className="mb-4 grid grid-cols-1 gap-2 md:grid-cols-4">
     <input aria-label="بحث في المحتوى" value={search} onChange={e=>setSearch(e.target.value)}
@@ -247,7 +238,6 @@ export default function ContentImpactCenter({
    <p className="mt-3 text-xs text-slate-500">المحتوى الفني والنسخ المقترحة ليست صفحات منشورة حتى اعتمادها. قياسات FAQ لا يمكن فصلها عن الصفحة المضيفة باستخدام GSC وحده.</p>
   </section>
   <InvestorConversionReport adminSecret={adminSecret}/>
-  <GeoImpactExperiments adminSecret={adminSecret} days={days}/>
   {selected&&<section className="rounded-2xl border-2 border-blue-200 bg-white p-4 shadow-sm sm:p-6" aria-label="معاينة المحتوى التفصيلية">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="text-lg font-bold text-slate-900">{selected.title}</h3><p className="text-xs text-slate-500">{kinds[selected.kind]||selected.kind} · {statuses[selected.status]} · {langs[selected.lang]}</p></div>

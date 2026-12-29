@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import type {ReviewTarget} from '@/lib/admin-content-review';
 import EditorialReviewPanel from '@/components/EditorialReviewPanel';
@@ -8,34 +8,21 @@ import {DataRoleLegend} from '@/components/AdminDataRoles';
 import VisibilityDashboard from '@/components/VisibilityDashboard';
 import CookiePolicyAdmin from '@/components/CookiePolicyAdmin';
 import SearchIntegrationsAdmin from '@/components/SearchIntegrationsAdmin';
-import GeoEngineMonitor from '@/components/GeoEngineMonitor';
-import SkillDevelopment from '@/components/SkillDevelopment';
-import UnifiedRunHistory from '@/components/UnifiedRunHistory';
-import GeoFeedbackMemory from '@/components/GeoFeedbackMemory';
-import LegacyToolsArchive from '@/components/LegacyToolsArchive';
 import PublishedLinksList from '@/components/PublishedLinksList';
-import {ADMIN_LEGACY_ARCHIVE_ENABLED,ADMIN_PUBLISHED_LINKS_ENABLED} from '@/lib/admin-consolidation-flags';
+import {ADMIN_PUBLISHED_LINKS_ENABLED} from '@/lib/admin-consolidation-flags';
 
 import DashboardSidebar from "@/components/admin/dashboard/DashboardSidebar";
 import DashboardHeader from "@/components/admin/dashboard/DashboardHeader";
-import DashboardOverview from "@/components/admin/dashboard/DashboardOverview";
 import DashboardContact from "@/components/admin/dashboard/DashboardContact";
 
 import DashboardContent from "@/components/admin/dashboard/DashboardContent";
-import DashboardAgentStatus from "@/components/admin/dashboard/DashboardAgentStatus";
 import DashboardReviews from "@/components/admin/dashboard/DashboardReviews";
 import DashboardSettings from "@/components/admin/dashboard/DashboardSettings";
-import DashboardCompetitors from "@/components/admin/dashboard/DashboardCompetitors";
-import DashboardKeywords from "@/components/admin/dashboard/DashboardKeywords";
-import DashboardOpportunities from "@/components/admin/dashboard/DashboardOpportunities";
-import DashboardGoals from "@/components/admin/dashboard/DashboardGoals";
-import DashboardEvidence from "@/components/admin/dashboard/DashboardEvidence";
 
 import {useDashboardController} from "@/components/admin/dashboard/hooks/useDashboardController";
-import {deriveDashboardSummary} from "@/lib/admin/dashboard/summary";
 
 export default function AdminDashboard() {
-  const {secret,setSecret,authed,content,error,setError,tab,setTab,openHub,setOpenHub,sidebarOpen,setSidebarOpen,newFaq,setNewFaq,editingFaq,setEditingFaq,draftReviewEdits,setDraftReviewEdits,newMarketKeyword,setNewMarketKeyword,competitorSearch,setCompetitorSearch,keywordSearch,setKeywordSearch,feedbackTarget,setFeedbackTarget,competitorFilter,setCompetitorFilter,goldenDraft,setGoldenDraft,contactForm,setContactForm,saving,setSaving,competitors,keywords,opportunities,goals,runs,editingCompetitor,setEditingCompetitor,newCompetitor,setNewCompetitor,lastUpdated,evidenceData,evidenceLoading,recordedBriefs,marketLoading,marketSources,editingMarketKeyword,setEditingMarketKeyword,newGoal,setNewGoal,editingGoal,setEditingGoal,editingOpportunity,setEditingOpportunity,keywordLanguage,setKeywordLanguage,notice,setNotice,refreshingAll,visibilityRefreshKey,restoringSession,fetchContent,login,save,bulkPublished,marketFetch,refreshMarketCollection,refreshMarket,fetchMarketSources,fetchEvidence,approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,saveGolden,saveContact,refreshAll,logout}=useDashboardController();
+  const {secret,setSecret,authed,content,error,setError,tab,setTab,openHub,setOpenHub,sidebarOpen,setSidebarOpen,newFaq,setNewFaq,editingFaq,setEditingFaq,goldenDraft,setGoldenDraft,contactForm,setContactForm,saving,lastUpdated,notice,setNotice,refreshingAll,visibilityRefreshKey,restoringSession,fetchContent,login,save,bulkPublished,addFaq,updateFaq,deleteFaq,saveGolden,saveContact,refreshAll,logout}=useDashboardController();
   if (restoringSession) {
     return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600" dir="rtl" role="status">جارٍ التحقق من جلسة الإدارة...</div>;
   }
@@ -60,7 +47,6 @@ export default function AdminDashboard() {
 
   const markReviewed=(target:ReviewTarget)=>save({markGeoReviewed:target});
   const deletePublished=(target:ReviewTarget)=>save({deleteGeoContent:target});
-  const {uniqueCorrectionCandidates,pendingDrafts,competitorBackedOpps,keywordDerivedOpps}=deriveDashboardSummary(content,competitors,keywords,opportunities);
 
   return (
     <div className="min-h-screen bg-slate-50" dir="rtl">
@@ -68,16 +54,22 @@ export default function AdminDashboard() {
             <DashboardSidebar tab={tab} openHub={openHub} sidebarOpen={sidebarOpen} setOpenHub={setOpenHub} setTab={setTab} setSidebarOpen={setSidebarOpen} logout={logout} />
 
         <div className="flex-1 min-w-0">
-            <DashboardHeader tab={tab} setSidebarOpen={setSidebarOpen} refreshAll={refreshAll} marketLoading={marketLoading} refreshingAll={refreshingAll} saving={saving} secret={secret} lastUpdated={lastUpdated} />
+            <DashboardHeader tab={tab} setSidebarOpen={setSidebarOpen} refreshAll={refreshAll} marketLoading={false} refreshingAll={refreshingAll} saving={saving} secret={secret} lastUpdated={lastUpdated} />
 
           <main className="min-w-0 p-4 sm:p-6 max-w-7xl mx-auto">
             <div className="mb-4"><DataRoleLegend /></div>
             {error && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-red-700 mb-4 text-sm">{error}</div>}
             {notice && <div role="status" className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-emerald-800 mb-4 text-sm flex justify-between gap-3"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="إغلاق التنبيه">✕</button></div>}
 
-            {tab === 'home' && (
-            <DashboardOverview competitors={competitors} keywords={keywords} keywordDerivedOpps={keywordDerivedOpps} competitorBackedOpps={competitorBackedOpps} goals={goals} pendingDrafts={pendingDrafts} runs={runs} content={content} setTab={setTab} />
-            )}
+            {tab === 'home' && <div className="space-y-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {[{label:'أسئلة شائعة',value:content.faqs?.length||0},{label:'المحتوى المنشور',value:(content.editorialItems||[]).filter((item:{status:string})=>item.status==='approved').length}].map((card)=><div key={card.label} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200"><p className="text-xs text-slate-500">{card.label}</p><p className="text-2xl font-extrabold text-navy-900">{card.value}</p></div>)}
+              </div>
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div className="flex flex-wrap justify-between gap-2 items-center mb-2"><h2 className="text-lg font-bold">الفقرة التعريفية الرئيسية</h2><button className="text-sm text-blue-700 underline" onClick={()=>setTab('content')}>تعديل المحتوى</button></div>
+                <p className="text-slate-700 text-sm line-clamp-4">{content.goldenParagraph}</p>
+              </div>
+            </div>}
 
             {tab === 'package_requests' && <PackageRequestsAdmin secret={secret} />}
             {tab === 'contact' && (
@@ -88,20 +80,12 @@ export default function AdminDashboard() {
             <DashboardContent content={content} goldenDraft={goldenDraft} setGoldenDraft={setGoldenDraft} saveGolden={saveGolden} saving={saving} setTab={setTab} editingFaq={editingFaq} setEditingFaq={setEditingFaq} updateFaq={updateFaq} deleteFaq={deleteFaq} newFaq={newFaq} setNewFaq={setNewFaq} addFaq={addFaq} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} />
             )}
 
-            {tab === 'agent' && <GeoEngineMonitor secret={secret} runs={runs} competitors={competitors} keywords={keywords} opportunities={opportunities} goals={goals} sources={marketSources} loading={marketLoading} refresh={() => { void refreshMarket(); void fetchMarketSources(); }} />}
-            {tab === 'agent' && <GeoFeedbackMemory adminSecret={secret} initial={feedbackTarget} candidates={uniqueCorrectionCandidates} />}
-
-            {tab === 'agent' && (
-            <DashboardAgentStatus content={content} marketSources={marketSources} fetchMarketSources={fetchMarketSources} saving={saving} setSaving={setSaving} setError={setError} setNotice={setNotice} marketFetch={marketFetch} refreshMarketCollection={refreshMarketCollection} />
-            )}
-
             {tab === 'reviews' && (
             <DashboardReviews content={content} saving={saving} onDeleteFaq={q=>save({deleteGeoContent:{kind:'faq',question:q}})} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} />
             )}
 
             {tab === 'published_links' && ADMIN_PUBLISHED_LINKS_ENABLED && <PublishedLinksList editorialItems={content.editorialItems||[]} faqs={content.faqs||[]} drafts={content.drafts||[]} adminSecret={secret} saving={saving} reviewMarks={content.adminReviewedContent} onReview={markReviewed} contentVersion={content.updatedAt} onBulk={bulkPublished} onDelete={deletePublished} />}
 
-            {tab === 'impact' && <GeoFeedbackMemory adminSecret={secret} initial={feedbackTarget} candidates={uniqueCorrectionCandidates} />}
             {tab === 'impact' && (
               <ContentImpactCenter
                 editorialItems={content.editorialItems||[]}
@@ -127,37 +111,12 @@ export default function AdminDashboard() {
             )}
 
             {tab === 'settings' && (
-            <DashboardSettings content={content} setTab={setTab} marketLoading={marketLoading} refreshingAll={refreshingAll} saving={saving} refreshAll={refreshAll} />
-            )}
-
-            {tab === 'settings' && ADMIN_LEGACY_ARCHIVE_ENABLED && <LegacyToolsArchive onNavigate={setTab} />}
-
-            {tab === 'competitors' && (
-            <DashboardCompetitors competitorSearch={competitorSearch} setCompetitorSearch={setCompetitorSearch} competitorFilter={competitorFilter} setCompetitorFilter={setCompetitorFilter} newCompetitor={newCompetitor} setNewCompetitor={setNewCompetitor} editingCompetitor={editingCompetitor} setEditingCompetitor={setEditingCompetitor} competitors={competitors} saving={saving} setSaving={setSaving} setError={setError} setNotice={setNotice} marketFetch={marketFetch} refreshMarketCollection={refreshMarketCollection} />
-            )}
-
-            {tab === 'keywords' && (
-            <DashboardKeywords secret={secret} feedbackTarget={feedbackTarget} uniqueCorrectionCandidates={uniqueCorrectionCandidates} keywordSearch={keywordSearch} setKeywordSearch={setKeywordSearch} newMarketKeyword={newMarketKeyword} setNewMarketKeyword={setNewMarketKeyword} keywordLanguage={keywordLanguage} setKeywordLanguage={setKeywordLanguage} keywords={keywords} editingMarketKeyword={editingMarketKeyword} setEditingMarketKeyword={setEditingMarketKeyword} setFeedbackTarget={setFeedbackTarget} saving={saving} setSaving={setSaving} setError={setError} setNotice={setNotice} marketFetch={marketFetch} refreshMarketCollection={refreshMarketCollection} />
-            )}
-
-            {tab === 'opportunities' && (
-            <DashboardOpportunities secret={secret} content={content} setTab={setTab} editingOpportunity={editingOpportunity} setEditingOpportunity={setEditingOpportunity} opportunities={opportunities} saving={saving} setSaving={setSaving} setError={setError} setNotice={setNotice} marketFetch={marketFetch} refreshMarketCollection={refreshMarketCollection} />
-            )}
-
-            {tab === 'goals' && (
-            <DashboardGoals newGoal={newGoal} setNewGoal={setNewGoal} editingGoal={editingGoal} setEditingGoal={setEditingGoal} goals={goals} saving={saving} setSaving={setSaving} setError={setError} setNotice={setNotice} marketFetch={marketFetch} refreshMarketCollection={refreshMarketCollection} />
+            <DashboardSettings content={content} setTab={setTab} marketLoading={false} refreshingAll={refreshingAll} saving={saving} refreshAll={refreshAll} />
             )}
 
             {tab === 'visibility' && <VisibilityDashboard key={visibilityRefreshKey} secret={secret} onOpenImpact={()=>setTab('impact')} />}
             {tab === 'cookies' && <CookiePolicyAdmin policy={content?.cookiePolicy} saving={saving} onSave={async cookiePolicy => save({cookiePolicy})} />}
             {tab === 'integrations' && <SearchIntegrationsAdmin settings={content?.searchIntegrations} saving={saving} onSave={async searchIntegrations => save({searchIntegrations})} />}
-
-            {tab === 'skill_development' && <SkillDevelopment secret={secret} />}
-            {tab === 'runs' && <UnifiedRunHistory secret={secret} legacyRuns={runs} />}
-
-            {tab === 'evidence' && (
-            <DashboardEvidence evidenceData={evidenceData} evidenceLoading={evidenceLoading} fetchEvidence={fetchEvidence} recordedBriefs={recordedBriefs} />
-            )}
 
           </main>
         </div>

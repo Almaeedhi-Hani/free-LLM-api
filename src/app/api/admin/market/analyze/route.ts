@@ -1,30 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { timingSafeEqual } from 'crypto';
-import { runMarketAnalysis } from '@/lib/market-intelligence';
+import { NextResponse } from 'next/server';
 
+// Retired 2026-12-20 by owner decision: the autonomous "secret weapon"
+// automation was removed. Public site, admin review and stored content
+// are unaffected. This endpoint intentionally does no work.
 export const dynamic = 'force-dynamic';
 
-function authorized(req: NextRequest): boolean {
-  const provided = (req.headers.get('x-admin-secret') || '').trim();
-  if (!provided) return false;
-  const candidates = [process.env.ADMIN_SECRET, process.env.CRON_SECRET, process.env.REVALIDATION_SECRET]
-    .map((v) => (v || '').trim())
-    .filter(Boolean);
-  const b = Buffer.from(provided);
-  return candidates.some((expected) => {
-    const a = Buffer.from(expected);
-    return a.length === b.length && timingSafeEqual(a, b);
-  });
+function retired() {
+  return NextResponse.json(
+    { error: 'automation_retired', message: 'This automation endpoint has been retired.' },
+    { status: 410, headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
-export async function POST(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ status: 'unauthorized' }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
-  const triggeredBy = (body?.triggered_by as 'manual' | 'cron' | 'github_actions' | 'admin') || 'admin';
-  try {
-    const { run_id, summary } = await runMarketAnalysis(triggeredBy);
-    return NextResponse.json({ ok: true, run_id, summary });
-  } catch (e) {
-    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
-  }
-}
+export async function GET() { return retired(); }
+export async function POST() { return retired(); }

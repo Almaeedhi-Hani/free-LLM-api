@@ -11,7 +11,7 @@ export default function DashboardSidebar({tab,openHub,sidebarOpen,setOpenHub,set
               <span className="w-3 h-3 rounded-full bg-gold-500 shadow-gold-glow" />
               <span className="font-bold text-lg">لوحة التحكم</span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">GEO Intelligence</p>
+            <p className="text-xs text-slate-400 mt-1">جسور الاستثمار</p>
           </div>
           <nav className="flex-1 overflow-y-auto p-3 space-y-1" aria-label="أقسام لوحة التحكم">
             {NAV_HUBS.map(hub=>{

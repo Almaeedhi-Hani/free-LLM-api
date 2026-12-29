@@ -6,7 +6,7 @@ import {validWhatsAppAdvisorField} from '@/lib/whatsapp-contacts';
 import type {DashboardState} from './useDashboardState';
 import type {DashboardSession} from './useDashboardSession';
 
-export function useDashboardContentActions({content,saving,draftReviewEdits,setError,newFaq,setNewFaq,editingFaq,setEditingFaq,newKeyword,setNewKeyword,goldenDraft,contactForm}:Pick<DashboardState,"content"|"saving"|"draftReviewEdits"|"setError"|"newFaq"|"setNewFaq"|"editingFaq"|"setEditingFaq"|"newKeyword"|"setNewKeyword"|"goldenDraft"|"contactForm">,save:DashboardSession['save']) {
+export function useDashboardContentActions({content,saving,draftReviewEdits,setError,newFaq,setNewFaq,editingFaq,setEditingFaq,goldenDraft,contactForm}:Pick<DashboardState,"content"|"saving"|"draftReviewEdits"|"setError"|"newFaq"|"setNewFaq"|"editingFaq"|"setEditingFaq"|"goldenDraft"|"contactForm">,save:DashboardSession['save']) {
   const approveDraft = (idx: number) => {
     if (!content || saving) return;
     const existing=content.drafts[idx];
@@ -65,21 +65,6 @@ export function useDashboardContentActions({content,saving,draftReviewEdits,setE
     if(faq)void save({deleteGeoContent:{kind:'faq',question:faq.q}});
   };
 
-  const addKeyword = () => {
-    if (!newKeyword.trim()||saving)return;
-    if ((content?.keywords || []).some((k:string)=>k.trim().toLowerCase()===newKeyword.trim().toLowerCase())) {setError('هذه الكلمة موجودة بالفعل.');return;}
-    setError('');
-    const keywords = [...(content?.keywords || []), newKeyword.trim()];
-    void save({ keywords }).then(ok=>{if(ok)setNewKeyword('');});
-  };
-
-  const deleteKeyword = (idx: number) => {
-    if(saving||!window.confirm('حذف هذه الكلمة من محتوى الموقع؟'))return;
-    const keywords = [...(content?.keywords || [])];
-    keywords.splice(idx, 1);
-    save({ keywords });
-  };
-
   const saveGolden = () => {if (!goldenDraft.trim()) {setError('الفقرة الرئيسية لا يمكن أن تكون فارغة.');return;} void save({ goldenParagraph: goldenDraft.trim() });};
   const saveContact = () => {
     if (saving) return;
@@ -110,5 +95,5 @@ export function useDashboardContentActions({content,saving,draftReviewEdits,setE
       }
     }});
   };
-  return {approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,addKeyword,deleteKeyword,saveGolden,saveContact};
+  return {approveDraft,rejectDraft,addFaq,updateFaq,deleteFaq,saveGolden,saveContact};
 }

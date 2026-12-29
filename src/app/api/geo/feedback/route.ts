@@ -1,21 +1,16 @@
-import {NextRequest,NextResponse} from 'next/server';
-import {timingSafeEqual} from 'crypto';
-import {getGeoFeedbackIndex} from '@/lib/geo-agent-feedback';
-export const dynamic='force-dynamic';
-function authorized(req:NextRequest):boolean{
- const secret=Buffer.from(process.env.GEO_API_KEY||''),provided=Buffer.from(req.headers.get('x-geo-api-key')||'');
- return secret.length>0&&secret.length===provided.length&&timingSafeEqual(secret,provided);
+import { NextResponse } from 'next/server';
+
+// Retired 2026-12-20 by owner decision: the autonomous "secret weapon"
+// automation was removed. Public site, admin review and stored content
+// are unaffected. This endpoint intentionally does no work.
+export const dynamic = 'force-dynamic';
+
+function retired() {
+  return NextResponse.json(
+    { error: 'automation_retired', message: 'This automation endpoint has been retired.' },
+    { status: 410, headers: { 'Cache-Control': 'no-store' } },
+  );
 }
-/** Limited, read-only copy of active exclusion rules for the GitHub-based GEO runner. */
-export async function GET(req:NextRequest){
- if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
- try{
-  const index=await getGeoFeedbackIndex();
-  const excluded=Array.from(index.values()).filter(row=>
-   row.decision!=='valid'&&['keyword','competitor'].includes(row.subject_type))
-   .map(row=>({subject_type:row.subject_type,subject_key:row.subject_key,language:row.language}));
-  return NextResponse.json({excluded},{headers:{'Cache-Control':'no-store'}});
- }catch{
-  return NextResponse.json({error:'Reviewer feedback unavailable'},{status:503});
- }
-}
+
+export async function GET() { return retired(); }
+export async function POST() { return retired(); }
