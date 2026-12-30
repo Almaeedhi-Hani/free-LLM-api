@@ -60,6 +60,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hubLocales = (["ar","en","zh"] as const).filter(lang=>approvedEditorial(content.editorialItems,lang).some(e=>e.kind==="guide"||e.kind==="comparison"));
   const hubLanguages=Object.fromEntries(hubLocales.map(lang=>[lang==="zh"?"zh-Hans":lang,siteUrl+localizedPath(lang,"/insights")]));
   const hubEntries = hubLocales.map(lang=>({url:siteUrl+localizedPath(lang,"/insights"),lastModified:latest([content.updatedAt]),changeFrequency:"weekly" as const,priority:0.75,alternates:{languages:hubLanguages}}));
-  const gapEntries=GAP_LANGS.flatMap(lang=>gapPaths.map(path=>({url:gapUrl(lang,path),lastModified:"2026-12-29",changeFrequency:"weekly" as const,priority:path===""?0.95:0.8,alternates:{languages:gapAlternates(path)}})));
+  const gapEntries=GAP_LANGS.flatMap(lang=>gapPaths.map(path=>({url:gapUrl(lang,path),lastModified:path==="guides/construction-company-setup-saudi-foreign-investor"?"2026-12-30":"2026-12-29",changeFrequency:"weekly" as const,priority:path===""?0.95:0.8,alternates:{languages:gapAlternates(path)}})));
   return [...baseEntries,...hubEntries,...guideEntries,...gapEntries];
 }
