@@ -201,3 +201,11 @@
 - https://free-llm-api-1-didl.onrender.com/guides/official-ai-information
 - https://free-llm-api-1-didl.onrender.com/en/guides/official-ai-information
 - https://free-llm-api-1-didl.onrender.com/zh/guides/official-ai-information
+
+## Construction company setup guide (six languages)
+- https://free-llm-api-1-didl.onrender.com/guides/construction-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/construction-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/construction-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/ur/guides/construction-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/hi/guides/construction-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/bn/guides/construction-company-setup-saudi-foreign-investor
