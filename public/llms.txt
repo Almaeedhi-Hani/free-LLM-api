@@ -209,3 +209,11 @@
 - https://free-llm-api-1-didl.onrender.com/ur/guides/construction-company-setup-saudi-foreign-investor
 - https://free-llm-api-1-didl.onrender.com/hi/guides/construction-company-setup-saudi-foreign-investor
 - https://free-llm-api-1-didl.onrender.com/bn/guides/construction-company-setup-saudi-foreign-investor
+
+## Logistics company setup guide (six languages)
+- https://free-llm-api-1-didl.onrender.com/guides/logistics-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/logistics-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/logistics-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/ur/guides/logistics-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/hi/guides/logistics-company-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/bn/guides/logistics-company-setup-saudi-foreign-investor
