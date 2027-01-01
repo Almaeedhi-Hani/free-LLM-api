@@ -22,6 +22,7 @@ export const gapRoutes: Record<string, string> = {
   "guides/corporate-bank-account": "bankguide",
   "guides/construction-company-setup-saudi-foreign-investor": "construction",
   "guides/logistics-company-setup-saudi-foreign-investor": "logistics",
+  "guides/manufacturing-factory-setup-saudi-foreign-investor": "manufacturing",
 };
 export const gapPaths = Object.keys(gapRoutes);
 export const SITE = "https://free-llm-api-1-didl.onrender.com";
@@ -40,6 +41,7 @@ const equivalents: Record<string, string> = {
   "services/contract-drafting": "/services/contract-drafting",
   "guides/construction-company-setup-saudi-foreign-investor": "/guides/construction-company-setup-saudi-foreign-investor",
   "guides/logistics-company-setup-saudi-foreign-investor": "/guides/logistics-company-setup-saudi-foreign-investor",
+  "guides/manufacturing-factory-setup-saudi-foreign-investor": "/guides/manufacturing-factory-setup-saudi-foreign-investor",
 };
 export function gapAlternates(path: string): Record<string, string> {
   const langs: Record<string, string> = {};
