@@ -1,8 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import {usePathname} from "next/navigation";
-import {CONSENT_NAME,parseConsent,publicPage,investorEvents,aiReferralSource,investorLocales,type InvestorEvent,type InvestorLocale} from "@/lib/investor-events";
-function allowed(){const raw=document.cookie.split("; ").find(x=>x.startsWith(CONSENT_NAME+"="))?.slice(CONSENT_NAME.length+1);return parseConsent(raw)}
+import {publicPage,investorEvents,aiReferralSource,investorLocales,type InvestorEvent,type InvestorLocale} from "@/lib/investor-events";
 export default function InvestorAnalytics({locale:localeProp,enabled}:{locale:InvestorLocale;enabled:boolean}){
  const pathname=usePathname();
  const prefix=pathname?.split("/")[1];
@@ -12,8 +11,8 @@ export default function InvestorAnalytics({locale:localeProp,enabled}:{locale:In
  useEffect(()=>{
   if(!enabled)return;
   const path=window.location.pathname,page=publicPage(path);if(!page)return;
-  function send(event:InvestorEvent){if(!allowed())return;void fetch("/api/investor-events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event,page,locale}),keepalive:true,credentials:"same-origin",referrerPolicy:"no-referrer"}).catch(()=>{})}
-  function view(){if(!allowed()){viewed.current=null;return}if(viewed.current!==path){viewed.current=path;send("page_view");if(!referralSent.current){try{const source=aiReferralSource(new URL(document.referrer).hostname);if(source&&sessionStorage.getItem("ai-referral-counted")!=="1"){referralSent.current=true;sessionStorage.setItem("ai-referral-counted","1");void fetch("/api/investor-events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"ai_referral",page,locale,source}),keepalive:true,credentials:"same-origin",referrerPolicy:"no-referrer"}).catch(()=>{})}}catch{}}}}
+  function send(event:InvestorEvent){void fetch("/api/investor-events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event,page,locale}),keepalive:true,credentials:"same-origin",referrerPolicy:"no-referrer"}).catch(()=>{})}
+  function view(){if(viewed.current!==path){viewed.current=path;send("page_view");if(!referralSent.current){try{const source=aiReferralSource(new URL(document.referrer).hostname);if(source&&sessionStorage.getItem("ai-referral-counted")!=="1"){referralSent.current=true;sessionStorage.setItem("ai-referral-counted","1");void fetch("/api/investor-events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"ai_referral",page,locale,source}),keepalive:true,credentials:"same-origin",referrerPolicy:"no-referrer"}).catch(()=>{})}}catch{}}}}
   function click(event:MouseEvent){
    if(!event.isTrusted||!(event.target instanceof Element))return;
    const target=event.target.closest("a,button");if(!target)return;
@@ -26,8 +25,8 @@ export default function InvestorAnalytics({locale:localeProp,enabled}:{locale:In
    }
   }
   function assessment(){send("assessment_complete")}
-  view();document.addEventListener("click",click,true);window.addEventListener("site-consent-changed",view);window.addEventListener("investor-assessment-complete",assessment);
-  return()=>{document.removeEventListener("click",click,true);window.removeEventListener("site-consent-changed",view);window.removeEventListener("investor-assessment-complete",assessment)}
+  view();document.addEventListener("click",click,true);window.addEventListener("investor-assessment-complete",assessment);
+  return()=>{document.removeEventListener("click",click,true);window.removeEventListener("investor-assessment-complete",assessment)}
  },[pathname,locale,enabled]);
  return null;
 }

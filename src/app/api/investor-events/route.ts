@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
-import {CONSENT_NAME,parseConsent,validateInvestorSignal,validateAiReferral} from "@/lib/investor-events";
+import {validateInvestorSignal,validateAiReferral} from "@/lib/investor-events";
 import {saveInvestorSignal,saveInvestorTestSignal,saveAiReferralDaily} from "@/lib/investor-report-store";
 import {getContent} from "@/lib/content-store";
 import {recordAiReferral} from "@/lib/llm-knowledge-metrics";
@@ -16,7 +16,6 @@ export async function POST(req:NextRequest){
  const origin=req.headers.get("origin");
  let configuredOrigin:string|null=null;try{configuredOrigin=new URL(process.env.SITE_URL||"https://free-llm-api-1-didl.onrender.com").origin}catch{}
  if(!origin||(origin!==req.nextUrl.origin&&origin!==configuredOrigin)||req.headers.get("sec-fetch-site")==="cross-site")return empty(403);
- if(!parseConsent(req.cookies.get(CONSENT_NAME)?.value))return empty(403);
  if(!req.headers.get("content-type")?.startsWith("application/json"))return empty(415);
  let signal;let referral=null;try{const raw=await boundedBody(req);if(!raw)return empty(413);const value=JSON.parse(raw);if(value?.event==="ai_referral"){referral=validateAiReferral(value);signal=referral?validateInvestorSignal({event:"page_view",page:referral.page,locale:referral.locale}):null}else signal=validateInvestorSignal(value)}catch{return empty(400)}
  if(!signal)return empty(400);

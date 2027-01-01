@@ -1,5 +1,4 @@
 import {localizedPath, type Locale} from "@/lib/site-language";
-import CookieSettingsButton from "@/components/CookieSettingsButton";
 import NextStepCard from "./NextStepCard";
 import NonHomeFooterCard from "./NonHomeFooterCard";
 import {copy,services} from "@/lib/service-catalog";
@@ -55,7 +54,7 @@ export default function SiteFooter({lang,contact,whatsappHref}:{lang:Locale;cont
             <span>
               © {new Date().getFullYear()} {t.brand}
             </span>
-            <span>{t.foot}</span><CookieSettingsButton lang={lang}/>
+            <span>{t.foot}</span>
           </div>
         </footer>
   );
