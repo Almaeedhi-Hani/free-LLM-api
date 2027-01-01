@@ -5,7 +5,6 @@ import SiteFooter from "@/components/layout/SiteFooter";
 import {WhatsAppFloat} from "@/components/WhatsAppFloat";
 import {whatsAppUrlForLanguage} from "@/lib/whatsapp-contacts";
 import InvestorAnalytics from "@/components/InvestorAnalytics";
-import { CookieConsent } from "@/components/CookieConsent";
 import { getPublicContent as getContent } from "@/lib/public-content";
 import { approvedEditorial } from "@/lib/editorial-workflow";
 import { getLocale } from "@/lib/site-language";
@@ -41,7 +40,8 @@ export default async function RootLayout({
       dir={gapLang === "ur" || (!gapLang && lang === "ar") ? "rtl" : "ltr"}
     >
       <head>
-        <script dangerouslySetInnerHTML={{__html:`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});(function(){var loaded=false;function allowed(){try{var m=document.cookie.split('; ').find(function(x){return x.indexOf('site-cookie-consent=')===0});if(!m)return false;var v=JSON.parse(decodeURIComponent(m.slice(20)));return v.version===2&&v.necessary===true&&v.analytics===true}catch(e){return false}}function load(){if(loaded||location.pathname.indexOf('/admin')===0)return;loaded=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-B8E185FMX0';document.head.appendChild(s);gtag('js',new Date());gtag('consent','update',{analytics_storage:'granted'});gtag('config','G-B8E185FMX0')}function pageView(){if(loaded)setTimeout(function(){gtag('event','page_view',{page_location:location.href,page_title:document.title})},0)}['pushState','replaceState'].forEach(function(k){var orig=history[k];history[k]=function(){var r=orig.apply(this,arguments);pageView();return r}});window.addEventListener('popstate',pageView);window.addEventListener('site-consent-changed',function(e){if(e.detail&&e.detail.analytics===true)load();else if(loaded)gtag('consent','update',{analytics_storage:'denied'})});if(allowed())load()})();`}} />
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-B8E185FMX0" />
+        <script dangerouslySetInnerHTML={{__html:`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-B8E185FMX0');(function(){function pageView(){setTimeout(function(){gtag('event','page_view',{page_location:location.href,page_title:document.title})},0)}['pushState','replaceState'].forEach(function(k){var orig=history[k];history[k]=function(){var r=orig.apply(this,arguments);pageView();return r}});window.addEventListener('popstate',pageView)})();`}} />
         {verification && <meta name="google-site-verification" content={verification} />}
         <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({"@context":"https://schema.org","@type":"Organization","@id":"https://free-llm-api-1-didl.onrender.com/#organization",name:"Jusur Investment",alternateName:["جسور الاستثمار","聚桥投资"],url:"https://free-llm-api-1-didl.onrender.com",areaServed:"SA",address:{"@type":"PostalAddress",addressLocality:"Jeddah",addressCountry:"SA"},sameAs:SOCIAL_PROFILES.map(p=>p.url),identifier:"7036917123",telephone:contact.phoneDisplay,email:contact.email||undefined}).replace(/</g,"\\u003c")}} />
         <link rel="describedby" type="text/plain" href="/llms.txt" title="AI knowledge index" />
@@ -66,7 +66,6 @@ export default async function RootLayout({
         <main id="main" tabIndex={-1}>{children}</main>
         {!gapLang && <SiteFooter lang={lang} contact={contact} whatsappHref={whatsappHref} />}
         {!gapLang && <WhatsAppFloat locale={lang} contact={contact}/>}
-        <CookieConsent locale={lang} policy={content.cookiePolicy} />
         <InvestorAnalytics locale={(gapLang as "ur"|"hi"|"bn"|null) ?? lang} enabled={content.cookiePolicy.analyticsAvailable} />
       </body>
     </html>
