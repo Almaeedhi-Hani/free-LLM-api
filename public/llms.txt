@@ -217,3 +217,11 @@
 - https://free-llm-api-1-didl.onrender.com/ur/guides/logistics-company-setup-saudi-foreign-investor
 - https://free-llm-api-1-didl.onrender.com/hi/guides/logistics-company-setup-saudi-foreign-investor
 - https://free-llm-api-1-didl.onrender.com/bn/guides/logistics-company-setup-saudi-foreign-investor
+
+## Manufacturing / factory setup guide (six languages)
+- https://free-llm-api-1-didl.onrender.com/guides/manufacturing-factory-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/en/guides/manufacturing-factory-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/zh/guides/manufacturing-factory-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/ur/guides/manufacturing-factory-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/hi/guides/manufacturing-factory-setup-saudi-foreign-investor
+- https://free-llm-api-1-didl.onrender.com/bn/guides/manufacturing-factory-setup-saudi-foreign-investor
