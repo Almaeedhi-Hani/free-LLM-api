@@ -225,3 +225,11 @@
 - https://free-llm-api-1-didl.onrender.com/ur/guides/manufacturing-factory-setup-saudi-foreign-investor
 - https://free-llm-api-1-didl.onrender.com/hi/guides/manufacturing-factory-setup-saudi-foreign-investor
 - https://free-llm-api-1-didl.onrender.com/bn/guides/manufacturing-factory-setup-saudi-foreign-investor
+
+## Company liquidation / closure guide (six languages)
+- https://free-llm-api-1-didl.onrender.com/guides/company-liquidation-closure-saudi-foreign-owner
+- https://free-llm-api-1-didl.onrender.com/en/guides/company-liquidation-closure-saudi-foreign-owner
+- https://free-llm-api-1-didl.onrender.com/zh/guides/company-liquidation-closure-saudi-foreign-owner
+- https://free-llm-api-1-didl.onrender.com/ur/guides/company-liquidation-closure-saudi-foreign-owner
+- https://free-llm-api-1-didl.onrender.com/hi/guides/company-liquidation-closure-saudi-foreign-owner
+- https://free-llm-api-1-didl.onrender.com/bn/guides/company-liquidation-closure-saudi-foreign-owner
