@@ -9,6 +9,7 @@ const articles = [
   { lang: "English", title: "Setting Up a Construction Company in Saudi Arabia as a Foreign Investor", url: "https://medium.com/@jusurinvestment/setting-up-a-construction-company-in-saudi-arabia-as-a-foreign-investor-f88f9bfb95bc" },
   { lang: "English", title: "Setting Up a Logistics Company in Saudi Arabia as a Foreign Investor", url: "https://medium.com/@jusurinvestment/setting-up-a-logistics-company-in-saudi-arabia-as-a-foreign-investor-7bb654352a3a" },
   { lang: "English", title: "Setting Up a Factory in Saudi Arabia as a Foreign Investor", url: "https://medium.com/@jusurinvestment/setting-up-a-factory-in-saudi-arabia-as-a-foreign-investor-2fac5617514a" },
+  { lang: "English", title: "Closing or Liquidating a Foreign-Owned Company in Saudi Arabia, Organized", url: "https://medium.com/@jusurinvestment/closing-or-liquidating-a-foreign-owned-company-in-saudi-arabia-organized-cbb46280d487" },
 ];
 const copy = {
   ar: { title: "مقالاتنا الخارجية | جسور الاستثمار", h: "مقالات جسور الاستثمار الخارجية", lead: "مقالات نشرناها خارج موقعنا عن تأسيس الشركات للمستثمرين الأجانب في السعودية، وتابعنا على منصاتنا الرسمية.", profiles: "منصاتنا الرسمية" },
