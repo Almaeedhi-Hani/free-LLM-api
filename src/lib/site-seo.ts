@@ -4,7 +4,7 @@ import { services, copy } from "./service-catalog";
 export const siteUrl = (
   process.env.SITE_URL || "https://free-llm-api-1-didl.onrender.com"
 ).replace(/\/$/, "");
-const gapEquivalentPaths = new Set(["/", "/packages", "/guides/company-formation-cost", "/services/company-formation", "/services/misa-license", "/services/corporate-banking", "/services/contract-drafting", "/guides/construction-company-setup-saudi-foreign-investor", "/guides/logistics-company-setup-saudi-foreign-investor", "/guides/manufacturing-factory-setup-saudi-foreign-investor"]);
+const gapEquivalentPaths = new Set(["/", "/packages", "/guides/company-formation-cost", "/services/company-formation", "/services/misa-license", "/services/corporate-banking", "/services/contract-drafting", "/guides/construction-company-setup-saudi-foreign-investor", "/guides/logistics-company-setup-saudi-foreign-investor", "/guides/manufacturing-factory-setup-saudi-foreign-investor", "/guides/company-liquidation-closure-saudi-foreign-owner"]);
 export function gapAlternatesFor(path: string): Record<string, string> {
   if (!gapEquivalentPaths.has(path)) return {};
   return Object.fromEntries(["ur", "hi", "bn"].map((l) => [l, siteUrl + "/" + l + (path === "/" ? "" : path)]));
